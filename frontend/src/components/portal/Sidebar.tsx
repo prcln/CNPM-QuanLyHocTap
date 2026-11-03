@@ -10,11 +10,19 @@ import {
   ExternalLink,
   UserCheck,
   Flame,
+  Bot,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
-export type PortalTab = 'overview' | 'courses' | 'assignments' | 'grades' | 'schedule' | 'activities'
+export type PortalTab =
+  | 'overview'
+  | 'courses'
+  | 'assignments'
+  | 'grades'
+  | 'schedule'
+  | 'activities'
+  | 'ai'
 
 interface SidebarProps {
   activeTab: PortalTab
@@ -72,6 +80,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'activities' as const,
       label: 'Hoạt Động & Săn ĐRL',
       icon: Flame,
+      badge: null,
+    },
+    {
+      id: 'ai' as const,
+      label: 'Trợ Lý Học Tập AI',
+      icon: Bot,
       badge: null,
     },
   ]

@@ -13,8 +13,8 @@ import { ExtracurricularView } from '@/components/activities/ExtracurricularView
 import { MockApiControlBar } from '@/components/shared/MockApiControlBar'
 import { useStudyStats } from '@/hooks/useStudyStats'
 import { Badge } from '@/components/ui/badge'
-import { BookOpen, CheckSquare, Award, Calendar, LayoutDashboard, Flame } from 'lucide-react'
-
+import { BookOpen, CheckSquare, Award, Calendar, LayoutDashboard, Flame, Bot } from 'lucide-react'
+import { AIChatbot } from '@/components/ai/AIChatbot'
 
 export default function App() {
   const [view, setView] = useState<'landing' | 'portal'>('portal')
@@ -84,6 +84,11 @@ export default function App() {
       title: 'Hoạt Động Ngoại Khóa & Săn ĐRL',
       subtitle: 'Theo dõi sự kiện Đoàn - Hội, đăng ký tham gia và săn Điểm Rèn Luyện (ĐRL) chuẩn CTSV',
       icon: Flame,
+    },
+    ai: {
+      title: 'Trợ Lý Học Tập AI',
+      subtitle: 'Hỏi đáp kiến thức và hỗ trợ học tập bằng trí tuệ nhân tạo',
+      icon: Bot,
     },
   }
 
@@ -166,6 +171,7 @@ export default function App() {
                 <ScheduleView onNavigateActivities={() => setActiveTab('activities')} />
               )}
               {activeTab === 'activities' && <ExtracurricularView />}
+              {activeTab === 'ai' && <AIChatbot />}
             </div>
           </main>
         </div>
