@@ -1,9 +1,13 @@
 
 import { Router } from "express";
-import { chatController } from "../controllers/ai.controller.js";
+import {
+  chatController,
+  streamChatController,
+} from "../controllers/ai.controller.js";
 
 const router = Router();
 
 router.post("/chat", chatController);
+router.post("/chat/stream", streamChatController);
 
 export default router;

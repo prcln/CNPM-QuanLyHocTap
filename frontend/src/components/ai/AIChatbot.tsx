@@ -1,19 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { Bot, Send, UserRound, LoaderCircle } from 'lucide-react'
-import { sendChatMessage } from '@/api/ai'
+
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Bot, Send, UserRound, LoaderCircle, Square } from 'lucide-react'
+import { streamChatMessage } from '../../api/ai'
 import type { ChatMessage } from '@/types/ai'
 
-export function AIChatbot() {
-  const [input, setInput] = useState('')
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-  const welcome: ChatMessage[] = [
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: 'Xin chào! Tôi là trợ lý học tập AI. Bạn muốn hỏi điều gì?',
-    },
-  ]
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content: 'Xin chào! Tôi là trợ lý học tập AI. Bạn muốn hỏi điều gì?',
+}
+
+function loadMessages(): ChatMessage[] {
+  const welcome = [WELCOME_MESSAGE]
 
   try {
     const saved = localStorage.getItem('ai_chat_history')
@@ -41,29 +39,49 @@ export function AIChatbot() {
   } catch {
     return welcome
   }
-})
-useEffect(() => {
-  try {
-    localStorage.setItem(
-      'ai_chat_history',
-      JSON.stringify(messages)
-    )
-  } catch (error) {
-    console.warn('Không thể lưu lịch sử chat:', error)
-  }
-}, [messages])
+}
 
+export function AIChatbot() {
+  const [input, setInput] = useState('')
+  const [isStreaming, setIsStreaming] = useState(false)
+  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
 
-  const chatMutation = useMutation({
-    mutationFn: sendChatMessage,
-  })
+  const abortControllerRef = useRef<AbortController | null>(null)
+
+  // Lưu lịch sử chat vào localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'ai_chat_history',
+        JSON.stringify(messages)
+      )
+    } catch (error) {
+      console.warn('Không thể lưu lịch sử chat:', error)
+    }
+  }, [messages])
+
+  // Hủy request khi component bị unmount
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort()
+    }
+  }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const message = input.trim()
 
-    if (!message || chatMutation.isPending) return
+    if (!message || isStreaming || abortControllerRef.current) return
+
+    const history = messages
+      .filter(
+        (item) =>
+          item.id !== 'welcome' &&
+          item.content.trim() !== ''
+      )
+      .slice(-10)
+      .map(({ role, content }) => ({ role, content }))
 
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -71,38 +89,73 @@ useEffect(() => {
       content: message,
     }
 
-    setMessages((previous) => [...previous, userMessage])
+    const assistantId = crypto.randomUUID()
+
+    const assistantMessage: ChatMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+    }
+
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+
+    setMessages((previous) => [
+      ...previous,
+      userMessage,
+      assistantMessage,
+    ])
+
     setInput('')
+    setIsStreaming(true)
 
     try {
-      const history = messages
-      .filter((item) => item.id !== 'welcome')
-      .slice(-10)
-      .map(({ role, content }) => ({ role, content }))
+      await streamChatMessage(
+        { message, history },
+        (chunk) => {
+          if (controller.signal.aborted) return
 
-const result = await chatMutation.mutateAsync({
-  message,
-  history,
-})
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: result.reply,
+          setMessages((previous) =>
+            previous.map((item) =>
+              item.id === assistantId
+                ? { ...item, content: item.content + chunk }
+                : item
+            )
+          )
         },
-      ])
-    } catch {
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content:
-            'Không thể kết nối đến máy chủ AI. Hãy kiểm tra backend.',
-        },
-      ])
+        controller.signal
+      )
+    } catch (error) {
+      if (controller.signal.aborted) {
+        // Giữ lại phần nội dung đã nhận
+        console.info('Đã dừng AI Streaming')
+        return
+      }
+
+      console.error('AI streaming error:', error)
+
+      setMessages((previous) =>
+        previous.map((item) =>
+          item.id === assistantId
+            ? {
+                ...item,
+                content:
+                  item.content ||
+                  'Không thể kết nối đến máy chủ AI. Hãy kiểm tra backend.',
+              }
+            : item
+        )
+      )
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+      }
+      setIsStreaming(false)
     }
+  }
+
+  function handleStop() {
+    abortControllerRef.current?.abort()
   }
 
   return (
@@ -148,12 +201,13 @@ const result = await chatMutation.mutateAsync({
                   : 'bg-muted text-foreground'
               }`}
             >
-              {message.content}
+              {message.content ||
+                (isStreaming ? 'Đang tạo câu trả lời...' : '')}
             </div>
           </div>
         ))}
 
-        {chatMutation.isPending && (
+        {isStreaming && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle className="h-4 w-4 animate-spin" />
             AI đang trả lời...
@@ -171,19 +225,31 @@ const result = await chatMutation.mutateAsync({
           onChange={(event) => setInput(event.target.value)}
           placeholder="Nhập câu hỏi của bạn..."
           maxLength={2000}
-          disabled={chatMutation.isPending}
+          disabled={isStreaming}
           aria-label="Nhập câu hỏi"
-          className="min-w-0 flex-1 rounded-xl border border-input bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="min-w-0 flex-1 rounded-xl border border-input bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring"
         />
 
-        <button
-          type="submit"
-          disabled={!input.trim() || chatMutation.isPending}
-          className="flex items-center justify-center rounded-xl bg-primary p-3 text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label="Gửi câu hỏi"
-        >
-          <Send className="h-5 w-5" />
-        </button>
+        {isStreaming ? (
+          <button
+            type="button"
+            onClick={handleStop}
+            className="flex items-center justify-center gap-2 rounded-xl bg-destructive px-4 py-3 text-destructive-foreground transition-opacity hover:opacity-90"
+            aria-label="Dừng trả lời"
+          >
+            <Square className="h-4 w-4" />
+            <span>Dừng</span>
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={!input.trim()}
+            className="flex items-center justify-center rounded-xl bg-primary p-3 text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Gửi câu hỏi"
+          >
+            <Send className="h-5 w-5" />
+          </button>
+        )}
       </form>
     </section>
   )
