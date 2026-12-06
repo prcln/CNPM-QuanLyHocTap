@@ -10,7 +10,8 @@ export class AuthController {
    */
   async register(req: Request, res: Response): Promise<void> {
     try {
-      const { username, password } = req.body;
+      const { username, password, hoten, email } = req.body;
+      const masv = String(req.body.masv ?? "").trim();
 
       if (!username || !password) {
         sendError(res, 400, "Vui lòng nhập đầy đủ username và password");
@@ -27,12 +28,31 @@ export class AuthController {
         return;
       }
 
+      if (!/^\d{8}$/.test(masv)) {
+        sendError(res, 400, "Mã số sinh viên phải gồm đúng 8 chữ số");
+        return;
+      }
+
+      if (typeof hoten !== "string" || hoten.trim().length < 2) {
+        sendError(res, 400, "Vui lòng nhập họ tên");
+        return;
+      }
+
       const clientMeta: AuthClientMeta = {
         userAgent: req.headers["user-agent"],
         ipAddress: req.ip || req.socket.remoteAddress,
       };
 
-      const result = await authService.register(username.trim(), password, clientMeta);
+      const result = await authService.register(
+        {
+          username: username.trim(),
+          password,
+          masv: Number(masv),
+          hoten: hoten.trim(),
+          email: typeof email === "string" && email.trim() ? email.trim() : undefined,
+        },
+        clientMeta
+      );
 
       // Thiết lập HttpOnly Cookie cho Refresh Token
       res.cookie(jwtConfig.refreshCookieName, result.refreshToken, {
@@ -161,6 +181,38 @@ export class AuthController {
       sendSuccess(res, null, "Đăng xuất thành công");
     } catch (err: any) {
       sendError(res, 500, err.message || "Lỗi khi đăng xuất", err.details);
+    }
+  }
+
+  /**
+   * Đổi mật khẩu: POST /api/v1/auth/change-password
+   */
+  async changePassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      const result = await authService.changePassword(req.user!.matk, currentPassword, newPassword, {
+        userAgent: req.headers["user-agent"],
+        ipAddress: req.ip || req.socket.remoteAddress,
+      });
+
+      res.cookie(jwtConfig.refreshCookieName, result.refreshToken, {
+        httpOnly: true,
+        secure: jwtConfig.isProduction,
+        sameSite: jwtConfig.isProduction ? "strict" : "lax",
+        maxAge: jwtConfig.refreshCookieMaxAge,
+        path: "/",
+      });
+
+      res.status(200).json({
+        code: 200,
+        message: "Đổi mật khẩu thành công",
+        accessToken: result.accessToken,
+        tokenType: "Bearer",
+        expiresIn: 15 * 60,
+        account: result.account,
+      });
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message || "Lỗi khi đổi mật khẩu", err.details);
     }
   }
 

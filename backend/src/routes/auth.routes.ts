@@ -27,7 +27,16 @@ router.post(
 router.post("/refresh", (req, res) => authController.refresh(req, res));
 router.post("/logout", (req, res) => authController.logout(req, res));
 
-// Protected endpoint
+// Protected endpoints
+router.post(
+  "/change-password",
+  authenticateToken,
+  validateBody([
+    { field: "currentPassword", required: true, type: "string" },
+    { field: "newPassword", required: true, type: "string", min: 6 },
+  ]),
+  (req, res) => authController.changePassword(req, res)
+);
 router.get("/me", authenticateToken, (req, res) => authController.getMe(req, res));
 
 export default router;

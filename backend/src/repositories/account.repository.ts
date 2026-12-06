@@ -27,13 +27,15 @@ export function stripPassword(account: AccountData | null): SafeAccount | null {
   return safe;
 }
 
-// In-memory fallback cache
-let memoryAccounts: AccountData[] = [
-  { matk: 1, username: "admin", password: "$2b$10$f.w27K8JqC4jB3b6V7kIuu10Uo4K4Jg3zU1rYq6v0eH3C0yE5cEWy", role: "AD", createdAt: new Date() },
-  { matk: 2, username: "gv_huong", password: "$2b$10$3X2z4m0N5P8vKqY7b4W8uu6K7yE2M4v1xYq0w0eH1C0zE3cEWx", role: "GV", createdAt: new Date() },
-  { matk: 3, username: "sv_20210001", password: "$2b$10$3X2z4m0N5P8vKqY7b4W8uu6K7yE2M4v1xYq0w0eH1C0zE3cEWx", role: "SV", createdAt: new Date() },
-  { matk: 4, username: "sv_20210002", password: "$2b$10$3X2z4m0N5P8vKqY7b4W8uu6K7yE2M4v1xYq0w0eH1C0zE3cEWx", role: "SV", createdAt: new Date() },
+// In-memory fallback cache (tài khoản mẫu trong README, không nạp ở production)
+const demoAccounts: AccountData[] = [
+  { matk: 1, username: "admin", password: "$2b$10$YQAf/nb/4ZmOXFDfQxVYzuKPnlGBIBESqEhQSL1e2xhjDfB74eoQS", role: "AD", createdAt: new Date() },
+  { matk: 2, username: "gv_huong", password: "$2b$10$A/pTUsZHvqJc2nuA6pPLqOr2rcmmDJeY27JCghd8K1RYew9nlal7m", role: "GV", createdAt: new Date() },
+  { matk: 3, username: "sv_20210001", password: "$2b$10$A/pTUsZHvqJc2nuA6pPLqOr2rcmmDJeY27JCghd8K1RYew9nlal7m", role: "SV", createdAt: new Date() },
+  { matk: 4, username: "sv_20210002", password: "$2b$10$A/pTUsZHvqJc2nuA6pPLqOr2rcmmDJeY27JCghd8K1RYew9nlal7m", role: "SV", createdAt: new Date() },
 ];
+
+let memoryAccounts: AccountData[] = process.env.NODE_ENV === "production" ? [] : demoAccounts;
 
 export class AccountRepository {
   async findByUsername(username: string): Promise<AccountData | null> {

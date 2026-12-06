@@ -19,6 +19,7 @@ export function generateAccessToken(payload: JwtUserPayload): string {
 export function generateRefreshToken(payload: JwtUserPayload): string {
   const options: SignOptions = {
     expiresIn: jwtConfig.refreshExpiresIn as unknown as number, // jsonwebtoken accepts string like '7d'
+    jwtid: crypto.randomUUID(), // hai token cấp trong cùng một giây vẫn khác nhau
   };
   return jwt.sign(payload, jwtConfig.refreshSecret, options);
 }
