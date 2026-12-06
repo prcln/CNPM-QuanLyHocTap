@@ -12,6 +12,7 @@ export const VALID_PORTAL_TABS: PortalTab[] = [
   'courses',
   'assignments',
   'grades',
+  'simulator',
   'schedule',
   'activities',
 ]

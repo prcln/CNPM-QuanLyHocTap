@@ -7,6 +7,7 @@ import {
   Clock,
   ArrowRight,
   TrendingUp,
+  Calculator,
   Plus,
   CheckCircle2,
   School,
@@ -424,15 +425,25 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                 </div>
               </div>
 
-              {/* Action button to grades */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onNavigateTab('grades')}
-                className="w-full text-xs font-semibold rounded-xl"
-              >
-                Xem Bảng Điểm Chi Tiết
-              </Button>
+              {/* Action buttons to grades & simulator */}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onNavigateTab('grades')}
+                  className="w-full text-xs font-semibold rounded-xl"
+                >
+                  Bảng Điểm Thật
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => onNavigateTab('simulator')}
+                  className="w-full text-xs font-semibold rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-700 text-white"
+                >
+                  <Calculator className="h-3.5 w-3.5 mr-1" />
+                  Dự Đoán Điểm
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
@@ -461,6 +472,15 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               >
                 <Plus className="h-3.5 w-3.5 mr-2 text-primary" />
                 Tạo deadline bài tập mới
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigateTab('simulator')}
+                className="w-full justify-start text-xs font-medium h-9 rounded-xl"
+              >
+                <Calculator className="h-3.5 w-3.5 mr-2 text-primary" />
+                Dự đoán điểm GPA/CPA (What-If)
               </Button>
               <Button
                 variant="secondary"

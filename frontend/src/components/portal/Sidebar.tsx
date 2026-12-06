@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckSquare,
   Award,
+  Calculator,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +16,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
 
-export type PortalTab = 'overview' | 'courses' | 'assignments' | 'grades' | 'schedule' | 'activities'
+export type PortalTab =
+  | 'overview'
+  | 'courses'
+  | 'assignments'
+  | 'grades'
+  | 'simulator'
+  | 'schedule'
+  | 'activities'
 
 interface SidebarProps {
   activeTab: PortalTab
@@ -65,6 +73,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'grades' as const,
       label: 'Bảng Điểm & GPA',
       icon: Award,
+      badge: null,
+    },
+    {
+      id: 'simulator' as const,
+      label: 'Dự Đoán Điểm (GPA/CPA)',
+      icon: Calculator,
       badge: null,
     },
     {

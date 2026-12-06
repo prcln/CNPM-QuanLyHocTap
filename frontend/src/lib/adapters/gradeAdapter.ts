@@ -16,6 +16,9 @@ export interface ApiGradeRaw {
   courseName?: string
   credits?: number | string
   tin_chi?: number | string
+  semester?: string
+  hoc_ky?: string
+  hocKy?: string
   diem_qt?: number | string | null
   diemQt?: number | string | null
   diem_ck?: number | string | null
@@ -38,7 +41,7 @@ export interface ApiGradeRaw {
  */
 export const adaptGradeRawToViewModel = (
   raw: ApiGradeRaw,
-  courseInfo?: { name?: string; code?: string; credits?: number },
+  courseInfo?: { name?: string; code?: string; credits?: number; semester?: string },
 ): GradeRecord => {
   const id = String(raw.id || raw.madiem || `grade-${Math.random()}`)
   const courseId = String(raw.courseId || raw.course_id || raw.malh || raw.classCode || raw.class_code || raw.mahp || 'unknown')
@@ -106,7 +109,8 @@ export const adaptGradeRawToViewModel = (
     raw.class_code
   const credits =
     courseInfo?.credits ||
-    Number(raw.credits ?? raw.tin_chi ?? (raw as any).so_tin_chi ?? (raw as any).soTinChi ?? 3)
+    Number(raw.credits ?? raw.tin_chi ?? (raw as any).tinChi ?? (raw as any).so_tin_chi ?? (raw as any).soTinChi ?? 3)
+  const semester = courseInfo?.semester || raw.semester || raw.hocKy || raw.hoc_ky
 
   return {
     id,
@@ -114,6 +118,7 @@ export const adaptGradeRawToViewModel = (
     courseName,
     courseCode,
     credits,
+    semester,
     diemQt,
     diemCk,
     trongSoQt,
