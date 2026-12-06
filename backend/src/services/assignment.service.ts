@@ -30,11 +30,26 @@ export class AssignmentService {
   }
 
   async getGroups(mabt: number) {
-    return assignmentRepository.getGroupsByAssignment(mabt);
+    const groups = await assignmentRepository.getGroupsByAssignment(mabt);
+    return Promise.all(
+      groups.map(async (g) => {
+        const members = await assignmentRepository.getGroupMembers(g.manhom);
+        return {
+          ...g,
+          members,
+        };
+      })
+    );
   }
 
   async getGroupById(manhom: number) {
-    return assignmentRepository.getGroupById(manhom);
+    const group = await assignmentRepository.getGroupById(manhom);
+    if (!group) return null;
+    const members = await assignmentRepository.getGroupMembers(manhom);
+    return {
+      ...group,
+      members,
+    };
   }
 
   async createGroup(data: { mabt: number; deTai?: string }) {

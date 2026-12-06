@@ -1,4 +1,4 @@
-import type { Course, Assignment, GradeRecord, ExtracurricularActivity, DrlSummary } from '@/types/student'
+import type { Course, Assignment, AssignmentGroup, GradeRecord, ExtracurricularActivity, DrlSummary } from '@/types/student'
 
 export const INITIAL_COURSES: Course[] = [
   {
@@ -177,6 +177,28 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
     status: 'completed',
     estimatedHours: 8,
     createdAt: '2025-12-01T08:00:00Z',
+  },
+]
+
+export const INITIAL_ASSIGNMENT_GROUPS: AssignmentGroup[] = [
+  {
+    manhom: 1,
+    mabt: 1,
+    deTai: 'Xây dựng module Quản lý bài tập nhóm và tiến độ học tập',
+    members: [
+      { masv: 20210001, hoten: 'Nguyễn Văn A', email: 'a.nv210001@sis.hust.edu.vn', lop: 'CNTT-01' },
+      { masv: 20210002, hoten: 'Trần Thị B', email: 'b.tt210002@sis.hust.edu.vn', lop: 'CNTT-01' },
+    ],
+    createdAt: '2026-09-12T10:00:00Z',
+  },
+  {
+    manhom: 2,
+    mabt: 1,
+    deTai: 'Phát triển Chatbot tư vấn học phần tích hợp Gemini AI',
+    members: [
+      { masv: 20210003, hoten: 'Lê Văn C', email: 'c.lv210003@sis.hust.edu.vn', lop: 'CNTT-02' },
+    ],
+    createdAt: '2026-09-13T14:30:00Z',
   },
 ]
 

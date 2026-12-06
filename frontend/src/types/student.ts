@@ -48,6 +48,21 @@ export interface Assignment {
   createdAt: string
 }
 
+export interface GroupMember {
+  masv: number
+  hoten: string
+  email?: string | null
+  lop?: string | null
+}
+
+export interface AssignmentGroup {
+  manhom: number
+  mabt: number
+  deTai: string
+  members?: GroupMember[]
+  createdAt?: string
+}
+
 export interface GradeRecord {
   id: string
   courseId: string

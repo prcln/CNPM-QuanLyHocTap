@@ -10,7 +10,8 @@ export class ActivityController {
       const student = await studentService.getMe(req.user.matk);
       if (student) return student.masv;
     }
-    return 20210001; // Mặc định tài khoản sinh viên demo
+    
+    return 100001;
   }
 
   async getActivities(req: AuthenticatedRequest, res: Response): Promise<void> {

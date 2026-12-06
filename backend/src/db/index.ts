@@ -7,7 +7,7 @@ dotenv.config();
 
 const connectionString =
   process.env.DATABASE_URL ||
-  "postgresql://postgres:postgres@localhost:5432/cnpm_qlht";
+  "postgresql://postgres:postgres@localhost:5432/FALLBACK_STRING";
 
 export const client = postgres(connectionString, {
   prepare: false,
@@ -20,7 +20,7 @@ const realDb = drizzle(client, { schema });
 
 let dbOnline: boolean | null = null;
 let lastCheckTime = 0;
-const CHECK_INTERVAL_MS = 60000; // 60 seconds
+const CHECK_INTERVAL_MS = 60000; 
 
 export async function isDbConnected(): Promise<boolean> {
   const now = Date.now();

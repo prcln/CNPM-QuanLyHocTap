@@ -7,6 +7,8 @@ import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 import type {
   Course,
   Assignment,
+  AssignmentGroup,
+  GroupMember,
   GradeRecord,
   StudyStats,
   CourseFilters,
@@ -31,6 +33,12 @@ export interface MockDbInterface {
   updateAssignment: (id: string, updates: Partial<Omit<Assignment, 'id' | 'createdAt'>>) => Assignment
   toggleAssignmentStatus: (id: string) => Assignment
   deleteAssignment: (id: string) => boolean
+  getAssignmentGroups: (mabt: string | number) => AssignmentGroup[]
+  createAssignmentGroup: (mabt: string | number, data: { deTai: string; masv?: number }) => AssignmentGroup
+  updateAssignmentGroup: (manhom: number, data: { deTai: string }) => AssignmentGroup
+  deleteAssignmentGroup: (manhom: number) => boolean
+  addAssignmentGroupMember: (manhom: number, masv: number, memberInfo?: Partial<GroupMember>) => boolean
+  removeAssignmentGroupMember: (manhom: number, masv: number) => boolean
   getGrades: () => GradeRecord[]
   updateGrade: (id: string, scores: any) => GradeRecord
   getStats: () => StudyStats
@@ -57,6 +65,18 @@ const fallbackStub: MockDbInterface = {
   updateAssignment: (id, u) => ({ ...u, id }) as any,
   toggleAssignmentStatus: (id) => ({ id, status: 'completed' }) as any,
   deleteAssignment: () => true,
+  getAssignmentGroups: () => [],
+  createAssignmentGroup: (mabt, d) => ({
+    manhom: Date.now(),
+    mabt: Number(String(mabt).replace(/\D/g, '')) || 1,
+    deTai: d.deTai,
+    members: d.masv ? [{ masv: d.masv, hoten: 'Sinh viên' }] : [],
+    createdAt: new Date().toISOString(),
+  }),
+  updateAssignmentGroup: (manhom, d) => ({ manhom, mabt: 1, deTai: d.deTai }),
+  deleteAssignmentGroup: () => true,
+  addAssignmentGroupMember: () => true,
+  removeAssignmentGroupMember: () => true,
   getGrades: () => [],
   updateGrade: (id, s) => ({ id, ...s }) as any,
   getStats: () => ({

@@ -14,6 +14,8 @@ import {
 import type {
   Course,
   Assignment,
+  AssignmentGroup,
+  GroupMember,
   GradeRecord,
   StudyStats,
   CourseFilters,
@@ -182,6 +184,88 @@ export const studentApi = {
         throw new Error(`Xóa bài tập thất bại hoặc bài tập không tồn tại`)
       }
       return { success: true, id }
+    },
+
+    // Assignment Groups API
+    getGroups: async (mabt: string | number): Promise<AssignmentGroup[]> => {
+      if (apiClient.getMode() === 'backend') {
+        const id = typeof mabt === 'number' ? mabt : Number(mabt) || Number(String(mabt).replace(/\D/g, '')) || 1
+        const res = await apiClient.request<{ data: AssignmentGroup[] } | AssignmentGroup[]>(`/assignments/${id}/groups`)
+        const data = res && typeof res === 'object' && 'data' in res ? (res as { data: AssignmentGroup[] }).data : res
+        return Array.isArray(data) ? data : []
+      }
+      await sleep()
+      return getMockDb().getAssignmentGroups(mabt)
+    },
+
+    createGroup: async (
+      mabt: string | number,
+      data: { deTai: string; masv?: number },
+    ): Promise<AssignmentGroup> => {
+      if (apiClient.getMode() === 'backend') {
+        const id = typeof mabt === 'number' ? mabt : Number(mabt) || Number(String(mabt).replace(/\D/g, '')) || 1
+        const res = await apiClient.request<{ data: AssignmentGroup } | AssignmentGroup>(`/assignments/${id}/groups`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        })
+        const raw = res && typeof res === 'object' && 'data' in res ? (res as { data: AssignmentGroup }).data : res
+        if (raw) return raw as AssignmentGroup
+        throw new Error('Tạo nhóm thất bại')
+      }
+      await sleep()
+      return getMockDb().createAssignmentGroup(mabt, data)
+    },
+
+    updateGroup: async (
+      manhom: number,
+      data: { deTai: string },
+    ): Promise<AssignmentGroup> => {
+      if (apiClient.getMode() === 'backend') {
+        const res = await apiClient.request<{ data: AssignmentGroup } | AssignmentGroup>(`/groups/${manhom}`, {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        })
+        const raw = res && typeof res === 'object' && 'data' in res ? (res as { data: AssignmentGroup }).data : res
+        if (raw) return raw as AssignmentGroup
+        throw new Error('Cập nhật nhóm thất bại')
+      }
+      await sleep()
+      return getMockDb().updateAssignmentGroup(manhom, data)
+    },
+
+    deleteGroup: async (manhom: number): Promise<{ success: boolean; manhom: number }> => {
+      if (apiClient.getMode() === 'backend') {
+        await apiClient.request(`/groups/${manhom}`, { method: 'DELETE' })
+        return { success: true, manhom }
+      }
+      await sleep()
+      const success = getMockDb().deleteAssignmentGroup(manhom)
+      if (!success) throw new Error('Xóa nhóm thất bại')
+      return { success: true, manhom }
+    },
+
+    addMember: async (
+      manhom: number,
+      masv: number,
+      memberInfo?: Partial<GroupMember>,
+    ): Promise<{ success: boolean }> => {
+      if (apiClient.getMode() === 'backend') {
+        await apiClient.request(`/groups/${manhom}/members/${masv}`, { method: 'POST' })
+        return { success: true }
+      }
+      await sleep()
+      getMockDb().addAssignmentGroupMember(manhom, masv, memberInfo)
+      return { success: true }
+    },
+
+    removeMember: async (manhom: number, masv: number): Promise<{ success: boolean }> => {
+      if (apiClient.getMode() === 'backend') {
+        await apiClient.request(`/groups/${manhom}/members/${masv}`, { method: 'DELETE' })
+        return { success: true }
+      }
+      await sleep()
+      getMockDb().removeAssignmentGroupMember(manhom, masv)
+      return { success: true }
     },
   },
 
