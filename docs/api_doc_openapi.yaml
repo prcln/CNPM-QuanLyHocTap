@@ -48,14 +48,21 @@ paths:
     post:
       tags: [Auth]
       summary: Đăng ký tài khoản
-      description: Đăng ký tài khoản sinh viên mới bằng username và password.
+      description: Đăng ký tài khoản sinh viên mới kèm hồ sơ sinh viên.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              type: object
+              required: [username, password, masv, hoten]
+              properties:
+                username: { type: string, minLength: 3 }
+                password: { type: string, minLength: 6 }
+                masv: { type: string, pattern: '^[0-9]{8}$' }
+                hoten: { type: string, minLength: 2 }
+                email: { type: string, format: email }
       responses:
         '201':
           description: Đăng ký thành công
@@ -67,6 +74,31 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Đổi mật khẩu
+      description: Đổi mật khẩu, thu hồi mọi refresh token cũ và cấp phiên mới. Cần Bearer token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 6 }
+      responses:
+        '200':
+          description: Đổi mật khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
 
   /auth/login:
     post:
@@ -423,6 +455,57 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Grade'
+
+  /students/me/grades/simulate:
+    post:
+      tags: [Grades]
+      summary: Mô phỏng điểm giả định (What-If) và đánh giá tác động GPA/CPA mà không ghi vào điểm thật (FR-06)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                semester:
+                  type: string
+                  example: '20261'
+                hypotheticalGrades:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      malh:
+                        type: integer
+                      mahp:
+                        type: string
+                      tenHocPhan:
+                        type: string
+                      hocKy:
+                        type: string
+                      tinChi:
+                        type: integer
+                      trongsoQt:
+                        type: number
+                        format: float
+                      diemQt:
+                        type: number
+                        format: float
+                      diemCk:
+                        type: number
+                        format: float
+                      included:
+                        type: boolean
+                      isCustom:
+                        type: boolean
+      responses:
+        '200':
+          description: Kết quả tính thử GPA/CPA (persisted = false)
+        '401':
+          description: Chưa đăng nhập
 
   /students/me/grades/{malh}:
     get:
