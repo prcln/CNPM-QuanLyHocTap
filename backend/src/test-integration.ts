@@ -178,13 +178,15 @@ async function runIntegrationTests() {
       "GET /students/me/stats tính toán tổng quan học tập chuẩn xác"
     );
 
-    const activitiesRes = await fetch(`${baseUrl}/api/v1/activities`).then((r) => r.json());
+    const activitiesRes = await fetch(`${baseUrl}/api/v1/activities`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
     assert(
       activitiesRes.code === 200 && Array.isArray(activitiesRes.data) && activitiesRes.data.length > 0,
       "GET /activities trả về danh sách hoạt động ngoại khóa"
     );
 
-    const toggleActRes = await fetch(`${baseUrl}/api/v1/activities/act-1/toggle`, {
+    const toggleActRes = await fetch(`${baseUrl}/api/v1/activities/act-2/toggle`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
     }).then((r) => r.json());
@@ -192,6 +194,12 @@ async function runIntegrationTests() {
       toggleActRes.code === 200 && toggleActRes.data?.registered !== undefined,
       "POST /activities/:id/toggle toggle đăng ký hoạt động ngoại khóa"
     );
+
+    // Đăng ký lại như cũ để không để lại dữ liệu trong CSDL
+    await fetch(`${baseUrl}/api/v1/activities/act-2/toggle`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
 
     const drlRes = await fetch(`${baseUrl}/api/v1/activities/drl-summary`, {
       headers: { Authorization: `Bearer ${token}` },

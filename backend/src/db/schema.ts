@@ -14,6 +14,7 @@ import {
   pgView,
   primaryKey,
   uniqueIndex,
+  date,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -230,6 +231,49 @@ export const nhomSv = pgTable(
     masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.manhom, t.masv] })]
+);
+
+// =========================================================================
+// 6b. Module Hoạt Động Ngoại Khóa & Điểm Rèn Luyện
+// =========================================================================
+
+export const hoatDong = pgTable("hoat_dong", {
+  mahd: varchar("mahd", { length: 20 }).primaryKey(),
+  ten: varchar("ten", { length: 255 }).notNull(),
+  donViToChuc: varchar("don_vi_to_chuc", { length: 255 }).notNull(),
+  phanLoai: varchar("phan_loai", { length: 20 }).notNull(), // academic, volunteer, career, sports_arts, community
+  ngay: date("ngay").notNull(),
+  thoiGian: varchar("thoi_gian", { length: 50 }).notNull(),
+  diaDiem: varchar("dia_diem", { length: 255 }).notNull(),
+  soLuongToiDa: integer("so_luong_toi_da"),
+  soLuongDangKy: integer("so_luong_dang_ky").notNull().default(0),
+  moTa: text("mo_ta").notNull().default(""),
+  hinhAnh: varchar("hinh_anh", { length: 500 }),
+  tags: text("tags").array(),
+  deletedAt: timestamp("deleted_at"),
+});
+
+// ma_tieu_chi trỏ tới khung tiêu chí trong src/data/drlCriteria.ts (không phải bảng)
+export const hoatDongTieuChi = pgTable(
+  "hoat_dong_tieu_chi",
+  {
+    mahd: varchar("mahd", { length: 20 }).notNull().references(() => hoatDong.mahd, { onDelete: "cascade" }),
+    maTieuChi: integer("ma_tieu_chi").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mahd, t.maTieuChi] })]
+);
+
+export const thamGiaHoatDong = pgTable(
+  "tham_gia_hoat_dong",
+  {
+    mahd: varchar("mahd", { length: 20 }).notNull().references(() => hoatDong.mahd, { onDelete: "cascade" }),
+    masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
+    trangThai: varchar("trang_thai", { length: 20 }).notNull().default("DangKy"), // DangKy, DaThamGia
+    ngayDangKy: timestamp("ngay_dang_ky").defaultNow().notNull(),
+    ngayXacNhan: timestamp("ngay_xac_nhan"),
+    nguoiXacNhan: integer("nguoi_xac_nhan"), // matk của GV/AD xác nhận
+  },
+  (t) => [primaryKey({ columns: [t.mahd, t.masv] })]
 );
 
 // =========================================================================
