@@ -123,7 +123,7 @@ export const Footer: React.FC = () => {
               <span>GitHub Repository</span>
             </span>
             <span>•</span>
-            <span>Phiên bản v2.5 (Weamis Edition)</span>
+            <span>Phiên bản v2.5</span>
           </div>
         </div>
       </div>

@@ -10,11 +10,9 @@ import {
   ChevronRight,
   ExternalLink,
   Flame,
-  LogOut,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useAuth } from '@/context/AuthContext'
 
 export type PortalTab =
   | 'overview'
@@ -31,7 +29,6 @@ interface SidebarProps {
   isCollapsed: boolean
   onToggleCollapse: () => void
   onNavigateLanding: () => void
-  onNavigateLogin?: () => void
   stats?: {
     totalCourses: number
     pendingAssignments: number
@@ -44,11 +41,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   onToggleCollapse,
   onNavigateLanding,
-  onNavigateLogin,
   stats,
 }) => {
-  const { logout } = useAuth()
-
   const navItems = [
     {
       id: 'overview' as const,
@@ -94,15 +88,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: null,
     },
   ]
-
-  const handleLogout = async () => {
-    await logout()
-    if (onNavigateLogin) {
-      onNavigateLogin()
-    } else {
-      onNavigateLanding()
-    }
-  }
 
   return (
     <aside
@@ -163,18 +148,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
           {!isCollapsed && <span>Trang Giới Thiệu</span>}
-        </button>
-
-        {/* Logout button */}
-        <button
-          onClick={handleLogout}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-destructive/80 hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer ${
-            isCollapsed ? 'justify-center' : ''
-          }`}
-          title="Đăng xuất"
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {!isCollapsed && <span>Đăng Xuất</span>}
         </button>
 
         {/* Collapse button */}
