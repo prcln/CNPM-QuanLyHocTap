@@ -13,7 +13,7 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal }) => {
   return (
-    <section className="relative overflow-hidden pt-8 pb-16 md:pt-12 md:pb-24 border-b">
+    <section id="hero" className="relative overflow-hidden pt-8 pb-16 md:pt-12 md:pb-24 border-b">
       {/* Background Glows & Patterns */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-sky-500/15 via-blue-600/15 to-teal-500/10 blur-3xl pointer-events-none -z-10 rounded-full" />
       <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 blur-3xl pointer-events-none -z-10 rounded-full" />
