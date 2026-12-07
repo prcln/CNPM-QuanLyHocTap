@@ -7,7 +7,6 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 
 interface FeaturesSectionProps {
   onSelectFeature: (tabId: 'courses' | 'assignments' | 'grades' | 'schedule') => void
@@ -19,7 +18,6 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
       id: 'courses' as const,
       icon: BookOpen,
       color: 'from-sky-500 to-blue-600',
-      badge: 'Quản Lý Học Phần',
       title: 'Học Phần & Chương Trình Đào Tạo',
       description:
         'Theo dõi danh sách môn học theo từng kỳ, số tín chỉ, giảng viên phụ trách, phòng học và trạng thái hoàn thành học phần.',
@@ -29,7 +27,6 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
       id: 'assignments' as const,
       icon: CheckSquare,
       color: 'from-amber-500 to-orange-600',
-      badge: 'Chống Trễ Hạn',
       title: 'Bài Tập & Nhắc Nhở Deadline',
       description:
         'Hệ thống theo dõi bài tập theo môn, phân cấp độ ưu tiên, đếm ngược thời hạn nộp bài thông minh và đánh dấu hoàn thành nhanh.',
@@ -39,7 +36,6 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
       id: 'grades' as const,
       icon: Award,
       color: 'from-emerald-500 to-teal-600',
-      badge: 'Quy Chế Tín Chỉ',
       title: 'Bảng Điểm, GPA & CPA Chuẩn Xác',
       description:
         'Tự động tính điểm tổng kết môn học từ chuyên cần, giữa kỳ và cuối kỳ. Quy đổi chính xác sang thang điểm chữ và hệ 4 theo quy chế bộ GD&ĐT.',
@@ -49,7 +45,6 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
       id: 'schedule' as const,
       icon: Calendar,
       color: 'from-cyan-500 to-blue-600',
-      badge: 'Lịch Học Trực Quan',
       title: 'Thời Khóa Biểu Tuần Thông Minh',
       description:
         'Lưới hiển thị lịch học trực quan theo ngày và ca học trong tuần, phân màu theo môn học giúp không bao giờ bị trùng lịch hay quên giờ lên lớp.',
@@ -62,9 +57,6 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
       <div className="container mx-auto max-w-7xl px-4 sm:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-          <Badge variant="outline" className="px-3.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40">
-            Hệ Thống Phân Hệ
-          </Badge>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
             Bốn Trụ Cột Quản Lý Học Tập Đắc Lực
           </h2>
@@ -90,9 +82,6 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
                     >
                       <Icon className="h-6 w-6" />
                     </div>
-                    <Badge variant="secondary" className="text-xs font-medium">
-                      {feat.badge}
-                    </Badge>
                   </div>
 
                   <div className="space-y-2">
