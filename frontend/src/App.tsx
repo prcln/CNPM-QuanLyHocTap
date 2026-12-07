@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { LandingPage } from '@/components/landing/LandingPage'
-import { Sidebar } from '@/components/portal/Sidebar'
 import type { PortalTab } from '@/components/portal/Sidebar'
 import { OverviewDashboard } from '@/components/portal/OverviewDashboard'
 import { CourseList } from '@/components/courses/CourseList'
@@ -11,23 +10,18 @@ import { GradeTracker } from '@/components/grades/GradeTracker'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
 import { MockApiControlBar } from '@/components/shared/MockApiControlBar'
-import { useStudyStats } from '@/hooks/useStudyStats'
-import { Badge } from '@/components/ui/badge'
 import { BookOpen, CheckSquare, Award, Calendar, LayoutDashboard, Flame } from 'lucide-react'
 
 
 export default function App() {
   const [view, setView] = useState<'landing' | 'portal'>('portal')
   const [activeTab, setActiveTab] = useState<PortalTab>('overview')
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isDark, setIsDark] = useState(() => {
     if (typeof document !== 'undefined') {
       return document.documentElement.classList.contains('dark')
     }
     return false
   })
-
-  const { data: stats } = useStudyStats()
 
   const toggleDarkMode = () => {
     setIsDark((prev) => {
@@ -52,6 +46,13 @@ export default function App() {
   const handleNavigateHome = () => {
     setView('landing')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleNavigateSection = (sectionId: 'quyche' | 'faq') => {
+    setView('landing')
+    setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
+    }, 50)
   }
 
   const tabLabels: Record<PortalTab, { title: string; subtitle: string; icon: React.ComponentType<{ className?: string }> }> = {
@@ -99,6 +100,11 @@ export default function App() {
         toggleDarkMode={toggleDarkMode}
         activeView={view}
         onNavigateHome={handleNavigateHome}
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab)
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
       />
 
       {/* View 1: Landing Page */}
@@ -107,26 +113,15 @@ export default function App() {
           <main className="flex-1">
             <LandingPage onEnterPortal={handleEnterPortal} />
           </main>
-          <Footer />
+          <Footer
+            onSelectTab={(tab) => handleEnterPortal(tab)}
+            onNavigateSection={handleNavigateSection}
+          />
         </>
       ) : (
-        /* View 2: Student Portal with Sidebar Dashboard */
-        <div className="flex-1 flex overflow-hidden">
-          {/* Left Sidebar */}
-          <Sidebar
-            activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            isCollapsed={isSidebarCollapsed}
-            onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-            onNavigateLanding={handleNavigateHome}
-            stats={{
-              totalCourses: stats?.totalCourses || 0,
-              pendingAssignments: stats?.pendingAssignments || 0,
-            }}
-          />
-
-          {/* Right Main Portal Content */}
-          <main className="flex-1 overflow-y-auto subtle-mesh p-4 sm:p-6 lg:p-8 space-y-6">
+        /* View 2: Student Portal with Top Navbar */
+        <>
+          <main className="flex-1 subtle-mesh px-4 sm:px-8 pt-4 sm:pt-5 pb-10">
             <div className="max-w-7xl mx-auto space-y-6">
               {/* Data Source & Latency Control Bar */}
               <MockApiControlBar />
@@ -146,13 +141,6 @@ export default function App() {
                     {currentTabMeta.subtitle}
                   </p>
                 </div>
-
-                {/* Breadcrumb pill */}
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <Badge variant="outline" className="text-xs px-2.5 py-1 font-medium bg-card/60">
-                    Cổng Sinh Viên / {currentTabMeta.title}
-                  </Badge>
-                </div>
               </div>
 
               {/* Dynamic Content Body based on tab */}
@@ -168,7 +156,12 @@ export default function App() {
               {activeTab === 'activities' && <ExtracurricularView />}
             </div>
           </main>
-        </div>
+
+          <Footer
+            onSelectTab={(tab) => handleEnterPortal(tab)}
+            onNavigateSection={handleNavigateSection}
+          />
+        </>
       )}
     </div>
   )

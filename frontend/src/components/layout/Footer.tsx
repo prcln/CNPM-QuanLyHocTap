@@ -1,10 +1,29 @@
 import React from 'react'
 import { Heart, Sparkles, BookOpen, Layers, Code2 } from 'lucide-react'
+import type { PortalTab } from '@/components/portal/Sidebar'
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  onSelectTab?: (tab: PortalTab) => void
+  onNavigateSection?: (sectionId: 'quyche' | 'faq') => void
+}
+
+export const Footer: React.FC<FooterProps> = ({
+  onSelectTab,
+  onNavigateSection,
+}) => {
+  const handleSectionClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: 'quyche' | 'faq'
+  ) => {
+    if (onNavigateSection) {
+      e.preventDefault()
+      onNavigateSection(sectionId)
+    }
+  }
+
   return (
     <footer className="w-full border-t bg-muted/20 text-muted-foreground transition-colors">
-      <div className="container mx-auto max-w-7xl px-4 py-12 sm:px-8">
+      <div className="container mx-auto max-w-7xl px-4 py-10 sm:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4 lg:grid-cols-5">
           {/* Col 1: Brand info */}
           <div className="md:col-span-2 space-y-4">
@@ -12,7 +31,7 @@ export const Footer: React.FC = () => {
               <img
                 src="/logo-icon.png"
                 alt="Logo CNPM QLHT"
-                className="h-10 w-auto object-contain shrink-0 drop-shadow-xs"
+                className="h-9 w-9 object-contain shrink-0 drop-shadow-xs"
               />
               <span className="font-bold text-base text-foreground tracking-tight">
                 CNPM • Quản Lý Học Tập
@@ -35,27 +54,43 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2 text-sm">
               <li>
-                <span className="hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab?.('courses')}
+                  className="hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5 text-left"
+                >
                   <BookOpen className="h-3.5 w-3.5 text-sky-500" />
-                  Học phần & Môn học
-                </span>
+                  <span>Học phần & Môn học</span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab?.('assignments')}
+                  className="hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5 text-left"
+                >
                   <Layers className="h-3.5 w-3.5 text-emerald-500" />
-                  Deadline & Bài tập
-                </span>
+                  <span>Deadline & Bài tập</span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab?.('grades')}
+                  className="hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5 text-left"
+                >
                   <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                  Bảng điểm & GPA
-                </span>
+                  <span>Bảng điểm & GPA</span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-foreground transition-colors cursor-pointer">
-                  Thời khóa biểu tuần
-                </span>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab?.('schedule')}
+                  className="hover:text-foreground transition-colors cursor-pointer text-left"
+                >
+                  <span>Thời khóa biểu tuần</span>
+                </button>
               </li>
             </ul>
           </div>
@@ -67,22 +102,38 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2 text-sm">
               <li>
-                <a href="#quyche" className="hover:text-foreground transition-colors">
+                <a
+                  href="#quyche"
+                  onClick={(e) => handleSectionClick(e, 'quyche')}
+                  className="hover:text-foreground transition-colors"
+                >
                   Quy định thang điểm 4 & 10
                 </a>
               </li>
               <li>
-                <a href="#quyche" className="hover:text-foreground transition-colors">
+                <a
+                  href="#quyche"
+                  onClick={(e) => handleSectionClick(e, 'quyche')}
+                  className="hover:text-foreground transition-colors"
+                >
                   Điều kiện xét học bổng
                 </a>
               </li>
               <li>
-                <a href="#quyche" className="hover:text-foreground transition-colors">
+                <a
+                  href="#quyche"
+                  onClick={(e) => handleSectionClick(e, 'quyche')}
+                  className="hover:text-foreground transition-colors"
+                >
                   Cảnh báo học tập & Tín chỉ
                 </a>
               </li>
               <li>
-                <a href="#faq" className="hover:text-foreground transition-colors">
+                <a
+                  href="#faq"
+                  onClick={(e) => handleSectionClick(e, 'faq')}
+                  className="hover:text-foreground transition-colors"
+                >
                   Câu hỏi thường gặp (FAQ)
                 </a>
               </li>
@@ -123,7 +174,7 @@ export const Footer: React.FC = () => {
               <span>GitHub Repository</span>
             </span>
             <span>•</span>
-            <span>Phiên bản v2.5 (Weamis Edition)</span>
+            <span>Phiên bản v2.5</span>
           </div>
         </div>
       </div>
