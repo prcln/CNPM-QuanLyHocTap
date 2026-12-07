@@ -13,15 +13,16 @@ export interface GradeItem {
   tenHocPhan?: string;
   tinChi?: number;
   trongsoQt?: string;
+  hocKy?: string;
   hotenSinhVien?: string;
 }
 
 let memoryGrades: GradeItem[] = [
-  { madiem: 1, masv: 20210001, malh: 1, diemQt: "8.50", diemCk: "8.00", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3, trongsoQt: "0.40", hotenSinhVien: "Nguyễn Văn An" },
-  { madiem: 2, masv: 20210001, malh: 2, diemQt: "9.00", diemCk: "9.00", malop: "145679", mahp: "IT3080", tenHocPhan: "Mạng máy tính", tinChi: 3, trongsoQt: "0.40", hotenSinhVien: "Nguyễn Văn An" },
-  { madiem: 3, masv: 20210001, malh: 3, diemQt: "7.50", diemCk: "8.00", malop: "145680", mahp: "IT3100", tenHocPhan: "Cơ sở dữ liệu", tinChi: 3, trongsoQt: "0.30", hotenSinhVien: "Nguyễn Văn An" },
-  { madiem: 4, masv: 20210002, malh: 1, diemQt: "9.50", diemCk: "9.00", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3, trongsoQt: "0.40", hotenSinhVien: "Trần Thị Mai" },
-  { madiem: 5, masv: 20210002, malh: 4, diemQt: "8.00", diemCk: "8.50", malop: "145681", mahp: "IT4015", tenHocPhan: "Kiến trúc hệ thống phần mềm", tinChi: 3, trongsoQt: "0.40", hotenSinhVien: "Trần Thị Mai" },
+  { madiem: 1, masv: 20210001, malh: 1, diemQt: "8.50", diemCk: "8.00", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Nguyễn Văn An" },
+  { madiem: 2, masv: 20210001, malh: 2, diemQt: "9.00", diemCk: "9.00", malop: "145679", mahp: "IT3080", tenHocPhan: "Mạng máy tính", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Nguyễn Văn An" },
+  { madiem: 3, masv: 20210001, malh: 3, diemQt: "7.50", diemCk: "8.00", malop: "145680", mahp: "IT3100", tenHocPhan: "Cơ sở dữ liệu", tinChi: 3, trongsoQt: "0.30", hocKy: "20252", hotenSinhVien: "Nguyễn Văn An" },
+  { madiem: 4, masv: 20210002, malh: 1, diemQt: "9.50", diemCk: "9.00", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Trần Thị Mai" },
+  { madiem: 5, masv: 20210002, malh: 4, diemQt: "8.00", diemCk: "8.50", malop: "145681", mahp: "IT4015", tenHocPhan: "Kiến trúc hệ thống phần mềm", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Trần Thị Mai" },
 ];
 
 export class GradeRepository {
@@ -42,6 +43,7 @@ export class GradeRepository {
           tenHocPhan: hocPhan.ten,
           tinChi: hocPhan.tinChiDaoTao,
           trongsoQt: lopHoc.trongsoQt,
+          hocKy: lopHoc.hocKy,
         })
         .from(diem)
         .innerJoin(lopHoc, eq(diem.malh, lopHoc.malh))

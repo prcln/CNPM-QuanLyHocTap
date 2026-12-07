@@ -67,7 +67,10 @@ export class StudentService {
   }
 
   async getGpa(masv: number, semester?: string) {
-    const grades = await gradeRepository.getGradesByStudent(masv);
+    const allGrades = await gradeRepository.getGradesByStudent(masv);
+    const grades = semester && semester !== "all"
+      ? allGrades.filter((g) => !g.hocKy || g.hocKy === semester)
+      : allGrades;
     if (grades.length === 0) return { semester: semester || "20261", gpa10: 0, gpa4: 0, totalCredits: 0 };
 
     let totalCredits = 0;
