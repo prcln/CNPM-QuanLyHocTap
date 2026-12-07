@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react'
 import { authApi, type DemoAccount } from '@/api/authApi'
 import { apiClient } from '@/api/client'
-import type { AuthUser, LoginCredentials } from '@/types/auth'
+import type { AuthUser, LoginCredentials, RegisterCredentials } from '@/types/auth'
 
 export interface AuthContextType {
   user: AuthUser | null
@@ -9,7 +9,7 @@ export interface AuthContextType {
   isLoading: boolean
   error: string | null
   login: (credentials: LoginCredentials, rememberMe?: boolean) => Promise<void>
-  register: (credentials: LoginCredentials) => Promise<void>
+  register: (data: RegisterCredentials) => Promise<void>
   logout: () => Promise<void>
   switchDemoAccount: (demo: DemoAccount) => Promise<void>
   clearError: () => void
@@ -82,11 +82,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
-  const register = useCallback(async (credentials: LoginCredentials) => {
+  const register = useCallback(async (data: RegisterCredentials) => {
     setIsLoading(true)
     setError(null)
     try {
-      const result = await authApi.register(credentials)
+      const result = await authApi.register(data)
       setUser(result.user)
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(result.user))
     } catch (err: any) {

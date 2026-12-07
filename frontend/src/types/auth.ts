@@ -31,11 +31,10 @@ export interface LoginCredentials {
 
 export type LoginPayload = LoginCredentials;
 
-export interface RegisterPayload {
-  username: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
+export interface RegisterCredentials extends LoginCredentials {
+  hoten: string;
+  masv: string;
+  email?: string;
 }
 
 export interface AuthLoginResponse {

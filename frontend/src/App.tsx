@@ -109,7 +109,12 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors flex flex-col">
+    // Cổng học tập vừa khít màn hình, chỉ vùng nội dung cuộn; các trang khác cuộn cả trang
+    <div
+      className={`bg-background text-foreground transition-colors flex flex-col ${
+        view === 'portal' && isAuthenticated ? 'relative h-dvh overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       {/* Universal Top Navbar */}
       <Navbar
         onEnterPortal={() => handleEnterPortal('overview')}
@@ -192,7 +197,7 @@ export default function App() {
 
       {/* View 4: Authenticated Student Portal with Sidebar Dashboard */}
       {view === 'portal' && isAuthenticated && (
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Left Sidebar */}
           <Sidebar
             activeTab={activeTab}
@@ -200,7 +205,6 @@ export default function App() {
             isCollapsed={isSidebarCollapsed}
             onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
             onNavigateLanding={handleNavigateHome}
-            onNavigateLogin={() => navigate('login')}
             stats={{
               totalCourses: stats?.totalCourses || 0,
               pendingAssignments: stats?.pendingAssignments || 0,
