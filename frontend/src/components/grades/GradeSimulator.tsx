@@ -13,7 +13,6 @@ import {
   Award,
   TrendingUp,
   GraduationCap,
-  ShieldCheck,
   Sparkles,
   ArrowRight,
   AlertTriangle,

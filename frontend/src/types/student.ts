@@ -211,6 +211,14 @@ export interface ExtracurricularActivity {
   description: string
   imageUrl?: string
   tags?: string[]
+  gain?: number       // Điểm tổng tăng thêm nếu đăng ký (backend tính)
+}
+
+export interface DrlRuleStatus {
+  id: number
+  name: string
+  maxPoints: number
+  status: 'earned' | 'planned' | 'missing'
 }
 
 export interface DrlCriteriaScore {
@@ -218,10 +226,14 @@ export interface DrlCriteriaScore {
   name: string
   maxScore: number
   currentScore: number
+  projectedScore?: number
+  rules?: DrlRuleStatus[]
 }
 
 export interface DrlSummary {
   totalDrl: number
+  projectedDrl?: number
+  nextRankName?: string | null
   rank: 'Xuất sắc' | 'Tốt' | 'Khá' | 'Trung bình' | 'Yếu' | 'Kém'
   nextRankTarget: number
   criteriaBreakdown: DrlCriteriaScore[]
