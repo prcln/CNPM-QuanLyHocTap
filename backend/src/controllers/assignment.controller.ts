@@ -137,7 +137,12 @@ export class AssignmentController {
         mabt,
         deTai: req.body.deTai || req.body.de_tai,
       });
-      sendSuccess(res, data, "Tạo nhóm thành công", 201);
+      const masv = req.body.masv || (req as any).user?.studentId || (req as any).user?.masv;
+      if (masv && data?.manhom) {
+        await assignmentService.addMember(data.manhom, Number(masv));
+      }
+      const full = await assignmentService.getGroupById(data.manhom);
+      sendSuccess(res, full || data, "Tạo nhóm thành công", 201);
     } catch (err: any) {
       sendError(res, 500, err.message, err.details);
     }

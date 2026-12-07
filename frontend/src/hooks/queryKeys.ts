@@ -16,6 +16,7 @@ export const studentQueryKeys = {
     lists: () => [...studentQueryKeys.assignments.all, 'list'] as const,
     list: (filters?: AssignmentFilters) => [...studentQueryKeys.assignments.lists(), filters ?? {}] as const,
     detail: (id: string) => [...studentQueryKeys.assignments.all, 'detail', id] as const,
+    groups: (mabt?: string | number) => [...studentQueryKeys.assignments.all, 'groups', String(mabt)] as const,
   },
 
   // Grades keys

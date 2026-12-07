@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { calculateHustGrade, calculateGradeDetail } from '../lib/score.utils'
+import {
+  calculateHustGrade,
+  calculateGradeDetail,
+  calculateRequiredFinalScore,
+  buildSimulationRows,
+  calculateSimulationImpact,
+} from '../lib/score.utils'
+import { INITIAL_COURSES, INITIAL_GRADES } from '../api/mock/mockData'
 
 describe('HUST Score & GPA Calculation Suite (Guardrail 3)', () => {
   it('tính đúng điểm tổng kết hệ 10 theo trọng số quá trình và cuối kỳ', () => {
@@ -64,6 +71,85 @@ describe('HUST Score & GPA Calculation Suite (Guardrail 3)', () => {
     expect(detail.diemQt).toBe(8.8)
     expect(detail.diemCk).toBe(8.5)
     expect(detail.overallScore).toBe(8.6)
+  })
+})
+
+describe('FR-06: What-If Grade Simulator & GPA/CPA Impact Suite', () => {
+  it('khi chưa nhập điểm giả định (overrides rỗng), GPA và CPA dự kiến khớp 100% điểm thật (delta = 0)', () => {
+    const rows = buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}, [])
+    const impact = calculateSimulationImpact(rows, 'HK2 2025-2026')
+
+    expect(impact.modifiedCount).toBe(0)
+    expect(impact.deltaGpa4).toBe(0)
+    expect(impact.deltaCpa4).toBe(0)
+    expect(impact.simulatedGpa4).toBe(impact.actualGpa4)
+    expect(impact.simulatedCpa4).toBe(impact.actualCpa4)
+  })
+
+  it('nhập điểm giả định theo kỳ/môn cập nhật đúng GPA kỳ và CPA tích lũy mà không làm biến đổi mảng điểm thật', () => {
+    const coursesSnapshot = JSON.stringify(INITIAL_COURSES)
+    const gradesSnapshot = JSON.stringify(INITIAL_GRADES)
+
+    // Thử hạ điểm môn SE104 (4 TC, HK2 2025-2026) xuống điểm liệt CK = 2.0 -> F (0.0)
+    const rowsDrop = buildSimulationRows(
+      INITIAL_COURSES,
+      INITIAL_GRADES,
+      { 'c-se104': { diemQt: 9.0, diemCk: 2.0 } },
+      [],
+    )
+    const impactHk2 = calculateSimulationImpact(rowsDrop, 'HK2 2025-2026')
+    const impactHk1 = calculateSimulationImpact(rowsDrop, 'HK1 2025-2026')
+
+    expect(impactHk2.deltaGpa4).toBeLessThan(0)
+    expect(impactHk2.deltaCpa4).toBeLessThan(0)
+    expect(impactHk2.failedSimulatedCount).toBe(1)
+    expect(impactHk2.simulatedPassedCredits).toBe(impactHk2.actualPassedCredits - 4)
+
+    // Kỳ HK1 không chứa SE104 nên GPA riêng của HK1 không đổi, nhưng CPA toàn khóa vẫn giảm
+    expect(impactHk1.deltaGpa4).toBe(0)
+    expect(impactHk1.deltaCpa4).toBeLessThan(0)
+
+    // Đảm bảo dữ liệu gốc hoàn toàn bất biến (không ghi vào điểm thật)
+    expect(JSON.stringify(INITIAL_COURSES)).toBe(coursesSnapshot)
+    expect(JSON.stringify(INITIAL_GRADES)).toBe(gradesSnapshot)
+
+    // Khi Reset (xóa overrides về {}), mọi chỉ số quay về đúng điểm thật
+    const resetRows = buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}, [])
+    const resetImpact = calculateSimulationImpact(resetRows, 'HK2 2025-2026')
+    expect(resetImpact.simulatedGpa4).toBe(impactHk2.actualGpa4)
+    expect(resetImpact.simulatedCpa4).toBe(impactHk2.actualCpa4)
+    expect(resetImpact.deltaGpa4).toBe(0)
+    expect(resetImpact.deltaCpa4).toBe(0)
+  })
+
+  it('hỗ trợ thêm môn học giả định mới và tính đúng điểm cuối kỳ mục tiêu (calculateRequiredFinalScore)', () => {
+    // Với QT = 8.0, trọng số 0.4: để đạt A (>= 8.5, làm tròn từ 8.45): 8.0*0.4 + ck*0.6 >= 8.45 -> ck >= 8.75 -> 8.8
+    const reqA = calculateRequiredFinalScore(8.0, 'A', 0.4)
+    expect(reqA.achievable).toBe(true)
+    expect(reqA.requiredCk).toBe(8.8)
+
+    // Với QT = 2.0, trọng số 0.5: tối đa 2.0*0.5 + 10*0.5 = 6.0 -> không thể đạt A+
+    const reqImpossible = calculateRequiredFinalScore(2.0, 'A+', 0.5)
+    expect(reqImpossible.achievable).toBe(false)
+    expect(reqImpossible.requiredCk).toBeNull()
+
+    // Thêm môn giả định 4 tín chỉ đạt A+ (4.0) giúp tăng tín chỉ tích lũy dự kiến
+    const rowsWithCustom = buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}, [
+      {
+        id: 'custom-1',
+        code: 'IT4060',
+        name: 'Trí tuệ nhân tạo',
+        semester: 'HK1 2026-2027',
+        credits: 4,
+        trongSoQt: 0.4,
+        diemQt: 9.5,
+        diemCk: 9.5,
+        included: true,
+      },
+    ])
+    const impact = calculateSimulationImpact(rowsWithCustom, 'HK1 2026-2027')
+    expect(impact.simulatedGpa4).toBe(4.0)
+    expect(impact.simulatedPassedCredits).toBe(impact.actualPassedCredits + 4)
   })
 })
 

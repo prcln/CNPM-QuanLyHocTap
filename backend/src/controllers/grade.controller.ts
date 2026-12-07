@@ -19,6 +19,24 @@ export class GradeController {
     }
   }
 
+  async simulateMyGrades(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const profile = await studentService.getMe(req.user!.matk);
+      if (!profile) {
+        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
+        return;
+      }
+      const { semester, hypotheticalGrades } = req.body || {};
+      const data = await gradeService.simulateStudentGrades(profile.masv, {
+        semester,
+        hypotheticalGrades: Array.isArray(hypotheticalGrades) ? hypotheticalGrades : [],
+      });
+      sendSuccess(res, data, "Tính toán điểm giả định thành công (không lưu vào bảng điểm thật)");
+    } catch (err: any) {
+      sendError(res, 500, err.message, err.details);
+    }
+  }
+
   async getMyGradeInClass(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const profile = await studentService.getMe(req.user!.matk);

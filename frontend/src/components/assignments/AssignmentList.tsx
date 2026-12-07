@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Sparkles,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +26,7 @@ import {
 } from '@/hooks/useAssignments'
 import { useCourses } from '@/hooks/useCourses'
 import { AssignmentModal } from './AssignmentModal'
+import { AssignmentGroupModal } from './AssignmentGroupModal'
 import type { Assignment, AssignmentPriority, AssignmentStatus } from '@/types/student'
 
 export function AssignmentList() {
@@ -34,6 +36,7 @@ export function AssignmentList() {
   const [priorityFilter, setPriorityFilter] = useState<AssignmentPriority | 'all'>('all')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null)
+  const [groupModalAssignment, setGroupModalAssignment] = useState<Assignment | null>(null)
 
   const { data: assignments, isLoading, isFetching, error, refetch } = useAssignments({
     courseId: selectedCourseId,
@@ -360,6 +363,15 @@ export function AssignmentList() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      onClick={() => setGroupModalAssignment(item)}
+                      title="Nhóm làm bài tập"
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       onClick={() => handleOpenEdit(item)}
                       title="Chỉnh sửa nhiệm vụ"
@@ -400,6 +412,13 @@ export function AssignmentList() {
         onSubmit={handleFormSubmit}
         initialData={editingAssignment}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
+      />
+
+      {/* Assignment Group Modal */}
+      <AssignmentGroupModal
+        isOpen={!!groupModalAssignment}
+        onClose={() => setGroupModalAssignment(null)}
+        assignment={groupModalAssignment}
       />
     </div>
   )

@@ -10,6 +10,7 @@ import { OverviewDashboard } from '@/components/portal/OverviewDashboard'
 import { CourseList } from '@/components/courses/CourseList'
 import { AssignmentList } from '@/components/assignments/AssignmentList'
 import { GradeTracker } from '@/components/grades/GradeTracker'
+import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
 import { useStudyStats } from '@/hooks/useStudyStats'
@@ -215,7 +216,12 @@ export default function App() {
               )}
               {activeTab === 'courses' && <CourseList onNavigateTab={handleSelectTab} />}
               {activeTab === 'assignments' && <AssignmentList />}
-              {activeTab === 'grades' && <GradeTracker />}
+              {activeTab === 'grades' && (
+                <GradeTracker onOpenSimulator={() => handleSelectTab('simulator')} />
+              )}
+              {activeTab === 'simulator' && (
+                <GradeSimulator onSwitchToRealGrades={() => handleSelectTab('grades')} />
+              )}
               {activeTab === 'schedule' && (
                 <ScheduleView onNavigateActivities={() => handleSelectTab('activities')} />
               )}

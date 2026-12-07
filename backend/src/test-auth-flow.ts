@@ -228,8 +228,60 @@ async function runTests() {
     console.log(`Status: ${res14.status} (Expected: 200)`);
     if (res14.status !== 200) throw new Error("Test 14 Failed");
 
+    // -------------------------------------------------------------
+    // Test 15: Không còn mật khẩu "vạn năng"
+    // -------------------------------------------------------------
+    console.log("\n[Test 15] admin / 123456 phải bị từ chối...");
+    const post = (path: string, body: object, headers: Record<string, string> = {}) =>
+      fetch(`${baseUrl}/api/v1${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      });
+    const res15 = await post("/auth/login", { username: "admin", password: "123456" });
+    if (res15.status !== 401) throw new Error(`Test 15 Failed: got ${res15.status}`);
+
+    // -------------------------------------------------------------
+    // Test 16: Đăng ký tạo luôn hồ sơ sinh viên, MSSV không trùng
+    // -------------------------------------------------------------
+    console.log("\n[Test 16] Đăng ký tài khoản mới có hồ sơ sinh viên...");
+    const suffix = String(Date.now()).slice(-6);
+    const newUser = { username: `test_${suffix}`, password: "first-pass-1", masv: `99${suffix}`, hoten: "Sinh Viên Thử" };
+    const res16 = await post("/auth/register", newUser);
+    if (res16.status !== 201) throw new Error(`Test 16 Failed: register got ${res16.status}`);
+    const data16 = await res16.json();
+    const auth16 = { Authorization: `Bearer ${data16.accessToken}` };
+    const cookie16 = res16.headers.get("set-cookie")!.split(";")[0];
+    const profile16 = await (await fetch(`${baseUrl}/api/v1/students/me`, { headers: auth16 })).json();
+    if (profile16.data?.masv !== Number(newUser.masv)) throw new Error("Test 16 Failed: missing student profile");
+    const dup = await post("/auth/register", { ...newUser, username: `other_${suffix}` });
+    if (dup.status !== 409) throw new Error(`Test 16 Failed: duplicate MSSV got ${dup.status}`);
+
+    // -------------------------------------------------------------
+    // Test 17: Đổi mật khẩu thu hồi phiên cũ
+    // -------------------------------------------------------------
+    console.log("\n[Test 17] Đổi mật khẩu...");
+    const wrong = await post("/auth/change-password", { currentPassword: "nope-nope", newPassword: "second-pass-2" }, auth16);
+    if (wrong.status !== 400) throw new Error(`Test 17 Failed: wrong current password got ${wrong.status}`);
+    const changed = await post("/auth/change-password", { currentPassword: newUser.password, newPassword: "second-pass-2" }, auth16);
+    if (changed.status !== 200) throw new Error(`Test 17 Failed: change got ${changed.status}`);
+    const oldSession = await post("/auth/refresh", {}, { Cookie: cookie16 });
+    if (oldSession.status !== 403) throw new Error(`Test 17 Failed: old session got ${oldSession.status}`);
+    const oldPass = await post("/auth/login", { username: newUser.username, password: newUser.password });
+    const newPass = await post("/auth/login", { username: newUser.username, password: "second-pass-2" });
+    if (oldPass.status !== 401 || newPass.status !== 200) throw new Error("Test 17 Failed: password not replaced");
+
+    // -------------------------------------------------------------
+    // Test 18: Token đã đăng xuất không dùng lại được
+    // -------------------------------------------------------------
+    console.log("\n[Test 18] Refresh sau khi đăng xuất -> 403...");
+    const cookie18 = newPass.headers.get("set-cookie")!.split(";")[0];
+    await post("/auth/logout", {}, { Cookie: cookie18 });
+    const res18 = await post("/auth/refresh", {}, { Cookie: cookie18 });
+    if (res18.status !== 403) throw new Error(`Test 18 Failed: got ${res18.status}`);
+
     console.log("\n=============================================================");
-    console.log("🎉 TẤT CẢ 14 BÀI KIỂM THỬ XÁC THỰC & BẢO MẬT ĐÃ THÀNH CÔNG RỰC RỠ!");
+    console.log("🎉 TẤT CẢ 18 BÀI KIỂM THỬ XÁC THỰC & BẢO MẬT ĐÃ THÀNH CÔNG RỰC RỠ!");
     console.log("=============================================================");
   } finally {
     server.close();

@@ -22,7 +22,6 @@ export async function runMigrations() {
   }
 }
 
-// Chạy trực tiếp qua CLI
 if (require.main === module || process.argv[1]?.includes("migrate")) {
   runMigrations()
     .then(async () => {

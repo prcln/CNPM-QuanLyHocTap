@@ -14,6 +14,7 @@ import {
   TrendingUp,
   RefreshCw,
   Info,
+  Calculator,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -22,9 +23,15 @@ import { LoadingState, ErrorState, EmptyState } from '@/components/shared'
 import { useGrades, useUpdateGradeRecord } from '@/hooks/useGrades'
 import { useCourses } from '@/hooks/useCourses'
 import { useStudyStats } from '@/hooks/useStudyStats'
+import { GradeSimulator } from './GradeSimulator'
 import type { GradeRecord } from '@/types/student'
 
-export function GradeTracker() {
+interface GradeTrackerProps {
+  onOpenSimulator?: () => void
+}
+
+export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
+  const [mode, setMode] = useState<'real' | 'simulate'>('real')
   const { data: grades, isLoading, isFetching, error, refetch } = useGrades()
   const { data: courses } = useCourses()
   const { data: stats } = useStudyStats()
@@ -325,6 +332,10 @@ export function GradeTracker() {
 
   const standing = getStandingLabel(stats?.overallGpa4 || 0)
 
+  if (mode === 'simulate') {
+    return <GradeSimulator onSwitchToRealGrades={() => setMode('real')} />
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -336,16 +347,34 @@ export function GradeTracker() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="gap-1.5 w-fit"
-        >
-          <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin text-primary' : ''}`} />
-          <span>Làm mới bảng điểm</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={() => {
+              if (onOpenSimulator) {
+                onOpenSimulator()
+              } else {
+                setMode('simulate')
+              }
+            }}
+            className="gap-1.5 bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-700 hover:from-sky-700 hover:to-blue-700 text-white"
+          >
+            <Calculator className="h-4 w-4" />
+            <span>Dự đoán điểm (What-If)</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="gap-1.5 w-fit"
+          >
+            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin text-primary' : ''}`} />
+            <span>Làm mới bảng điểm</span>
+          </Button>
+        </div>
       </div>
 
       {/* GPA Summary Highlights */}
@@ -401,9 +430,6 @@ export function GradeTracker() {
           </p>
           <p>
             Giữa kỳ: <strong>20%</strong> | Thi cuối kỳ: <strong>50%</strong>
-          </p>
-          <p className="italic text-muted-foreground/80">
-            Điểm GPA cập nhật tức thời qua TanStack Query invalidation.
           </p>
         </div>
       </div>

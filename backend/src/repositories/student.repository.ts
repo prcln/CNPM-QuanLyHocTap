@@ -84,6 +84,17 @@ export class StudentRepository {
     return found || null;
   }
 
+  /** MSSV là khóa chính nên hồ sơ đã soft delete vẫn giữ mã. */
+  async isMasvTaken(masv: number): Promise<boolean> {
+    try {
+      const [res] = await db.select({ masv: sinhVien.masv }).from(sinhVien).where(eq(sinhVien.masv, masv));
+      if (res) return true;
+    } catch {
+      // Fallback
+    }
+    return memoryStudents.some((s) => s.masv === masv);
+  }
+
   async findAll(filters: { search?: string; khoa?: number; lop?: string; limit?: number; offset?: number } = {}) {
     const limit = filters.limit || 20;
     const offset = filters.offset || 0;

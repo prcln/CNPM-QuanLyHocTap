@@ -10,6 +10,7 @@ const router = Router();
 router.get("/me", authenticateToken, requireRole("SV"), (req, res) => studentController.getMe(req, res));
 router.put("/me", authenticateToken, requireRole("SV"), (req, res) => studentController.updateMe(req, res));
 router.get("/me/grades", authenticateToken, requireRole("SV"), (req, res) => gradeController.getMyGrades(req, res));
+router.post("/me/grades/simulate", authenticateToken, requireRole("SV"), (req, res) => gradeController.simulateMyGrades(req, res));
 router.get("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.getMyGradeInClass(req, res));
 router.put("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.upsertMyGradeInClass(req, res));
 router.post("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.upsertMyGradeInClass(req, res));
