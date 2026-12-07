@@ -66,10 +66,11 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 | Method | Endpoint           | Role     | Description                                               |
 | ------ | ------------------ | -------- | --------------------------------------------------------- |
-| POST   | `/auth/register`   | Public   | Đăng ký tài khoản mới (SV)                                |
+| POST   | `/auth/register`   | Public   | Đăng ký tài khoản SV kèm hồ sơ (`username`, `password`, `masv` 8 chữ số, `hoten`, `email?`) |
 | POST   | `/auth/login`      | Public   | Đăng nhập (nhận access token & refresh token cookie)      |
 | POST   | `/auth/refresh`    | Public   | Làm mới Access Token (xoay vòng Refresh Token qua Cookie) |
 | POST   | `/auth/logout`     | SV/GV/AD | Đăng xuất (thu hồi refresh token và xóa cookie)           |
+| POST   | `/auth/change-password` | SV/GV/AD | Đổi mật khẩu (`currentPassword`, `newPassword`); thu hồi mọi phiên cũ |
 | GET    | `/auth/me`         | SV/GV/AD | Lấy tài khoản hiện tại                                    |
 | GET    | `/accounts/me`     | SV/GV/AD | Lấy tài khoản hiện tại                                    |
 | GET    | `/accounts`        | AD       | Danh sách tài khoản                                       |
@@ -86,6 +87,7 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | GET    | `/students/me`               | SV    | Thông tin sinh viên hiện tại     |
 | PUT    | `/students/me`               | SV    | Cập nhật thông tin được phép sửa |
 | GET    | `/students/me/grades`        | SV    | Xem toàn bộ điểm                 |
+| POST   | `/students/me/grades/simulate` | SV  | Dự đoán điểm giả định & tác động GPA/CPA (FR-06, không lưu DB) |
 | GET    | `/students/me/grades/{malh}` | SV    | Xem điểm một lớp                 |
 | PUT    | `/students/me/grades/{malh}` | SV    | Cập nhật điểm một lớp (tự tính tổng kết, chữ, hệ 4) |
 | GET    | `/students/me/gpa`           | SV    | GPA theo học kỳ                  |
@@ -151,6 +153,7 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | Method | Endpoint                        | Role  | Description               |
 | ------ | ------------------------------- | ----- | ------------------------- |
 | GET    | `/students/me/grades`           | SV    | Điểm của bản thân         |
+| POST   | `/students/me/grades/simulate`  | SV    | Tính thử điểm giả định GPA/CPA (không ghi vào điểm thật) |
 | PUT    | `/students/me/grades/{malh}`    | SV    | Cập nhật điểm của bản thân theo lớp (HUST) |
 | GET    | `/students/{masv}/grades`       | GV/AD | Điểm của sinh viên        |
 | GET    | `/classes/{malh}/grades`        | GV/AD | Bảng điểm của lớp         |
@@ -198,10 +201,17 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 ### 9. Module hoạt động ngoại khóa & điểm rèn luyện (DRL)
 
-| Method | Endpoint                    | Role     | Description                                           |
-| ------ | --------------------------- | -------- | ----------------------------------------------------- |
-| GET    | `/activities`               | SV/GV/AD | Danh sách hoạt động ngoại khóa (filter category, reg) |
-| POST   | `/activities/{id}/toggle`   | SV       | Đăng ký / Hủy đăng ký tham gia hoạt động              |
-| GET    | `/activities/drl-summary`   | SV       | Bảng tổng hợp điểm rèn luyện và 5 tiêu chí HUST       |
+| Method | Endpoint                           | Role     | Description                                                     |
+| ------ | ---------------------------------- | -------- | --------------------------------------------------------------- |
+| GET    | `/activities`                      | SV/GV/AD | Danh sách hoạt động (`category`, `registeredOnly`, `missingOnly`) |
+| POST   | `/activities/{id}/toggle`          | SV       | Đăng ký / Hủy đăng ký (không hủy được khi đã xác nhận tham gia) |
+| POST   | `/activities/{id}/attendance/{masv}` | GV/AD  | Xác nhận sinh viên đã tham gia                                  |
+| GET    | `/activities/drl-summary`          | SV       | Điểm rèn luyện hiện tại, dự kiến và trạng thái từng tiêu chí    |
+
+Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/data/drlCriteria.ts`):
+
+- Chỉ hoạt động **đã được xác nhận tham gia** mới tính vào `totalDrl`; hoạt động mới đăng ký chỉ tính vào `projectedDrl`.
+- Mỗi tiêu chí tính một lần, áp điểm trần theo nhóm, theo phần và tổng 100.
+- `gain` là số điểm tăng thêm nếu đăng ký hoạt động đó; `missingOnly=true` chỉ trả hoạt động có `gain > 0`.
 
 

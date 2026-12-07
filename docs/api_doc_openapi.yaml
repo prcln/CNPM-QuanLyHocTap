@@ -1542,6 +1542,21 @@ paths:
         '200':
           description: Cập nhật đăng ký thành công
 
+  /activities/{id}/attendance/{masv}:
+    post:
+      tags: [Activities]
+      summary: Xác nhận sinh viên đã tham gia hoạt động (GV/AD)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: masv, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Xác nhận thành công
+        '403':
+          description: Không đủ quyền
+        '409':
+          description: Sinh viên chưa đăng ký hoạt động
+
   /activities/drl-summary:
     get:
       tags: [Activities]
