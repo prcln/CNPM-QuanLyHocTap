@@ -431,9 +431,6 @@ export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
           <p>
             Giữa kỳ: <strong>20%</strong> | Thi cuối kỳ: <strong>50%</strong>
           </p>
-          <p className="italic text-muted-foreground/80">
-            Điểm GPA cập nhật tức thời qua TanStack Query invalidation.
-          </p>
         </div>
       </div>
 

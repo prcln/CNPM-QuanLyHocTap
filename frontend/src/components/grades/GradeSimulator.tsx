@@ -612,9 +612,6 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
             <h2 className="text-2xl font-bold tracking-tight">
               Công Cụ Dự Đoán Điểm & Mô Phỏng GPA/CPA
             </h2>
-            <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 text-xs">
-              What-If Sandbox
-            </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
             Nhập thử điểm quá trình, điểm cuối kỳ theo từng môn hoặc học kỳ để xem trước biến động GPA & CPA
@@ -656,29 +653,6 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
             <span>Reset về điểm thật ({impact.modifiedCount})</span>
           </Button>
         </div>
-      </div>
-
-      {/* Non-Persistent Safety Notice Banner */}
-      <div className="rounded-2xl border border-sky-500/25 bg-gradient-to-r from-sky-500/10 via-blue-500/5 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="p-2 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <div className="space-y-0.5 text-xs">
-            <p className="font-semibold text-foreground">
-              Chế độ mô phỏng an toàn — Không ghi đè vào bảng điểm thật
-            </p>
-            <p className="text-muted-foreground">
-              Mọi điểm số giả định, tỷ lệ trọng số hay môn học thêm thử tại đây chỉ tính toán tạm thời trên phiên làm việc. Nhấn{' '}
-              <strong className="text-foreground">Reset về điểm thật</strong> bất kỳ lúc nào để khôi phục nguyên trạng.
-            </p>
-          </div>
-        </div>
-        {impact.modifiedCount > 0 && (
-          <Badge variant="secondary" className="shrink-0 w-fit text-xs font-semibold">
-            Đang giả định {impact.modifiedCount} học phần
-          </Badge>
-        )}
       </div>
 
       {/* Add Custom Hypothetical Course Drawer */}
