@@ -208,6 +208,8 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | POST   | `/activities/{id}/attendance/{masv}` | GV/AD  | Xác nhận sinh viên đã tham gia                                  |
 | GET    | `/activities/drl-summary`          | SV       | Điểm rèn luyện hiện tại, dự kiến và trạng thái từng tiêu chí    |
 
+Hoạt động và trạng thái tham gia lưu ở các bảng `hoat_dong`, `hoat_dong_tieu_chi`, `tham_gia_hoat_dong` (cài đặt: `npm run db:migrate`, dữ liệu mẫu: `npm run db:seed:activities`). Khi chưa có CSDL hoặc chưa migrate, backend dùng bộ nhớ tạm.
+
 Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/data/drlCriteria.ts`):
 
 - Chỉ hoạt động **đã được xác nhận tham gia** mới tính vào `totalDrl`; hoạt động mới đăng ký chỉ tính vào `projectedDrl`.
