@@ -5,7 +5,7 @@ export interface ApiAssignmentRaw {
   mabt?: number | string
   ma_bt?: number | string
   course_id?: string
-  courseId?: string
+  classId?: string
   malh?: number | string
   ma_lh?: number | string
   class_code?: string
@@ -68,8 +68,8 @@ export const normalizeAssignmentPriority = (raw: unknown): AssignmentPriority =>
  */
 export const adaptAssignmentRawToViewModel = (raw: ApiAssignmentRaw): Assignment => {
   const id = String(raw.id ?? raw.mabt ?? raw.ma_bt ?? `assign-${Math.random()}`)
-  const courseId = String(
-    raw.courseId || raw.course_id || raw.malh || raw.ma_lh || raw.classCode || raw.class_code || 'HP000'
+  const classId = String(
+    raw.malh || raw.ma_lh || raw.classId || raw.classCode || raw.class_code || 'HP000'
   )
   const title = raw.title || raw.tieu_de || raw.ten_bt || raw.tenBt || raw.loai || 'Bài tập không tên'
   const description = raw.description || raw.noi_dung || raw.noiDung || raw.mo_ta || raw.moTa || ''
@@ -96,7 +96,7 @@ export const adaptAssignmentRawToViewModel = (raw: ApiAssignmentRaw): Assignment
 
   return {
     id,
-    courseId,
+    classId,
     title,
     description,
     dueDate,
@@ -141,14 +141,14 @@ export const adaptViewModelToAssignmentPayload = (
     deadline: data.dueDate,
     muc_do_uu_tien: data.priority,
     trang_thai: data.status,
-    malh: data.courseId ? Number(data.courseId) || undefined : undefined,
+    malh: data.classId ? Number(data.classId) || undefined : undefined,
     // Đồng thời giữ các trường camelCase cho API Express đa dạng
     title: data.title,
     description: data.description,
     dueDate: data.dueDate,
     priority: data.priority,
     status: data.status,
-    courseId: data.courseId,
+    classId: data.classId,
     estimatedHours: data.estimatedHours,
   }
 }

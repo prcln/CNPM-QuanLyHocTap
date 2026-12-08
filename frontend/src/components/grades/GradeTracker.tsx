@@ -86,7 +86,7 @@ export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
         header: 'Môn Học',
         cell: ({ row }) => {
           const grade = row.original
-          const course = courseMap.get(grade.courseId)
+          const course = courseMap.get(grade.classId)
           return (
             <div>
               <div className="font-semibold text-foreground">
@@ -106,7 +106,7 @@ export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
         id: 'credits',
         header: () => <div className="text-center">Tín Chỉ</div>,
         cell: ({ row }) => {
-          const course = courseMap.get(row.original.courseId)
+          const course = courseMap.get(row.original.classId)
           return <div className="text-center font-medium">{course?.credits || row.original.credits || 0}</div>
         },
       },

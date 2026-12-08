@@ -11,8 +11,13 @@ export interface CourseSchedule {
   weeks?: number[]
 }
 
+/** Một môn trên giao diện: là LỚP (id = malh) khi xem lớp của mình, là HỌC PHẦN (id = mahp) trong danh mục. */
 export interface Course {
   id: string
+  mahp?: string       // mã học phần
+  malh?: number       // mã lớp học cụ thể; không có ở mục danh mục
+  classCode?: string  // malop trên thời khóa biểu
+  deletedAt?: string  // soft delete ở chế độ mock
   code: string
   name: string
   instructor: string
@@ -38,7 +43,7 @@ export type AssignmentStatus = 'pending' | 'in_progress' | 'completed'
 
 export interface Assignment {
   id: string
-  courseId: string
+  classId: string // lớp học: malh (dữ liệu API) — không phải mã học phần
   title: string
   description?: string
   dueDate: string // ISO string "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm"
@@ -65,7 +70,7 @@ export interface AssignmentGroup {
 
 export interface GradeRecord {
   id: string
-  courseId: string
+  classId: string
   courseName?: string
   courseCode?: string
   credits?: number
@@ -107,7 +112,7 @@ export interface CustomSimulatedCourse {
 
 export interface SimulationRow {
   key: string
-  courseId: string
+  classId: string
   code: string
   name: string
   semester: string
@@ -162,13 +167,15 @@ export interface SimulationImpactResult {
 }
 
 export interface CourseFilters {
+  /** `catalog` = danh mục học phần (quản trị); mặc định là lớp của tôi. */
+  scope?: 'catalog'
   search?: string
   status?: CourseStatus | 'all'
   semester?: string
 }
 
 export interface AssignmentFilters {
-  courseId?: string | 'all'
+  classId?: string | 'all'
   status?: AssignmentStatus | 'all'
   priority?: AssignmentPriority | 'all'
   search?: string

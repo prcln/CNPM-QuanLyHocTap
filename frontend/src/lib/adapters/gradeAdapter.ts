@@ -11,7 +11,7 @@ export interface ApiGradeRaw {
   classCode?: string
   mahp?: string
   course_id?: string
-  courseId?: string
+  classId?: string
   course_name?: string
   courseName?: string
   credits?: number | string
@@ -43,8 +43,9 @@ export const adaptGradeRawToViewModel = (
   raw: ApiGradeRaw,
   courseInfo?: { name?: string; code?: string; credits?: number; semester?: string },
 ): GradeRecord => {
-  const id = String(raw.id || raw.madiem || `grade-${Math.random()}`)
-  const courseId = String(raw.courseId || raw.course_id || raw.malh || raw.classCode || raw.class_code || raw.mahp || 'unknown')
+  // Mỗi sinh viên có một dòng điểm cho mỗi lớp; API cập nhật điểm theo malh
+  const id = String(raw.malh || raw.id || raw.madiem || `grade-${Math.random()}`)
+  const classId = String(raw.malh || raw.classId || raw.classCode || raw.class_code || raw.mahp || 'unknown')
 
   // Trọng số quá trình (chuẩn Guardrail 3: lấy từ lop_hoc.trongso_qt, mặc định 0.40)
   const trongSoQt = Number(raw.trongSoQt ?? raw.trongso_qt ?? 0.40)
@@ -114,7 +115,7 @@ export const adaptGradeRawToViewModel = (
 
   return {
     id,
-    courseId,
+    classId,
     courseName,
     courseCode,
     credits,
@@ -155,7 +156,7 @@ export const adaptGradesListResponse = (
   }
 
   return rawList.map((item) => {
-    const cId = String(item.courseId || item.course_id || item.malh || '')
+    const cId = String(item.malh || item.classId || '')
     const info = courseMap?.get(cId)
     return adaptGradeRawToViewModel(item, info)
   })

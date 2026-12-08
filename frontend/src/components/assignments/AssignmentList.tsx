@@ -39,7 +39,7 @@ export function AssignmentList() {
   const [groupModalAssignment, setGroupModalAssignment] = useState<Assignment | null>(null)
 
   const { data: assignments, isLoading, isFetching, error, refetch } = useAssignments({
-    courseId: selectedCourseId,
+    classId: selectedCourseId,
     status: statusFilter,
     priority: priorityFilter,
     search: searchTerm,
@@ -260,7 +260,7 @@ export function AssignmentList() {
       ) : (
         <div className="space-y-3">
           {assignments?.map((item) => {
-            const course = courseMap.get(item.courseId)
+            const course = courseMap.get(item.classId)
             const isCompleted = item.status === 'completed'
             const dueInfo = getDueDateInfo(item.dueDate, isCompleted, currentTimestamp)
             const isToggling = toggleMutation.isPending && toggleMutation.variables === item.id

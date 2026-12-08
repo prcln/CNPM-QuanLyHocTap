@@ -21,7 +21,7 @@ export function AssignmentModal({
   isSubmitting = false,
 }: AssignmentModalProps) {
   const { data: courses } = useCourses()
-  const [courseId, setCourseId] = useState('')
+  const [classId, setCourseId] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -31,7 +31,7 @@ export function AssignmentModal({
 
   useEffect(() => {
     if (initialData) {
-      setCourseId(initialData.courseId)
+      setCourseId(initialData.classId)
       setTitle(initialData.title)
       setDescription(initialData.description || '')
       // Format to YYYY-MM-DDTHH:mm for datetime-local input
@@ -62,10 +62,10 @@ export function AssignmentModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !courseId) return
+    if (!title.trim() || !classId) return
 
     onSubmit({
-      courseId,
+      classId,
       title: title.trim(),
       description: description.trim(),
       dueDate: dueDate || new Date().toISOString(),
@@ -106,7 +106,7 @@ export function AssignmentModal({
             <label className="text-xs font-semibold text-muted-foreground">Thuộc học phần *</label>
             <select
               required
-              value={courseId}
+              value={classId}
               onChange={(e) => setCourseId(e.target.value)}
               className="w-full rounded-md border bg-background px-3 py-2 text-sm shadow-xs focus:ring-1 focus:ring-ring"
             >

@@ -264,7 +264,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               ) : (
                 pendingAssignments.slice(0, 4).map((assignment) => {
                   const statusInfo = getDueStatus(assignment.dueDate)
-                  const courseMatch = courses.find((c) => c.id === assignment.courseId)
+                  const courseMatch = courses.find((c) => c.id === assignment.classId)
                   return (
                     <div
                       key={assignment.id}

@@ -218,8 +218,8 @@ export const buildSimulationRows = (
   for (const course of courses) {
     const grade = grades.find(
       (g) =>
-        g.courseId === course.id ||
-        g.courseId === course.code ||
+        g.classId === course.id ||
+        g.classId === course.code ||
         g.id === `g-${course.id}` ||
         (g.courseCode && g.courseCode.toLowerCase() === course.code.toLowerCase()),
     )
@@ -261,7 +261,7 @@ export const buildSimulationRows = (
 
     rows.push({
       key,
-      courseId: course.id,
+      classId: course.id,
       code: course.code,
       name: course.name,
       semester: course.semester || grade?.semester || 'HK2 2025-2026',
@@ -289,7 +289,7 @@ export const buildSimulationRows = (
   for (const grade of grades) {
     if (matchedGradeIds.has(grade.id)) continue
     const { diemQt, diemCk, trongSoQt, hasRealGrade } = extractQtAndCkFromGrade(grade)
-    const key = grade.courseId || grade.id
+    const key = grade.classId || grade.id
     const baseCredits = grade.credits || 3
     const ov = overrides[key]
     const included = ov?.included ?? true
@@ -318,9 +318,9 @@ export const buildSimulationRows = (
 
     rows.push({
       key,
-      courseId: grade.courseId,
+      classId: grade.classId,
       code: grade.courseCode || 'HP',
-      name: grade.courseName || `Học phần ${grade.courseCode || grade.courseId}`,
+      name: grade.courseName || `Học phần ${grade.courseCode || grade.classId}`,
       semester: grade.semester || '20261',
       credits: simCredits,
       included,
@@ -347,7 +347,7 @@ export const buildSimulationRows = (
     const simCalc = calculateHustGrade(custom.diemQt, custom.diemCk, custom.trongSoQt)
     rows.push({
       key: custom.id,
-      courseId: custom.id,
+      classId: custom.id,
       code: custom.code,
       name: custom.name,
       semester: custom.semester,
