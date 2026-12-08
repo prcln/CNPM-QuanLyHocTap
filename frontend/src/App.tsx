@@ -2,9 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { LandingPage } from '@/components/landing/LandingPage'
-import { LoginPage } from '@/components/auth/LoginPage'
-import RegisterPage from '@/pages/RegisterPage'
-import { Sidebar } from '@/components/portal/Sidebar'
 import type { PortalTab } from '@/components/portal/Sidebar'
 import { OverviewDashboard } from '@/components/portal/OverviewDashboard'
 import { CourseList } from '@/components/courses/CourseList'
@@ -19,6 +16,8 @@ import { useWebMcp } from '@/hooks/useWebMcp'
 import { Button } from '@/components/ui/button'
 import { ShieldAlert } from 'lucide-react'
 import { parseRoute, syncUrl, type AppView } from '@/lib/router'
+import { MockApiControlBar } from '@/components/shared/MockApiControlBar'
+import { BookOpen, CheckSquare, Award, Calendar, LayoutDashboard, Flame } from 'lucide-react'
 
 export type { AppView }
 
@@ -28,6 +27,8 @@ export default function App() {
   const [view, setView] = useState<AppView>(() => parseRoute().view)
   const [activeTab, setActiveTab] = useState<PortalTab>(() => parseRoute().tab || 'overview')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [view, setView] = useState<'landing' | 'portal'>('portal')
+  const [activeTab, setActiveTab] = useState<PortalTab>('overview')
   const [isDark, setIsDark] = useState(() => {
     if (typeof document !== 'undefined') {
       return document.documentElement.classList.contains('dark')
@@ -110,6 +111,49 @@ export default function App() {
     navigate('landing')
   }
 
+  const handleNavigateSection = (sectionId: 'quyche' | 'faq') => {
+    setView('landing')
+    setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
+    }, 50)
+  }
+
+  const tabLabels: Record<PortalTab, { title: string; subtitle: string; icon: React.ComponentType<{ className?: string }> }> = {
+    overview: {
+      title: 'Bảng Điều Khiển Tổng Quan',
+      subtitle: 'Xem nhanh tiến độ học tập, lịch học trong ngày và deadline cần nộp gấp',
+      icon: LayoutDashboard,
+    },
+    courses: {
+      title: 'Học Phần & Lớp Học',
+      subtitle: 'Danh sách các môn học đăng ký trong học kỳ, số tín chỉ và giảng viên phụ trách',
+      icon: BookOpen,
+    },
+    assignments: {
+      title: 'Bài Tập & Deadline',
+      subtitle: 'Theo dõi hạn nộp bài tập, phân cấp mức độ ưu tiên và đếm ngược thời gian thực',
+      icon: CheckSquare,
+    },
+    grades: {
+      title: 'Bảng Điểm & GPA Học Kỳ',
+      subtitle: 'Tính điểm trung bình học phần, quy đổi sang thang điểm 4 và xếp loại học lực chuẩn tín chỉ',
+      icon: Award,
+    },
+    schedule: {
+      title: 'Thời Khóa Biểu Tuần',
+      subtitle: 'Lưới hiển thị lịch học theo ngày và ca học trong tuần chuẩn QLĐT Bách Khoa HUST',
+      icon: Calendar,
+    },
+    activities: {
+      title: 'Hoạt Động Ngoại Khóa & Săn ĐRL',
+      subtitle: 'Theo dõi sự kiện Đoàn - Hội, đăng ký tham gia và săn Điểm Rèn Luyện (ĐRL) chuẩn CTSV',
+      icon: Flame,
+    },
+  }
+
+  const currentTabMeta = tabLabels[activeTab]
+  const TabIcon = currentTabMeta.icon
+
   return (
     // Cổng học tập vừa khít màn hình, chỉ vùng nội dung cuộn; các trang khác cuộn cả trang
     <div
@@ -125,6 +169,11 @@ export default function App() {
         activeView={view === 'register' ? 'login' : view}
         onNavigateHome={handleNavigateHome}
         onNavigateLogin={() => navigate('login')}
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab)
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
       />
 
       {/* View 1: Landing Page */}
@@ -163,7 +212,10 @@ export default function App() {
               onSwitchToLogin={() => navigate('login')}
             />
           </main>
-          <Footer />
+          <Footer
+            onSelectTab={(tab) => handleEnterPortal(tab)}
+            onNavigateSection={handleNavigateSection}
+          />
         </>
       )}
 
@@ -216,6 +268,31 @@ export default function App() {
           {/* Right Main Portal Content */}
           <main className="flex-1 overflow-y-auto subtle-mesh p-4 sm:p-6 lg:p-8 space-y-6">
             <div className="max-w-7xl mx-auto space-y-6">
+      ) : (
+        /* View 2: Student Portal with Top Navbar */
+        <>
+          <main className="flex-1 subtle-mesh px-4 sm:px-8 pt-4 sm:pt-5 pb-10">
+            <div className="max-w-7xl mx-auto space-y-6">
+              {/* Data Source & Latency Control Bar */}
+              <MockApiControlBar />
+
+              {/* Sub-header for active portal tab */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
+                      <TabIcon className="h-5 w-5" />
+                    </div>
+                    <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                      {currentTabMeta.title}
+                    </h1>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {currentTabMeta.subtitle}
+                  </p>
+                </div>
+              </div>
+
               {/* Dynamic Content Body based on tab */}
               {activeTab === 'overview' && (
                 <OverviewDashboard onNavigateTab={handleSelectTab} />
@@ -234,7 +311,12 @@ export default function App() {
               {activeTab === 'activities' && <ExtracurricularView />}
             </div>
           </main>
-        </div>
+
+          <Footer
+            onSelectTab={(tab) => handleEnterPortal(tab)}
+            onNavigateSection={handleNavigateSection}
+          />
+        </>
       )}
     </div>
   )
