@@ -31,6 +31,12 @@ export const studentQueryKeys = {
     overview: () => [...studentQueryKeys.stats.all, 'overview'] as const,
   },
 
+  // Lớp & lịch học của sinh viên hiện tại
+  enrollment: {
+    classes: () => ['enrollment', 'classes'] as const,
+    schedule: () => ['enrollment', 'schedule'] as const,
+  },
+
   // Activities & DRL keys
   activities: {
     all: ['activities'] as const,
