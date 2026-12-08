@@ -359,10 +359,10 @@ export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
                 setMode('simulate')
               }
             }}
-            className="gap-1.5 bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-700 hover:from-sky-700 hover:to-blue-700 text-white"
+            className="gap-1.5 bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-700 hover:from-sky-700 hover:to-blue-700 text-white cursor-pointer"
           >
             <Calculator className="h-4 w-4" />
-            <span>Dự đoán điểm (What-If)</span>
+            <span>Dự đoán điểm</span>
           </Button>
           <Button
             variant="outline"
