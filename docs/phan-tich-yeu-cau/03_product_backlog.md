@@ -25,8 +25,8 @@ MoSCoW, story point và release là **đề xuất của người soạn tài li
 | 17 | US20 | EP05 | F09 | Cấu hình và nhận nhắc nhở | Must | 8 | R2 – Bổ sung chức năng | US17, US19 | FR-09 | 0/3 | Thiếu |
 | 18 | US04 | EP01 | F02 | Xem và cập nhật hồ sơ | Should | 2 | R2 – Bổ sung chức năng | US02 | Ngoài FR | 2/3 | Một phần |
 | 19 | US05 | EP01 | F02 | Quản trị tài khoản, sinh viên, giảng viên | Should | 5 | R2 – Bổ sung chức năng | US02 | Ngoài FR | 2/3 | Một phần |
-| 20 | US06 | EP02 | F03 | Tải lên và lưu tài liệu | Should | 8 | R2 – Bổ sung chức năng | US02, US25 | FR-02 | 0/2 | Thiếu |
-| 21 | US07 | EP02 | F03 | Xem, sửa, xóa tài liệu | Should | 5 | R2 – Bổ sung chức năng | US06 | FR-02 | 0/3 | Thiếu |
+| 20 | US06 | EP02 | F03 | Tải lên và lưu tài liệu | Should | 8 | R2 – Bổ sung chức năng | US02, US25 | FR-02 | 2/2 | Đã có |
+| 21 | US07 | EP02 | F03 | Xem, sửa, xóa tài liệu | Should | 5 | R2 – Bổ sung chức năng | US06 | FR-02 | 3/3 | Đã có |
 | 22 | US24 | EP06 | F11 | Trạng thái và thông báo hoạt động | Should | 8 | R2 – Bổ sung chức năng | US23 | FR-10 | 0/2 | Thiếu |
 | 23 | US26 | EP07 | F12 | Quản lý lớp học và đăng ký lớp | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 2/3 | Một phần |
 | 24 | US10 | EP03 | F04 | Giảng viên và quản trị viên quản lý điểm lớp | Should | 5 | R2 – Bổ sung chức năng | US02, US26 | FR-03 | 2/4 | Một phần |

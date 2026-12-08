@@ -1752,6 +1752,202 @@ paths:
 # COMPONENTS
 # ==============================================================
 
+  # ============================================================
+  # DOCUMENTS
+  # ============================================================
+
+  /documents:
+    get:
+      tags: [Documents]
+      summary: Danh sách tài liệu của tôi
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string } }
+        - { name: malh, in: query, required: false, schema: { type: integer } }
+        - { name: matm, in: query, required: false, schema: { type: string }, description: 'Mã thư mục hoặc none' }
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+    post:
+      tags: [Documents]
+      summary: Tải tài liệu lên
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: filename, in: query, required: true, schema: { type: string } }
+        - { name: ten, in: query, required: false, schema: { type: string } }
+        - { name: moTa, in: query, required: false, schema: { type: string } }
+        - { name: malh, in: query, required: false, schema: { type: integer } }
+        - { name: matm, in: query, required: false, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '413': { description: File quá 10 MB }
+        '415': { description: Định dạng không hợp lệ }
+
+  /documents/folders:
+    get:
+      tags: [Documents]
+      summary: Thư mục của tôi
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+    post:
+      tags: [Documents]
+      summary: Tạo thư mục
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ten]
+              properties:
+                ten: { type: string, maxLength: 100 }
+      responses:
+        '201':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '409': { description: Trùng tên thư mục }
+
+  /documents/folders/{matm}:
+    patch:
+      tags: [Documents]
+      summary: Đổi tên thư mục
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matm, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ten]
+              properties:
+                ten: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+        '409': { description: Trùng tên thư mục }
+    delete:
+      tags: [Documents]
+      summary: Xóa thư mục, giữ lại tài liệu
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matm, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+
+  /documents/{matl}:
+    get:
+      tags: [Documents]
+      summary: Chi tiết và lịch sử phiên bản
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matl, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+    patch:
+      tags: [Documents]
+      summary: Đổi thông tin tài liệu
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matl, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ten: { type: string }
+                moTa: { type: string }
+                malh: { type: integer, nullable: true }
+                matm: { type: integer, nullable: true }
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+    delete:
+      tags: [Documents]
+      summary: Xóa mềm tài liệu
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matl, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+
+  /documents/{matl}/versions:
+    post:
+      tags: [Documents]
+      summary: Thêm phiên bản mới
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matl, in: path, required: true, schema: { type: integer } }
+        - { name: filename, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Thành công
+        '401': { description: Chưa đăng nhập }
+        '413': { description: File quá 10 MB }
+        '415': { description: Định dạng không hợp lệ }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+
+  /documents/{matl}/download:
+    get:
+      tags: [Documents]
+      summary: Tải file
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: matl, in: path, required: true, schema: { type: integer } }
+        - { name: version, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { description: Chưa đăng nhập }
+        '404': { description: Không tồn tại hoặc không phải của bạn }
+
 components:
 
   securitySchemes:

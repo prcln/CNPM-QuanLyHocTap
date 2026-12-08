@@ -70,28 +70,28 @@ Bằng chứng trong code: `account.routes.ts`, `student.routes.ts`, `lecturer.r
 | AC-US05-02 | người dùng không phải AD | gọi các API quản trị tài khoản | hệ thống trả 403 | Có | Chưa kiểm thử |
 | AC-US05-03 | quản trị viên đăng nhập trên web | mở khu vực quản trị | có màn hình thực hiện các thao tác trên | **Chưa** | Chưa kiểm thử |
 
-## US06 – Tải lên và lưu tài liệu (Thiếu)
+## US06 – Tải lên và lưu tài liệu (Đã có)
 
 EP02 · F03 · FR-02 · UC006
 
-Bằng chứng trong code: Không có bảng, API hay giao diện
+Bằng chứng trong code: `document.routes.ts`, `document.service.ts`, `DocumentList.tsx`
 
 | AC | Given (Cho trước) | When (Khi) | Then (Thì) | Code đáp ứng | Kết quả kiểm thử |
 |---|---|---|---|---|---|
-| AC-US06-01 | sinh viên đã đăng nhập | thêm tài liệu và gắn học phần | tài liệu được lưu và hiện trong danh sách của sinh viên đó | **Chưa** | Chưa kiểm thử |
-| AC-US06-02 | tệp vượt giới hạn dung lượng hoặc sai định dạng cho phép | sinh viên tải lên | hệ thống từ chối kèm lý do | **Chưa** | Chưa kiểm thử |
+| AC-US06-01 | sinh viên đã đăng nhập | thêm tài liệu và gắn lớp học | tài liệu được lưu và hiện trong danh sách của sinh viên đó | Có | Đạt (`test-documents.ts`) |
+| AC-US06-02 | tệp vượt giới hạn dung lượng hoặc sai định dạng cho phép | sinh viên tải lên | hệ thống từ chối kèm lý do | Có | Đạt (`test-documents.ts`) |
 
-## US07 – Xem, sửa, xóa tài liệu (Thiếu)
+## US07 – Xem, sửa, xóa tài liệu (Đã có)
 
 EP02 · F03 · FR-02 · UC006
 
-Bằng chứng trong code: Không có
+Bằng chứng trong code: `document.routes.ts`, `document.service.ts`, `DocumentList.tsx`
 
 | AC | Given (Cho trước) | When (Khi) | Then (Thì) | Code đáp ứng | Kết quả kiểm thử |
 |---|---|---|---|---|---|
-| AC-US07-01 | sinh viên có tài liệu | mở danh sách và chọn một tài liệu | xem hoặc tải được tài liệu | **Chưa** | Chưa kiểm thử |
-| AC-US07-02 | sinh viên A | truy cập tài liệu của sinh viên B | hệ thống từ chối | **Chưa** | Chưa kiểm thử |
-| AC-US07-03 | sinh viên chọn xóa tài liệu | xác nhận | tài liệu không còn trong danh sách | **Chưa** | Chưa kiểm thử |
+| AC-US07-01 | sinh viên có tài liệu | mở danh sách và chọn một tài liệu | xem hoặc tải được tài liệu | Có | Đạt (`test-documents.ts`) |
+| AC-US07-02 | sinh viên A | truy cập tài liệu của sinh viên B | hệ thống từ chối | Có | Đạt (`test-documents.ts`) |
+| AC-US07-03 | sinh viên chọn xóa tài liệu | xác nhận | tài liệu không còn trong danh sách | Có | Đạt (`test-documents.ts`) |
 
 ## US08 – Xem bảng điểm cá nhân (Một phần)
 

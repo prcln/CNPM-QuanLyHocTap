@@ -9,7 +9,7 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR | Tên | Epic | User story | Acceptance criteria | Use case | AC đạt | Trạng thái |
 |---|---|---|---|---|---|---|---|
 | FR-01 | Quản lý tài khoản | EP01 | US01, US02, US03 | AC-US01-01…05, AC-US02-01…04, AC-US03-01…02 | UC001, UC002, UC003 | 6/11 | Một phần |
-| FR-02 | Quản lý tài liệu | EP02 | US06, US07 | AC-US06-01…02, AC-US07-01…03 | UC006 | 0/5 | Thiếu |
+| FR-02 | Quản lý tài liệu | EP02 | US06, US07 | AC-US06-01…02, AC-US07-01…03 | UC006 | 5/5 | Đã có |
 | FR-03 | Nhập điểm | EP03 | US08, US09, US10 | AC-US08-01…03, AC-US09-01…04, AC-US10-01…04 | UC007, UC008 | 5/11 | Một phần |
 | FR-04 | Tính điểm học phần | EP04 | US11 | AC-US11-01…05 | UC009 | 3/5 | Một phần |
 | FR-05 | Tính GPA/CPA | EP04 | US12 | AC-US12-01…05 | UC010 | 2/5 | Một phần |
@@ -34,11 +34,11 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-01 | EP01 | F01 | US02 | AC-US02-04 | UC002 | `auth.service.ts#login`, `LoginPage.tsx`, `AuthContext.tsx` | Chưa |
 | FR-01 | EP01 | F01 | US03 | AC-US03-01 | UC003 | `Sidebar.tsx`, `auth.controller.ts#logout`, `auth.service.ts#logout` | Có |
 | FR-01 | EP01 | F01 | US03 | AC-US03-02 | UC003 | `Sidebar.tsx`, `auth.controller.ts#logout`, `auth.service.ts#logout` | Chưa |
-| FR-02 | EP02 | F03 | US06 | AC-US06-01 | UC006 | Không có bảng, API hay giao diện | Chưa |
-| FR-02 | EP02 | F03 | US06 | AC-US06-02 | UC006 | Không có bảng, API hay giao diện | Chưa |
-| FR-02 | EP02 | F03 | US07 | AC-US07-01 | UC006 | Không có | Chưa |
-| FR-02 | EP02 | F03 | US07 | AC-US07-02 | UC006 | Không có | Chưa |
-| FR-02 | EP02 | F03 | US07 | AC-US07-03 | UC006 | Không có | Chưa |
+| FR-02 | EP02 | F03 | US06 | AC-US06-01 | UC006 | `document.routes.ts`, `document.service.ts`, `DocumentList.tsx` | Có |
+| FR-02 | EP02 | F03 | US06 | AC-US06-02 | UC006 | `document.routes.ts`, `document.service.ts`, `DocumentList.tsx` | Có |
+| FR-02 | EP02 | F03 | US07 | AC-US07-01 | UC006 | `document.routes.ts`, `document.service.ts`, `DocumentList.tsx` | Có |
+| FR-02 | EP02 | F03 | US07 | AC-US07-02 | UC006 | `document.routes.ts`, `document.service.ts`, `DocumentList.tsx` | Có |
+| FR-02 | EP02 | F03 | US07 | AC-US07-03 | UC006 | `document.routes.ts`, `document.service.ts`, `DocumentList.tsx` | Có |
 | FR-03 | EP03 | F04 | US08 | AC-US08-01 | UC007 | `GET /students/me/grades`, `GradeTracker.tsx` | Có |
 | FR-03 | EP03 | F04 | US08 | AC-US08-02 | UC007 | `GET /students/me/grades`, `GradeTracker.tsx` | Có |
 | FR-03 | EP03 | F04 | US08 | AC-US08-03 | UC007 | `GET /students/me/grades`, `GradeTracker.tsx` | Chưa |

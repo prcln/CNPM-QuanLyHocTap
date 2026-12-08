@@ -4,7 +4,7 @@
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng: 7 epic, 13 feature, 27 user story (Đã có 3, Một phần 19, Thiếu 5).
+Tổng: 7 epic, 13 feature, 27 user story (Đã có 5, Một phần 19, Thiếu 3).
 
 Story ghi *Ngoài FR* xuất phát từ mục Phạm vi của `requirements.md` hoặc từ code, chưa có mã FR. Nhóm cần quyết định bổ sung FR hay loại bỏ.
 
@@ -35,8 +35,8 @@ Lưu trữ và tổ chức tài liệu học tập cá nhân.
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US06 | Tải lên và lưu tài liệu | Là sinh viên, tôi muốn lưu tài liệu học tập (tệp hoặc liên kết) theo học phần để tìm lại khi cần. | FR-02 | Should | US02, US25 | **Thiếu** | Mục "Tài liệu & Sách giáo trình" ở thời khóa biểu chỉ là trang trống. |
-| US07 | Xem, sửa, xóa tài liệu | Là sinh viên, tôi muốn xem, đổi thông tin và xóa tài liệu của mình để giữ kho tài liệu gọn gàng. | FR-02 | Should | US06 | **Thiếu** | — |
+| US06 | Tải lên và lưu tài liệu | Là sinh viên, tôi muốn lưu tài liệu học tập (tệp hoặc liên kết) theo học phần để tìm lại khi cần. | FR-02 | Should | US02, US25 | Đã có | Mục "Tài liệu": tải tệp (chưa hỗ trợ liên kết), gắn theo lớp học. |
+| US07 | Xem, sửa, xóa tài liệu | Là sinh viên, tôi muốn xem, đổi thông tin và xóa tài liệu của mình để giữ kho tài liệu gọn gàng. | FR-02 | Should | US06 | Đã có | — |
 
 ## EP03 – Điểm số
 

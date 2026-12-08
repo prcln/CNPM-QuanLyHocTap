@@ -421,7 +421,7 @@ Với use case *Một phần* hoặc *Chưa cài đặt*, bảng luồng ghi rõ
 | Tác nhân | Sinh viên |
 | FR | FR-02 |
 | User story | US06, US07 |
-| Trạng thái | Chưa cài đặt |
+| Trạng thái | Đã cài đặt |
 | Tiền điều kiện | Đã đăng nhập. |
 | Hậu điều kiện | Kho tài liệu được cập nhật. |
 
@@ -429,18 +429,18 @@ Với use case *Một phần* hoặc *Chưa cài đặt*, bảng luồng ghi rõ
 
 | STT | Thực hiện bởi | Hành động |
 |---|---|---|
-| 1 | Sinh viên | **[Đề xuất]** mở kho tài liệu |
-| 2 | Hệ thống | **[Đề xuất]** hiển thị tài liệu của sinh viên |
-| 3 | Sinh viên | **[Đề xuất]** thêm tệp hoặc liên kết, chọn học phần |
-| 4 | Hệ thống | **[Đề xuất]** kiểm tra và lưu |
-| 5 | Sinh viên | **[Đề xuất]** xem, đổi thông tin hoặc xóa |
+| 1 | Sinh viên | mở kho tài liệu |
+| 2 | Hệ thống | hiển thị tài liệu của sinh viên |
+| 3 | Sinh viên | tải tệp lên, có thể chọn thư mục và gắn một lớp đang học |
+| 4 | Hệ thống | kiểm tra và lưu |
+| 5 | Sinh viên | xem trước, tải xuống, đổi thông tin, chuyển thư mục, thêm phiên bản mới hoặc xóa |
 
 **Luồng sự kiện thay thế**
 
 | Bước | Thực hiện bởi | Hành động |
 |---|---|---|
-| 4a | Hệ thống | **[Đề xuất]** từ chối tệp quá dung lượng hoặc sai định dạng |
-| 5a | Hệ thống | **[Đề xuất]** yêu cầu xác nhận trước khi xóa |
+| 4a | Hệ thống | từ chối tệp quá dung lượng hoặc sai định dạng |
+| 5a | Hệ thống | yêu cầu xác nhận trước khi xóa |
 
 **Dữ liệu vào/ra**
 
@@ -896,7 +896,7 @@ Yêu cầu chung cho nhiều use case. Cột hiện trạng cho biết code đã
 
 **Ràng buộc kỹ thuật (theo code):** React + TypeScript + Vite; Express + TypeScript + Drizzle ORM; PostgreSQL; REST dưới `/api/v1`; tài liệu OpenAPI tại `/api/docs`.
 
-**Lưu ý về dữ liệu:** ERD (`erd_pseudo_code.dbml`) chưa có thực thể cho tài liệu, nhắc nhở, thông báo, hoạt động và điểm rèn luyện. Các thực thể này cần được thiết kế trước khi hoàn thiện FR-02, FR-09, FR-10.
+**Lưu ý về dữ liệu:** ERD (`erd_pseudo_code.dbml`) chưa có thực thể cho nhắc nhở, thông báo, hoạt động và điểm rèn luyện. Các thực thể này cần được thiết kế trước khi hoàn thiện FR-09, FR-10.
 
 ## Phụ lục – Phủ FR bởi use case
 

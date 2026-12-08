@@ -254,3 +254,47 @@ Ref: nhom.mabt > bai_tap.mabt
 Ref: nhom_sv.manhom > nhom.manhom
 Ref: nhom_sv.masv > sinh_vien.masv
 
+// Tai lieu hoc tap ca nhan (FR-02). File nam o object storage, bang chi giu metadata.
+Table thu_muc {
+  matm serial [pk]
+  matk integer [not null]
+  ten varchar(100) [not null, note: 'Khong trung (khong phan biet hoa thuong) trong cung mot tai khoan']
+  created_at timestamp [not null, default: `now()`]
+}
+
+Table tai_lieu {
+  matl serial [pk]
+  matk integer [not null, note: 'Chu so huu, chi nguoi nay duoc xem/tai/sua/xoa']
+  ten varchar(255) [not null]
+  mo_ta text [not null, default: '']
+  malh integer [note: 'Nhan lop de loc, co the de trong']
+  matm integer [note: 'Thu muc, de trong = chua phan loai']
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+  deleted_at timestamp
+
+  indexes {
+    matk
+  }
+}
+
+Table tai_lieu_phien_ban {
+  mapb serial [pk]
+  matl integer [not null]
+  so_phien_ban integer [not null]
+  ten_file varchar(255) [not null]
+  mime varchar(100) [not null]
+  kich_thuoc integer [not null, note: 'byte, toi da 10 MB']
+  storage_key varchar(255) [not null, unique]
+  created_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (matl, so_phien_ban) [unique]
+  }
+}
+
+Ref: tai_lieu.matk > tai_khoan.matk
+Ref: tai_lieu.malh >? lop_hoc.malh
+Ref: tai_lieu_phien_ban.matl > tai_lieu.matl
+Ref: thu_muc.matk > tai_khoan.matk
+Ref: tai_lieu.matm >? thu_muc.matm [delete: set null]

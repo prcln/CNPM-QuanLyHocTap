@@ -237,4 +237,25 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
 - Mỗi tiêu chí tính một lần, áp điểm trần theo nhóm, theo phần và tổng 100.
 - `gain` là số điểm tăng thêm nếu đăng ký hoạt động đó; `missingOnly=true` chỉ trả hoạt động có `gain > 0`.
 
+### 10. Module tài liệu học tập
 
+| Method | Endpoint | Role | Description |
+| ------ | -------- | ---- | ----------- |
+| GET | `/documents` | Chủ sở hữu | Danh sách (`search`, `malh`, `matm`; `matm=none` là chưa phân loại) |
+| GET | `/documents/folders` | Chủ sở hữu | Thư mục kèm số tài liệu |
+| POST | `/documents/folders` | Đã đăng nhập | Tạo thư mục `{ ten }` (409 nếu trùng tên) |
+| PATCH | `/documents/folders/{matm}` | Chủ sở hữu | Đổi tên thư mục |
+| DELETE | `/documents/folders/{matm}` | Chủ sở hữu | Xóa thư mục; tài liệu bên trong được giữ lại |
+| POST | `/documents?filename=&ten=&moTa=&malh=&matm=` | Đã đăng nhập | Tải lên; body là nội dung file, `Content-Type: application/octet-stream` |
+| GET | `/documents/{matl}` | Chủ sở hữu | Thông tin và lịch sử phiên bản |
+| PATCH | `/documents/{matl}` | Chủ sở hữu | Đổi `ten`, `moTa`, `malh`, `matm` (chỉ trường được gửi) |
+| DELETE | `/documents/{matl}` | Chủ sở hữu | Xóa mềm |
+| POST | `/documents/{matl}/versions?filename=` | Chủ sở hữu | Thêm phiên bản mới |
+| GET | `/documents/{matl}/download?version=` | Chủ sở hữu | Tải file (mặc định bản mới nhất) |
+
+- Tài liệu là của riêng người tải lên. Người khác, kể cả AD, nhận 404.
+- Chấp nhận pdf, doc(x), xls(x), ppt(x), txt, md, png, jpg, tối đa 10 MB. Máy chủ kiểm tra nội dung file, không chỉ đuôi file. Lỗi: 400, 413, 415.
+- `malh` chỉ được là lớp mà người dùng tham gia (AD không bị giới hạn).
+- File lưu ở Supabase Storage (bucket private, biến `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`); bảng `thu_muc`, `tai_lieu`, `tai_lieu_phien_ban` chỉ giữ metadata (cài đặt: `npm run db:migrate`).
+- Thư mục chỉ có một cấp. Giao diện xem trước PDF, ảnh, txt, md qua `/download`; file Office chỉ tải xuống.
+- Thiếu CSDL hoặc chưa cấu hình kho file thì trả 503, không lưu tạm vào bộ nhớ.
