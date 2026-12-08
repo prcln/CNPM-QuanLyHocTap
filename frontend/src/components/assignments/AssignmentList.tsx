@@ -11,10 +11,12 @@ import {
   AlertTriangle,
   RefreshCw,
   Sparkles,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { LoadingState, ErrorState, EmptyState, useToast, useConfirm } from '@/components/shared'
 import {
   useAssignments,
   useCreateAssignment,
@@ -24,6 +26,7 @@ import {
 } from '@/hooks/useAssignments'
 import { useCourses } from '@/hooks/useCourses'
 import { AssignmentModal } from './AssignmentModal'
+import { AssignmentGroupModal } from './AssignmentGroupModal'
 import type { Assignment, AssignmentPriority, AssignmentStatus } from '@/types/student'
 
 export function AssignmentList() {
@@ -33,8 +36,9 @@ export function AssignmentList() {
   const [priorityFilter, setPriorityFilter] = useState<AssignmentPriority | 'all'>('all')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null)
+  const [groupModalAssignment, setGroupModalAssignment] = useState<Assignment | null>(null)
 
-  const { data: assignments, isLoading, isFetching, refetch } = useAssignments({
+  const { data: assignments, isLoading, isFetching, error, refetch } = useAssignments({
     courseId: selectedCourseId,
     status: statusFilter,
     priority: priorityFilter,
@@ -46,6 +50,8 @@ export function AssignmentList() {
   const updateMutation = useUpdateAssignment()
   const toggleMutation = useToggleAssignmentStatus()
   const deleteMutation = useDeleteAssignment()
+  const { toast } = useToast()
+  const confirm = useConfirm()
 
   const handleOpenAdd = () => {
     setEditingAssignment(null)
@@ -57,25 +63,47 @@ export function AssignmentList() {
     setIsModalOpen(true)
   }
 
-  const handleDelete = (id: string, title: string) => {
-    if (window.confirm(`Bạn có chắc muốn xóa bài tập "${title}"?`)) {
-      deleteMutation.mutate(id)
+  const handleDelete = async (id: string, title: string) => {
+    const ok = await confirm({
+      title: 'Xóa Bài Tập',
+      description: `Bạn có chắc muốn xóa bài tập "${title}"? Thao tác này sẽ xóa vĩnh viễn nhiệm vụ khỏi danh sách theo dõi.`,
+      confirmText: 'Xóa bài tập',
+      variant: 'danger',
+    })
+    if (ok) {
+      deleteMutation.mutate(id, {
+        onSuccess: () => toast.success(`Đã xóa bài tập "${title}" thành công.`),
+        onError: () => toast.error('Không thể xóa bài tập. Vui lòng thử lại.'),
+      })
     }
   }
 
   const handleToggle = (id: string) => {
-    toggleMutation.mutate(id)
+    toggleMutation.mutate(id, {
+      onSuccess: () => toast.info('Đã cập nhật trạng thái bài tập.'),
+      onError: () => toast.error('Cập nhật trạng thái thất bại.'),
+    })
   }
 
   const handleFormSubmit = (data: Omit<Assignment, 'id' | 'createdAt'>) => {
     if (editingAssignment) {
       updateMutation.mutate(
         { id: editingAssignment.id, updates: data },
-        { onSuccess: () => setIsModalOpen(false) },
+        {
+          onSuccess: () => {
+            setIsModalOpen(false)
+            toast.success(`Cập nhật bài tập "${data.title}" thành công.`)
+          },
+          onError: () => toast.error('Cập nhật bài tập thất bại.'),
+        },
       )
     } else {
       createMutation.mutate(data, {
-        onSuccess: () => setIsModalOpen(false),
+        onSuccess: () => {
+          setIsModalOpen(false)
+          toast.success(`Thêm mới bài tập "${data.title}" thành công.`)
+        },
+        onError: () => toast.error('Thêm mới bài tập thất bại.'),
       })
     }
   }
@@ -216,13 +244,19 @@ export function AssignmentList() {
         </div>
       </div>
 
+      {/* Error state */}
+      {error && (
+        <ErrorState
+          title="Không thể tải danh sách bài tập"
+          message={error.message || 'Lỗi kết nối khi lấy dữ liệu bài tập và nhiệm vụ.'}
+          onRetry={() => refetch()}
+          isRetrying={isFetching}
+        />
+      )}
+
       {/* Loading Skeleton */}
       {isLoading ? (
-        <div className="space-y-3">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-20 rounded-xl border bg-muted/40 animate-pulse" />
-          ))}
-        </div>
+        <LoadingState type="skeleton" count={4} />
       ) : (
         <div className="space-y-3">
           {assignments?.map((item) => {
@@ -329,6 +363,15 @@ export function AssignmentList() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      onClick={() => setGroupModalAssignment(item)}
+                      title="Nhóm làm bài tập"
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       onClick={() => handleOpenEdit(item)}
                       title="Chỉnh sửa nhiệm vụ"
@@ -351,18 +394,13 @@ export function AssignmentList() {
           })}
 
           {assignments?.length === 0 && (
-            <div className="py-16 text-center border rounded-2xl bg-card space-y-3">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <Sparkles className="h-6 w-6 text-primary" />
-              </div>
-              <p className="font-semibold text-base">Không có bài tập nào cần làm</p>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Tuyệt vời! Bạn đã hoàn thành hết các nhiệm vụ hoặc chưa có bài tập nào theo bộ lọc này.
-              </p>
-              <Button size="sm" onClick={handleOpenAdd} className="gap-1.5 mt-2">
-                <Plus className="h-4 w-4" /> Thêm Bài Tập Mới
-              </Button>
-            </div>
+            <EmptyState
+              title="Không có bài tập nào cần làm"
+              description="Tuyệt vời! Bạn đã hoàn thành hết các nhiệm vụ hoặc chưa có bài tập nào theo bộ lọc này."
+              actionLabel="Thêm Bài Tập Mới"
+              onAction={handleOpenAdd}
+              icon={Sparkles}
+            />
           )}
         </div>
       )}
@@ -374,6 +412,13 @@ export function AssignmentList() {
         onSubmit={handleFormSubmit}
         initialData={editingAssignment}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
+      />
+
+      {/* Assignment Group Modal */}
+      <AssignmentGroupModal
+        isOpen={!!groupModalAssignment}
+        onClose={() => setGroupModalAssignment(null)}
+        assignment={groupModalAssignment}
       />
     </div>
   )

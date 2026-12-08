@@ -30,12 +30,75 @@ tags:
     description: Quản lý bài tập
   - name: Groups
     description: Quản lý nhóm bài tập
+  - name: System
+    description: Kiểm tra trạng thái hệ thống
 
 paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Kiểm tra trạng thái hệ thống
+      responses:
+        '200':
+          description: OK
 
   # ============================================================
   # AUTH
-  # ============================================================
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Đăng ký tài khoản
+      description: Đăng ký tài khoản sinh viên mới kèm hồ sơ sinh viên.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, masv, hoten]
+              properties:
+                username: { type: string, minLength: 3 }
+                password: { type: string, minLength: 6 }
+                masv: { type: string, pattern: '^[0-9]{8}$' }
+                hoten: { type: string, minLength: 2 }
+                email: { type: string, format: email }
+      responses:
+        '201':
+          description: Đăng ký thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Đổi mật khẩu
+      description: Đổi mật khẩu, thu hồi mọi refresh token cũ và cấp phiên mới. Cần Bearer token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 6 }
+      responses:
+        '200':
+          description: Đổi mật khẩu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
 
   /auth/login:
     post:
@@ -69,6 +132,55 @@ paths:
       responses:
         '204':
           description: Đăng xuất thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Làm mới Access Token
+      description: Nhận Refresh Token từ HttpOnly Cookie hoặc request body để xoay vòng token mới.
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  description: Refresh token (tùy chọn nếu đã đính kèm qua Cookie)
+      responses:
+        '200':
+          description: Cấp token mới thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Refresh Token bị thu hồi hoặc phát hiện tái sử dụng trái phép
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Lấy thông tin tài khoản hiện tại
+      x-roles: [SV, GV, AD]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thông tin tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -344,6 +456,57 @@ paths:
                 items:
                   $ref: '#/components/schemas/Grade'
 
+  /students/me/grades/simulate:
+    post:
+      tags: [Grades]
+      summary: Mô phỏng điểm giả định (What-If) và đánh giá tác động GPA/CPA mà không ghi vào điểm thật (FR-06)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                semester:
+                  type: string
+                  example: '20261'
+                hypotheticalGrades:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      malh:
+                        type: integer
+                      mahp:
+                        type: string
+                      tenHocPhan:
+                        type: string
+                      hocKy:
+                        type: string
+                      tinChi:
+                        type: integer
+                      trongsoQt:
+                        type: number
+                        format: float
+                      diemQt:
+                        type: number
+                        format: float
+                      diemCk:
+                        type: number
+                        format: float
+                      included:
+                        type: boolean
+                      isCustom:
+                        type: boolean
+      responses:
+        '200':
+          description: Kết quả tính thử GPA/CPA (persisted = false)
+        '401':
+          description: Chưa đăng nhập
+
   /students/me/grades/{malh}:
     get:
       tags: [Grades]
@@ -360,6 +523,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Grade'
+    put:
+      tags: [Grades]
+      summary: Cập nhật hoặc tạo mới điểm của sinh viên trong một lớp (tự động tính điểm tổng kết, chữ, thang 4 theo chuẩn HUST)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/malh'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                diem_qt:
+                  type: number
+                  format: float
+                  example: 8.5
+                diem_thi:
+                  type: number
+                  format: float
+                  example: 8.0
+                attendanceScore:
+                  type: number
+                  format: float
+                  example: 10.0
+                midtermScore:
+                  type: number
+                  format: float
+                  example: 8.0
+                practicalScore:
+                  type: number
+                  format: float
+                  example: 8.5
+                finalExamScore:
+                  type: number
+                  format: float
+                  example: 8.0
+      responses:
+        '200':
+          description: Cập nhật điểm thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grade'
+        '400':
+          description: Dữ liệu điểm không hợp lệ
+        '401':
+          description: Chưa đăng nhập
 
   /students/{masv}/grades:
     get:
@@ -416,6 +629,42 @@ paths:
                     type: number
                     format: double
                     nullable: true
+
+  /students/me/stats:
+    get:
+      tags: [Students]
+      summary: Thống kê tổng quan học tập sinh viên
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thống kê học tập
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalCourses:
+                    type: integer
+                  activeCourses:
+                    type: integer
+                  totalCredits:
+                    type: integer
+                  completedCredits:
+                    type: integer
+                  overallGpa10:
+                    type: number
+                  overallGpa4:
+                    type: number
+                  totalAssignments:
+                    type: integer
+                  pendingAssignments:
+                    type: integer
+                  completedAssignments:
+                    type: integer
+                  urgentDeadlinesCount:
+                    type: integer
 
   /students/me/schedule:
     get:
@@ -1102,6 +1351,55 @@ paths:
   # ASSIGNMENTS
   # ============================================================
 
+  /assignments:
+    get:
+      tags: [Assignments]
+      summary: Danh sách tất cả bài tập
+      description: Hỗ trợ tìm kiếm theo từ khóa và lọc theo mã lớp học
+      x-roles: [SV, GV, AD]
+      parameters:
+        - name: malh
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Lọc bài tập theo mã lớp học
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Từ khóa tìm kiếm bài tập (tiêu đề, nội dung)
+      responses:
+        '200':
+          description: Danh sách bài tập
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Assignment'
+
+    post:
+      tags: [Assignments]
+      summary: Tạo bài tập mới
+      x-roles: [SV, GV, AD]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentCreate'
+      responses:
+        '201':
+          description: Tạo bài tập thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+
   /classes/{malh}/assignments:
     get:
       tags: [Assignments]
@@ -1194,6 +1492,67 @@ paths:
       responses:
         '204':
           description: Xóa thành công
+
+  /assignments/{mabt}/toggle-status:
+    patch:
+      tags: [Assignments]
+      summary: Đảo trạng thái hoàn thành bài tập (completed/pending)
+      x-roles: [SV, GV, AD]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: mabt
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cập nhật trạng thái thành công
+
+  # ============================================================
+  # ACTIVITIES & DRL
+  # ============================================================
+
+  /activities:
+    get:
+      tags: [Activities]
+      summary: Danh sách hoạt động ngoại khóa
+      responses:
+        '200':
+          description: Danh sách hoạt động
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+
+  /activities/{id}/toggle:
+    post:
+      tags: [Activities]
+      summary: Đăng ký hoặc hủy đăng ký tham gia hoạt động
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cập nhật đăng ký thành công
+
+  /activities/drl-summary:
+    get:
+      tags: [Activities]
+      summary: Bảng tổng hợp điểm rèn luyện và tiêu chí đánh giá HUST
+      responses:
+        '200':
+          description: DRL Summary
+          content:
+            application/json:
+              schema:
+                type: object
 
   # ============================================================
   # GROUPS
