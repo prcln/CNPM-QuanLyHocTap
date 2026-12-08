@@ -43,6 +43,7 @@ const LANDING_NAV_ITEMS: { id: LandingSection; label: string }[] = [
 const PORTAL_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean }[] = [
   { id: 'courses', label: 'Học phần' },
   { id: 'assignments', label: 'Bài tập' },
+  { id: 'documents', label: 'Tài liệu' },
   { id: 'grades', label: 'Bảng điểm' },
   { id: 'schedule', label: 'Thời khóa biểu' },
   { id: 'activities', label: 'Ngoại khóa', inDevelopment: true },
@@ -222,7 +223,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {activeView === 'portal' && isAuthenticated && (
-          <nav className="hidden lg:flex flex-1 items-center justify-evenly max-w-2xl mx-auto px-2">
+          <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-2xl mx-auto px-2">
             {PORTAL_NAV_ITEMS.map((item) => {
               const isActive = isPortalItemActive(item.id)
               return (
@@ -431,7 +432,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       {activeView === 'portal' && isAuthenticated && (
-        <nav className="lg:hidden mx-auto max-w-7xl mt-2 rounded-full border border-border/70 bg-background/90 backdrop-blur-md px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto shadow-xs">
+        <nav className="xl:hidden mx-auto max-w-7xl mt-2 rounded-full border border-border/70 bg-background/90 backdrop-blur-md px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto shadow-xs">
           {PORTAL_NAV_ITEMS.map((item) => (
             <button
               key={item.id}

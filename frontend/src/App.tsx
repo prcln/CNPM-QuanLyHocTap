@@ -8,6 +8,7 @@ import type { PortalTab } from '@/components/portal/Sidebar'
 import { OverviewDashboard } from '@/components/portal/OverviewDashboard'
 import { CourseList } from '@/components/courses/CourseList'
 import { AssignmentList } from '@/components/assignments/AssignmentList'
+import { DocumentList } from '@/components/documents/DocumentList'
 import { GradeTracker } from '@/components/grades/GradeTracker'
 import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
@@ -226,6 +227,7 @@ export default function App() {
               )}
               {activeTab === 'courses' && <CourseList onNavigateTab={handleSelectTab} />}
               {activeTab === 'assignments' && <AssignmentList />}
+              {activeTab === 'documents' && <DocumentList />}
               {activeTab === 'grades' && (
                 <GradeTracker onOpenSimulator={() => handleSelectTab('simulator')} />
               )}

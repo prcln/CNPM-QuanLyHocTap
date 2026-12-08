@@ -127,7 +127,16 @@ class ApiClient {
     return this.refreshInFlight
   }
 
-  async request<T>(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<T> {
+  async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    return (await this.send(endpoint, options)).json()
+  }
+
+  /** Tải file: cùng cơ chế xác thực và làm mới token như request(). */
+  async requestBlob(endpoint: string): Promise<Blob> {
+    return (await this.send(endpoint)).blob()
+  }
+
+  private async send(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<Response> {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -145,7 +154,7 @@ class ApiClient {
       const isCredentialCall = ['/auth/login', '/auth/register', '/auth/logout'].some((p) => endpoint.includes(p))
       if (response.status === 401 && !isCredentialCall) {
         if (!isRetry && this.token && (await this.refreshAccessToken())) {
-          return this.request<T>(endpoint, options, true)
+          return this.send(endpoint, options, true)
         }
         this.setToken(null)
         this.notifyUnauthorized()
@@ -158,7 +167,7 @@ class ApiClient {
       throw error
     }
 
-    return response.json()
+    return response
   }
 }
 

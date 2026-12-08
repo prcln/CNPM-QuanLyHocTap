@@ -37,6 +37,14 @@ export const studentQueryKeys = {
     schedule: () => ['enrollment', 'schedule'] as const,
   },
 
+  // Tài liệu học tập
+  documents: {
+    all: ['documents'] as const,
+    list: (search: string, classId: string, folder: string) => ['documents', { search, classId, folder }] as const,
+    folders: () => ['documents', 'folders'] as const,
+    preview: (matl: number, version: number) => ['documents', 'preview', matl, version] as const,
+  },
+
   // Activities & DRL keys
   activities: {
     all: ['activities'] as const,

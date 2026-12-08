@@ -18,6 +18,7 @@ export type PortalTab =
   | 'overview'
   | 'courses'
   | 'assignments'
+  | 'documents'
   | 'grades'
   | 'simulator'
   | 'schedule'
