@@ -1,6 +1,9 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { sinhVien, svLh, lopHoc, hocPhan, dangKyLop } from "../db/schema.js";
+import { sinhVien, svLh, dangKyLop } from "../db/schema.js";
+import { academicMemory } from "./academic.memory.js";
+import { classRepository } from "./class.repository.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 
 export interface StudentData {
   masv: number;
@@ -45,14 +48,6 @@ let memoryStudents: StudentData[] = [
     trangThai: "Học",
     cpa: "3.65",
   },
-];
-
-let memorySvLh: { masv: number; malh: number }[] = [
-  { masv: 20210001, malh: 1 },
-  { masv: 20210001, malh: 2 },
-  { masv: 20210001, malh: 3 },
-  { masv: 20210002, malh: 1 },
-  { masv: 20210002, malh: 4 },
 ];
 
 export class StudentRepository {
@@ -183,60 +178,47 @@ export class StudentRepository {
     return false;
   }
 
+  /** Chỉ các lớp sinh viên đang tham gia và chưa bị xóa. */
   async getClassesByStudent(masv: number, semester?: string) {
-    try {
-      const rows = await db
-        .select({
-          malh: lopHoc.malh,
-          mahp: lopHoc.mahp,
-          malop: lopHoc.malop,
-          hocKy: lopHoc.hocKy,
-          loai: lopHoc.loai,
-          trongsoQt: lopHoc.trongsoQt,
-          tenHocPhan: hocPhan.ten,
-          tinChi: hocPhan.tinChiDaoTao,
-        })
-        .from(svLh)
-        .innerJoin(lopHoc, eq(svLh.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(svLh.masv, masv), semester ? eq(lopHoc.hocKy, semester) : undefined));
-
-      return rows;
-    } catch {
-      // Fallback
-    }
-
-    const myClassIds = memorySvLh.filter((x) => x.masv === masv).map((x) => x.malh);
-    return [
-      { malh: 1, mahp: "IT3040", malop: "145678", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3 },
-      { malh: 2, mahp: "IT3080", malop: "145679", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Mạng máy tính", tinChi: 3 },
-      { malh: 3, mahp: "IT3100", malop: "145680", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.30", tenHocPhan: "Cơ sở dữ liệu", tinChi: 3 },
-    ].filter((c) => myClassIds.includes(c.malh));
+    const malhIn = await classRepository.findIdsByStudent(masv);
+    const { items } = await classRepository.findAll({ malhIn, semester, limit: 100 });
+    return items;
   }
 
+  /** sv_lh là thành viên hiện tại, dang_ky_lop là lịch sử đăng ký: luôn ghi cả hai. */
   async registerClass(masv: number, malh: number) {
     try {
-      await db.insert(svLh).values({ masv, malh }).onConflictDoNothing();
-      await db.insert(dangKyLop).values({ masv, malh, trangThai: "DangHoc" }).onConflictDoNothing();
+      await db.transaction(async (tx) => {
+        await tx.insert(svLh).values({ masv, malh }).onConflictDoNothing();
+        await tx
+          .insert(dangKyLop)
+          .values({ masv, malh, trangThai: "DangHoc" })
+          .onConflictDoUpdate({
+            target: [dangKyLop.masv, dangKyLop.malh],
+            set: { trangThai: "DangHoc", ngayDangKy: new Date() },
+          });
+      });
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    if (!memorySvLh.some((x) => x.masv === masv && x.malh === malh)) {
-      memorySvLh.push({ masv, malh });
+    if (!academicMemory.svLh.some((x) => x.masv === masv && x.malh === malh)) {
+      academicMemory.svLh.push({ masv, malh });
     }
     return true;
   }
 
   async unregisterClass(masv: number, malh: number) {
     try {
-      await db.delete(svLh).where(and(eq(svLh.masv, masv), eq(svLh.malh, malh)));
-      await db.update(dangKyLop).set({ trangThai: "DaHuy" }).where(and(eq(dangKyLop.masv, masv), eq(dangKyLop.malh, malh)));
+      await db.transaction(async (tx) => {
+        await tx.delete(svLh).where(and(eq(svLh.masv, masv), eq(svLh.malh, malh)));
+        await tx.update(dangKyLop).set({ trangThai: "DaHuy" }).where(and(eq(dangKyLop.masv, masv), eq(dangKyLop.malh, malh)));
+      });
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    memorySvLh = memorySvLh.filter((x) => !(x.masv === masv && x.malh === malh));
+    academicMemory.svLh = academicMemory.svLh.filter((x) => !(x.masv === masv && x.malh === malh));
     return true;
   }
 }

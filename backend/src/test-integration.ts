@@ -1,3 +1,4 @@
+import "./test-env.js";
 import app from "./app.js";
 import { Server } from "http";
 
@@ -107,13 +108,13 @@ async function runIntegrationTests() {
 
     // 6. Courses & Classes Public/Protected Endpoints
     console.log("\n--- 6. Module Học Phần & Lớp Học ---");
-    const coursesRes = await fetch(`${baseUrl}/api/v1/courses`).then((r) => r.json());
+    const coursesRes = await fetch(`${baseUrl}/api/v1/courses`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
     assert(
       coursesRes.code === 200 && Array.isArray(coursesRes.data) && coursesRes.pagination?.total > 0,
       "GET /courses trả về danh sách học phần kèm pagination"
     );
 
-    const classesRes = await fetch(`${baseUrl}/api/v1/classes`).then((r) => r.json());
+    const classesRes = await fetch(`${baseUrl}/api/v1/classes`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
     assert(
       classesRes.code === 200 && Array.isArray(classesRes.data) && classesRes.pagination?.total > 0,
       "GET /classes trả về danh sách lớp học kèm pagination"
@@ -141,7 +142,7 @@ async function runIntegrationTests() {
       "GET /assignments trả về danh sách tất cả bài tập"
     );
 
-    const assignRes = await fetch(`${baseUrl}/api/v1/classes/1/assignments`).then((r) => r.json());
+    const assignRes = await fetch(`${baseUrl}/api/v1/classes/1/assignments`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
     assert(
       assignRes.code === 200 && Array.isArray(assignRes.data),
       "GET /classes/:malh/assignments trả về danh sách bài tập"

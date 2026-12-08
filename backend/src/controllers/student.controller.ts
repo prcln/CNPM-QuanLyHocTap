@@ -125,7 +125,7 @@ export class StudentController {
       await studentService.registerClass(profile.masv, malh);
       sendSuccess(res, { masv: profile.masv, malh }, "Đăng ký lớp thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -140,7 +140,7 @@ export class StudentController {
       await studentService.unregisterClass(profile.masv, malh);
       sendSuccess(res, { masv: profile.masv, malh }, "Hủy đăng ký lớp thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 

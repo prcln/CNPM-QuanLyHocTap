@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema.js";
+import { isRejectedByDb } from "../utils/db-errors.js";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -74,7 +75,7 @@ export const db = new Proxy(realDb, {
           const originalThen = queryObj.then.bind(queryObj);
           queryObj.then = function (onFulfilled?: any, onRejected?: any) {
             return originalThen(onFulfilled, (err: any) => {
-              recordDbFailure();
+              if (!isRejectedByDb(err)) recordDbFailure();
               if (onRejected) {
                 return onRejected(err);
               }

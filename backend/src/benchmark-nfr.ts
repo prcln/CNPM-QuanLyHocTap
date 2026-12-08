@@ -1,3 +1,4 @@
+import "./test-env.js";
 /**
  * CNPM - QLHT - NFR-01 Benchmark & End-to-End Test Suite
  * Measures latency percentiles (p50, p90, p95, p99), rate limiting, and complete user flows.

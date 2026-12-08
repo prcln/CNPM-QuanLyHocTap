@@ -14,7 +14,8 @@
     "test:auth": "tsx src/test-auth-flow.ts",
     "test:nfr": "tsx src/benchmark-nfr.ts",
     "test:drl": "tsx src/test-drl.ts",
-    "test": "tsx src/test-integration.ts && tsx src/test-drl.ts && tsx src/benchmark-nfr.ts"
+    "test:classes": "tsx src/test-classes.ts",
+    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/benchmark-nfr.ts"
   },
   "keywords": [],
   "author": "",

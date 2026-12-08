@@ -1,3 +1,4 @@
+import "./test-env.js";
 import app from "./app.js";
 import http from "http";
 import jwt from "jsonwebtoken";
