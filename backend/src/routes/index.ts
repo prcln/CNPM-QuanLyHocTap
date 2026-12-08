@@ -10,6 +10,8 @@ import assignmentRoutes from "./assignment.routes.js";
 import groupRoutes from "./group.routes.js";
 import activityRoutes from "./activity.routes.js";
 
+import documentRoutes from "./document.routes.js";
+
 const apiV1Router = Router();
 
 // 1. Module Tài khoản
@@ -38,5 +40,8 @@ apiV1Router.use("/groups", groupRoutes);
 
 // 8. Module Hoạt động ngoại khóa & DRL
 apiV1Router.use("/activities", activityRoutes);
+
+// 9. Module Tài liệu học tập
+apiV1Router.use("/documents", documentRoutes);
 
 export default apiV1Router;

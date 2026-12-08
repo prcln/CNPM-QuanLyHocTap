@@ -278,6 +278,37 @@ export const thamGiaHoatDong = pgTable(
   (t) => [primaryKey({ columns: [t.mahd, t.masv] })]
 );
 
+// Tài liệu học tập cá nhân (FR-02)
+export const thuMuc = pgTable("thu_muc", {
+  matm: serial("matm").primaryKey(),
+  matk: integer("matk").notNull().references(() => taiKhoan.matk, { onDelete: "cascade" }),
+  ten: varchar("ten", { length: 100 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const taiLieu = pgTable("tai_lieu", {
+  matl: serial("matl").primaryKey(),
+  matk: integer("matk").notNull().references(() => taiKhoan.matk, { onDelete: "cascade" }),
+  ten: varchar("ten", { length: 255 }).notNull(),
+  moTa: text("mo_ta").notNull().default(""),
+  malh: integer("malh").references(() => lopHoc.malh, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at"),
+  matm: integer("matm").references(() => thuMuc.matm, { onDelete: "set null" }),
+});
+
+export const taiLieuPhienBan = pgTable("tai_lieu_phien_ban", {
+  mapb: serial("mapb").primaryKey(),
+  matl: integer("matl").notNull().references(() => taiLieu.matl, { onDelete: "cascade" }),
+  soPhienBan: integer("so_phien_ban").notNull(),
+  tenFile: varchar("ten_file", { length: 255 }).notNull(),
+  mime: varchar("mime", { length: 100 }).notNull(),
+  kichThuoc: integer("kich_thuoc").notNull(),
+  storageKey: varchar("storage_key", { length: 255 }).notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // =========================================================================
 // 7. Supabase Real-Data Tables (Legacy & Full-TKB support)
 // =========================================================================
