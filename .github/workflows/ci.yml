@@ -2,9 +2,9 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ "main", "master", "impl/backend" ]
+    branches: [ "main", "master", "develop", "impl/backend" ]
   pull_request:
-    branches: [ "main", "master", "impl/backend" ]
+    branches: [ "main", "master", "develop", "impl/backend" ]
 
 jobs:
   backend-checks:
@@ -55,6 +55,10 @@ jobs:
       - name: Run Training Score (DRL) Tests
         working-directory: backend
         run: npm run test:drl
+
+      - name: Run Study Document (FR-02) Tests
+        working-directory: backend
+        run: npm run test:documents
 
       - name: Run Training Score (DRL) Tests on PostgreSQL
         working-directory: backend
