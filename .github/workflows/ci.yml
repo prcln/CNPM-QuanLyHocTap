@@ -44,6 +44,10 @@ jobs:
         working-directory: backend
         run: npm run test:integration
 
+      - name: Run Class & Course (FR-03) Tests
+        working-directory: backend
+        run: npm run test:classes
+
       - name: Run Auth Flow Tests
         working-directory: backend
         run: npm run test:auth

@@ -132,21 +132,42 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 | Method | Endpoint                                     | Role     | Description         |
 | ------ | -------------------------------------------- | -------- | ------------------- |
-| GET    | `/classes`                                   | SV/GV/AD | Danh sách lớp học   |
+| GET    | `/classes`                                   | SV/GV/AD | Lớp của người gọi (xem Phạm vi lớp) |
+| GET    | `/classes/open`                              | SV/GV/AD | Danh mục lớp đang mở để đăng ký |
 | GET    | `/classes/{malh}`                            | SV/GV/AD | Chi tiết lớp        |
 | POST   | `/classes`                                   | AD       | Tạo lớp             |
 | PUT    | `/classes/{malh}`                            | AD       | Cập nhật lớp        |
 | DELETE | `/classes/{malh}`                            | AD       | Xóa lớp             |
-| GET    | `/classes/{malh}/students`                   | GV/AD    | Danh sách sinh viên |
+| GET    | `/classes/{malh}/students`                   | Theo lớp | Danh sách sinh viên |
 | POST   | `/classes/{malh}/students/{masv}`            | AD       | Thêm SV vào lớp     |
 | DELETE | `/classes/{malh}/students/{masv}`            | AD       | Xóa SV khỏi lớp     |
 | GET    | `/classes/{malh}/lecturers`                  | SV/GV/AD | Danh sách GV        |
 | POST   | `/classes/{malh}/lecturers/{magv}`           | AD       | Gán GV vào lớp      |
 | DELETE | `/classes/{malh}/lecturers/{magv}`           | AD       | Bỏ GV khỏi lớp      |
-| GET    | `/classes/{malh}/teaching-assistants`        | GV/AD    | Danh sách trợ giảng |
+| GET    | `/classes/{malh}/teaching-assistants`        | Theo lớp | Danh sách trợ giảng |
 | POST   | `/classes/{malh}/teaching-assistants/{masv}` | AD       | Gán trợ giảng       |
 | DELETE | `/classes/{malh}/teaching-assistants/{masv}` | AD       | Bỏ trợ giảng        |
 
+
+#### Phạm vi lớp (FR-03)
+
+- `mahp` là **học phần** (môn trong chương trình); `malh` là **một lớp** của học phần đó trong một học kỳ. `malop` chỉ duy nhất trong một `hoc_ky`.
+- Mọi endpoint lớp và học phần yêu cầu Access Token.
+- `GET /classes`: SV thấy lớp mình học hoặc làm trợ giảng, GV thấy lớp phụ trách, AD thấy tất cả. `/classes/{malh}/...` ngoài phạm vi trả `403`.
+- `GET /classes/open` chỉ trả thông tin lớp (không có thành viên, điểm) để sinh viên đăng ký.
+- Danh sách sinh viên, trợ giảng: AD và GV phụ trách lớp (quy tắc trong `canViewRoster`).
+- Điểm và bài tập của lớp: GV chỉ thao tác trên lớp mình phụ trách.
+
+#### Đăng ký / hủy lớp (MVP)
+
+Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằng `DELETE`. AD cũng thêm/bớt được qua `/classes/{malh}/students/{masv}`. `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
+
+#### Ràng buộc và soft delete
+
+- `UNIQUE(malop, hoc_ky)`, tính cả lớp đã xóa mềm (`409`).
+- `malhLt` phải là lớp khác, cùng học phần và học kỳ; `trongsoQt` trong khoảng 0..1 (`400`).
+- Không đổi được `mahp` của lớp đã tạo.
+- Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên; AD vẫn đọc được `/classes/{malh}/grades` của lớp đã xóa.
 
 ### 6. Module điểm
 

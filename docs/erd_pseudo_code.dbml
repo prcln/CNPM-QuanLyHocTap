@@ -59,6 +59,8 @@ Table hoc_phan {
   tin_chi_hoc_phi integer [default: 0]
   phan_bo char(7) [note: "vd: 3(2-2-0-6)"]
   noidung text [note: "vd: Tom tat noi dung hoc: Chuong 1..., Chuong 2..."]
+  deleted_at timestamp
+  deleted_by integer
 }
 
 // Moi ki hoc se co ma lop trung lap (nhung lop hoc khac nhau)
@@ -70,8 +72,10 @@ Table lop_hoc {
   hoc_ky_phu char(2) [default: "AB"]
   malh_lt integer [note: "vd: Lop BT phai di kem voi lop LT"]
   loai char(5) [note: "vd: LT, BT, LT+BT, TN, DA, ..."]
-  trongso_qt decimal(3, 2) [note: "vd: 0.6 -> trong so ck = 0.4"]
+  trongso_qt decimal(3, 2) [note: "vd: 0.6 -> trong so ck = 0.4; check 0..1"]
   hinhthuc_giangday char(10) [default: "Offline", note: "vd: Offline, BLearning, ..."]
+  deleted_at timestamp
+  deleted_by integer
 
   indexes {
     // Mot hoc ky chi co mot ma lop duy nhat
@@ -85,6 +89,17 @@ Table sv_lh {
   malh integer [not null]
 
   indexes { (masv, malh) [pk] }
+}
+
+// Lich su dang ky lop (sv_lh la thanh vien hien tai)
+Table dang_ky_lop {
+  madk integer [pk, increment]
+  masv integer [not null]
+  malh integer [not null]
+  ngay_dang_ky timestamp [default: `now()`]
+  trang_thai varchar(20) [default: 'DangHoc', note: 'DangHoc, DaHuy']
+
+  indexes { (masv, malh) [unique] }
 }
 
 // Giang vien - Lop hoc
@@ -216,6 +231,10 @@ Ref: tai_khoan.deleted_by >? tai_khoan.matk
 Ref: diem.masv > sinh_vien.masv 
 Ref: diem.malh > lop_hoc.malh 
 
+Ref: dang_ky_lop.masv > sinh_vien.masv
+Ref: dang_ky_lop.malh > lop_hoc.malh
+Ref: hoc_phan.deleted_by >? tai_khoan.matk
+Ref: lop_hoc.deleted_by >? tai_khoan.matk
 Ref: lop_hoc.mahp > hoc_phan.mahp 
 Ref: lop_hoc.malh_lt >? lop_hoc.malh
 Ref: sv_lh.malh > lop_hoc.malh
