@@ -12,6 +12,7 @@ import { GradeTracker } from '@/components/grades/GradeTracker'
 import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
+import { InDevelopmentNotice } from '@/components/shared/InDevelopment'
 import { useAuth } from '@/context/AuthContext'
 import { useWebMcp } from '@/hooks/useWebMcp'
 import { Button } from '@/components/ui/button'
@@ -234,7 +235,12 @@ export default function App() {
               {activeTab === 'schedule' && (
                 <ScheduleView onNavigateActivities={() => handleSelectTab('activities')} />
               )}
-              {activeTab === 'activities' && <ExtracurricularView />}
+              {activeTab === 'activities' && (
+                <>
+                  <InDevelopmentNotice />
+                  <ExtracurricularView />
+                </>
+              )}
             </div>
           </main>
 

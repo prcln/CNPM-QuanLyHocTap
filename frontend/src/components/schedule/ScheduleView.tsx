@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { useCourses } from '@/hooks/useCourses'
 import { useAssignments } from '@/hooks/useAssignments'
 import { useActivities, useToggleActivityRegistration } from '@/hooks/useActivities'
+import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 import type { DayOfWeek, Course } from '@/types/student'
 
 type ViewMode = 'calendar' | 'detail'
@@ -491,6 +492,7 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                         <div className="flex items-center gap-2 text-xs font-bold text-cyan-700 dark:text-cyan-400">
                           <Flame className="h-4 w-4" />
                           <span>Hoạt động ngoại khóa & Săn ĐRL trong ngày ({selectedDayActivities.length})</span>
+                          <InDevelopmentBadge />
                         </div>
 
                         {selectedDayActivities.map((act) => (
@@ -619,6 +621,7 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                   <h3 className="text-lg font-bold text-foreground">
                     Sự Kiện Ngoại Khóa & Hoạt Động Rèn Luyện Sắp Tới
                   </h3>
+                  <InDevelopmentBadge />
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Đối chiếu lịch học để đăng ký tham gia săn Điểm Rèn Luyện (ĐRL) không bị trùng ca học

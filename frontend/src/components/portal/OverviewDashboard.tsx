@@ -3,7 +3,8 @@ import { ArrowRight } from 'lucide-react'
 import { useStudyStats } from '@/hooks/useStudyStats'
 import { useAssignments, useToggleAssignmentStatus } from '@/hooks/useAssignments'
 import { useGrades } from '@/hooks/useGrades'
-import { useActivities, useDrlSummary } from '@/hooks/useActivities'
+import { useActivities } from '@/hooks/useActivities'
+import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 import { useMyClasses, useMySchedule } from '@/hooks/useEnrollment'
 import { useAuth } from '@/context/AuthContext'
 import { getAcademicStanding } from '@/lib/score.utils'
@@ -74,7 +75,6 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
   const classes = useMyClasses()
   const schedule = useMySchedule()
   const activities = useActivities()
-  const drl = useDrlSummary()
   const toggleAssignment = useToggleAssignmentStatus()
 
   const now = new Date()
@@ -196,7 +196,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
 
         <Panel
           title="Hoạt động"
-          aside={drl.data && `ĐRL ${drl.data.totalDrl} · ${drl.data.rank}`}
+          aside={<InDevelopmentBadge />}
           query={activities}
           link={{ label: 'Xem hoạt động', onClick: () => onNavigateTab('activities') }}
         >

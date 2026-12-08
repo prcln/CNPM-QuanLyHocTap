@@ -15,6 +15,7 @@ import {
   User,
 } from 'lucide-react'
 import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal'
+import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
 import type { PortalTab } from '@/components/portal/Sidebar'
@@ -39,12 +40,12 @@ const LANDING_NAV_ITEMS: { id: LandingSection; label: string }[] = [
   { id: 'faq', label: 'Hỏi đáp' },
 ]
 
-const PORTAL_NAV_ITEMS: { id: PortalTab; label: string }[] = [
+const PORTAL_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean }[] = [
   { id: 'courses', label: 'Học phần' },
   { id: 'assignments', label: 'Bài tập' },
   { id: 'grades', label: 'Bảng điểm' },
   { id: 'schedule', label: 'Thời khóa biểu' },
-  { id: 'activities', label: 'Ngoại khóa' },
+  { id: 'activities', label: 'Ngoại khóa', inDevelopment: true },
 ]
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -232,6 +233,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className={getDesktopItemClass(isActive)}
                 >
                   {item.label}
+                  {item.inDevelopment && <span className="ml-1"><InDevelopmentBadge /></span>}
                   {isActive && (
                     <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(14,165,233,0.7)]" />
                   )}
@@ -438,6 +440,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={getMobileItemClass(isPortalItemActive(item.id))}
             >
               {item.label}
+              {item.inDevelopment && <span className="ml-1"><InDevelopmentBadge /></span>}
             </button>
           ))}
         </nav>
