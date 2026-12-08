@@ -1,0 +1,61 @@
+import { Response } from "express";
+import { activityService } from "../services/activity.service.js";
+import { studentService } from "../services/student.service.js";
+import { AuthenticatedRequest } from "../types/auth.types.js";
+import { AppError, sendSuccess, sendError } from "../utils/response.utils.js";
+
+/** MSSV luôn lấy từ token, không bao giờ từ client và không có giá trị mặc định. */
+async function requireMasv(req: AuthenticatedRequest): Promise<number> {
+  const student = await studentService.getMe(req.user!.matk);
+  if (!student) throw new AppError("Không tìm thấy hồ sơ sinh viên", 404);
+  return student.masv;
+}
+
+export class ActivityController {
+  async getActivities(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const masv = req.user!.role === "SV" ? await requireMasv(req) : undefined;
+      const data = await activityService.getActivities(masv, {
+        category: req.query.category as string | undefined,
+        registeredOnly: req.query.registeredOnly === "true",
+        missingOnly: req.query.missingOnly === "true",
+      });
+      sendSuccess(res, data, "Lấy danh sách hoạt động ngoại khóa thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async toggleRegister(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await activityService.toggleRegister(await requireMasv(req), String(req.params.id));
+      sendSuccess(res, data, "Cập nhật đăng ký hoạt động thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async confirmAttendance(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await activityService.confirmAttendance(
+        Number(req.params.masv),
+        String(req.params.id),
+        req.user!.matk
+      );
+      sendSuccess(res, data, "Xác nhận tham gia thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async getDrlSummary(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await activityService.getDrlSummary(await requireMasv(req));
+      sendSuccess(res, data, "Lấy bảng tổng hợp điểm rèn luyện thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+}
+
+export const activityController = new ActivityController();

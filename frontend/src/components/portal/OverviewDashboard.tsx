@@ -7,6 +7,7 @@ import {
   Clock,
   ArrowRight,
   TrendingUp,
+  Calculator,
   Plus,
   CheckCircle2,
   School,
@@ -19,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { useStudyStats } from '@/hooks/useStudyStats'
 import { useCourses } from '@/hooks/useCourses'
 import { useAssignments, useToggleAssignmentStatus } from '@/hooks/useAssignments'
+import { useAuth } from '@/context/AuthContext'
 import type { PortalTab } from './Sidebar'
 
 interface OverviewDashboardProps {
@@ -28,6 +30,7 @@ interface OverviewDashboardProps {
 export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   onNavigateTab,
 }) => {
+  const { user } = useAuth()
   const { data: stats } = useStudyStats()
   const { data: courses = [] } = useCourses()
   const { data: assignments = [] } = useAssignments()
@@ -87,7 +90,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               <span className="text-xs text-muted-foreground">• Tuần học thứ 6</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              Xin chào, Nguyễn Văn An! 👋
+              Xin chào, {user?.fullName || 'Nguyễn Văn An'}! 👋
             </h2>
             <p className="text-sm text-muted-foreground max-w-xl">
               Bạn đang có <span className="font-bold text-foreground">{pendingAssignments.length} bài tập</span> cần hoàn thành và <span className="font-bold text-foreground">{activeCourses.length} môn học</span> trong học kỳ này.
@@ -261,7 +264,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               ) : (
                 pendingAssignments.slice(0, 4).map((assignment) => {
                   const statusInfo = getDueStatus(assignment.dueDate)
-                  const courseMatch = courses.find((c) => c.id === assignment.courseId)
+                  const courseMatch = courses.find((c) => c.id === assignment.classId)
                   return (
                     <div
                       key={assignment.id}
@@ -422,15 +425,25 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                 </div>
               </div>
 
-              {/* Action button to grades */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onNavigateTab('grades')}
-                className="w-full text-xs font-semibold rounded-xl"
-              >
-                Xem Bảng Điểm Chi Tiết
-              </Button>
+              {/* Action buttons to grades & simulator */}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onNavigateTab('grades')}
+                  className="w-full text-xs font-semibold rounded-xl"
+                >
+                  Bảng Điểm Thật
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => onNavigateTab('simulator')}
+                  className="w-full text-xs font-semibold rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-700 text-white"
+                >
+                  <Calculator className="h-3.5 w-3.5 mr-1" />
+                  Dự Đoán Điểm
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
@@ -459,6 +472,15 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               >
                 <Plus className="h-3.5 w-3.5 mr-2 text-primary" />
                 Tạo deadline bài tập mới
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigateTab('simulator')}
+                className="w-full justify-start text-xs font-medium h-9 rounded-xl"
+              >
+                <Calculator className="h-3.5 w-3.5 mr-2 text-primary" />
+                Dự đoán điểm GPA/CPA (What-If)
               </Button>
               <Button
                 variant="secondary"

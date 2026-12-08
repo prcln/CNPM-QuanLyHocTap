@@ -4,17 +4,24 @@ import {
   BookOpen,
   CheckSquare,
   Award,
+  Calculator,
   Calendar,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  UserCheck,
   Flame,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
-export type PortalTab = 'overview' | 'courses' | 'assignments' | 'grades' | 'schedule' | 'activities'
+export type PortalTab =
+  | 'overview'
+  | 'courses'
+  | 'assignments'
+  | 'grades'
+  | 'simulator'
+  | 'schedule'
+  | 'activities'
 
 interface SidebarProps {
   activeTab: PortalTab
@@ -63,6 +70,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: null,
     },
     {
+      id: 'simulator' as const,
+      label: 'Dự Đoán Điểm (GPA/CPA)',
+      icon: Calculator,
+      badge: null,
+    },
+    {
       id: 'schedule' as const,
       label: 'Thời Khóa Biểu',
       icon: Calendar,
@@ -76,30 +89,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ]
 
-
   return (
     <aside
       className={`relative flex flex-col border-r bg-card/70 backdrop-blur-xl transition-all duration-300 ${
         isCollapsed ? 'w-20' : 'w-64'
       }`}
     >
-      {/* Student Profile Card Header */}
-      <div className="p-4 border-b">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 via-blue-600 to-cyan-700 flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0">
-            NA
-          </div>
-          {!isCollapsed && (
-            <div className="overflow-hidden">
-              <div className="flex items-center gap-1.5">
-                <h4 className="font-bold text-sm text-foreground truncate">Nguyễn Văn An</h4>
-                <UserCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-              </div>
-              <p className="text-[11px] text-muted-foreground truncate">MSSV: 20230142 • K68</p>
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* Navigation list */}
       <div className="flex-1 p-3 space-y-1.5 overflow-y-auto">
@@ -115,7 +110,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                 isActive
                   ? 'bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-700 text-white shadow-md shadow-sky-600/25'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -146,7 +141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Return to landing button */}
         <button
           onClick={onNavigateLanding}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors ${
+          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer ${
             isCollapsed ? 'justify-center' : ''
           }`}
           title="Về Trang Giới Thiệu"
@@ -160,7 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           variant="ghost"
           size="sm"
           onClick={onToggleCollapse}
-          className="w-full flex items-center justify-center h-8 text-xs text-muted-foreground hover:text-foreground"
+          className="w-full flex items-center justify-center h-8 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
         >
           {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           {!isCollapsed && <span className="ml-1">Thu gọn menu</span>}

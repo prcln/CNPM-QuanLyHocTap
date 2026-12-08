@@ -1,0 +1,135 @@
+import { DRL_CRITERIA } from "../data/drlCriteria.js";
+import { classifyDrl, gainFrom, getRule, scoreRules } from "../utils/drl.utils.js";
+import { AppError } from "../utils/response.utils.js";
+import { activityRepository } from "../repositories/activity.repository.js";
+import type { ActivityEvent, Participation } from "../data/demoActivities.js";
+
+export interface ExtracurricularActivityData extends ActivityEvent {
+  drlPoints: number;
+  drlCriterion: string;
+  registered: boolean;
+  attended: boolean;
+  /** Điểm tổng tăng thêm nếu đăng ký hoạt động này */
+  gain: number;
+}
+
+type Statuses = Map<string, Participation>;
+
+/** Các tiêu chí đạt được từ những hoạt động có trạng thái nằm trong `wanted`. */
+function ruleIds(events: ActivityEvent[], statuses: Statuses, wanted: Participation[]): number[] {
+  return events
+    .filter((event) => {
+      const status = statuses.get(event.id);
+      return status !== undefined && wanted.includes(status);
+    })
+    .flatMap((event) => event.criterionIds);
+}
+
+function toView(
+  event: ActivityEvent,
+  events: ActivityEvent[],
+  statuses: Statuses,
+  isStudent: boolean
+): ExtracurricularActivityData {
+  const status = statuses.get(event.id);
+  const rules = event.criterionIds.map(getRule);
+  return {
+    ...event,
+    drlPoints: rules.reduce((total, rule) => total + rule.maxPoints, 0),
+    drlCriterion: rules.map((rule) => rule.name).join("; "),
+    registered: status !== undefined,
+    attended: status === "attended",
+    gain:
+      !isStudent || status !== undefined
+        ? 0
+        : gainFrom(ruleIds(events, statuses, ["registered", "attended"]), event.criterionIds),
+  };
+}
+
+class ActivityService {
+  /** `masv` bỏ trống với giảng viên / quản trị: không có dữ liệu cá nhân. */
+  private async snapshot(masv?: number) {
+    const [events, statuses] = await Promise.all([
+      activityRepository.listEvents(),
+      masv === undefined ? Promise.resolve<Statuses>(new Map()) : activityRepository.listParticipation(masv),
+    ]);
+    return { events, statuses };
+  }
+
+  private async requireEvent(activityId: string): Promise<void> {
+    const events = await activityRepository.listEvents();
+    if (!events.some((e) => e.id === activityId)) {
+      throw new AppError("Không tìm thấy hoạt động ngoại khóa", 404);
+    }
+  }
+
+  private async viewOne(activityId: string, masv: number): Promise<ExtracurricularActivityData> {
+    const { events, statuses } = await this.snapshot(masv);
+    return toView(events.find((e) => e.id === activityId)!, events, statuses, true);
+  }
+
+  async getActivities(
+    masv?: number,
+    filters: { category?: string; registeredOnly?: boolean; missingOnly?: boolean } = {}
+  ): Promise<ExtracurricularActivityData[]> {
+    const { category, registeredOnly, missingOnly } = filters;
+    const { events, statuses } = await this.snapshot(masv);
+    return events
+      .map((event) => toView(event, events, statuses, masv !== undefined))
+      .filter((a) => !category || category === "all" || a.category === category)
+      .filter((a) => !registeredOnly || a.registered)
+      .filter((a) => !missingOnly || a.gain > 0)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async toggleRegister(masv: number, activityId: string): Promise<ExtracurricularActivityData> {
+    await this.requireEvent(activityId);
+    const outcome = await activityRepository.toggleRegistration(masv, activityId);
+    if (outcome === "attended") {
+      throw new AppError("Hoạt động đã được xác nhận tham gia, không thể hủy", 409);
+    }
+    if (outcome === "full") {
+      throw new AppError("Hoạt động đã đủ số lượng đăng ký", 409);
+    }
+    return this.viewOne(activityId, masv);
+  }
+
+  async confirmAttendance(masv: number, activityId: string, confirmedBy: number): Promise<ExtracurricularActivityData> {
+    await this.requireEvent(activityId);
+    if (!(await activityRepository.confirmAttendance(masv, activityId, confirmedBy))) {
+      throw new AppError("Sinh viên chưa đăng ký hoạt động này", 409);
+    }
+    return this.viewOne(activityId, masv);
+  }
+
+  async getDrlSummary(masv: number) {
+    const { events, statuses } = await this.snapshot(masv);
+    const attended = new Set(ruleIds(events, statuses, ["attended"]));
+    const planned = new Set(ruleIds(events, statuses, ["registered", "attended"]));
+    const current = scoreRules(attended);
+    const projected = scoreRules(planned);
+
+    return {
+      totalDrl: current.total,
+      projectedDrl: projected.total,
+      ...classifyDrl(current.total),
+      criteriaBreakdown: DRL_CRITERIA.map((section, index) => ({
+        criterionId: section.id,
+        name: section.name,
+        maxScore: section.maxPoints,
+        currentScore: current.sections[index],
+        projectedScore: projected.sections[index],
+        rules: section.groups.flatMap((group) =>
+          group.rules.map((rule) => ({
+            id: rule.id,
+            name: rule.name,
+            maxPoints: rule.maxPoints,
+            status: attended.has(rule.id) ? "earned" : planned.has(rule.id) ? "planned" : "missing",
+          }))
+        ),
+      })),
+    };
+  }
+}
+
+export const activityService = new ActivityService();

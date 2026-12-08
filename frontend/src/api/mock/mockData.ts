@@ -1,4 +1,4 @@
-import type { Course, Assignment, GradeRecord, ExtracurricularActivity, DrlSummary } from '@/types/student'
+import type { Course, Assignment, AssignmentGroup, GradeRecord, ExtracurricularActivity, DrlSummary } from '@/types/student'
 
 export const INITIAL_COURSES: Course[] = [
   {
@@ -114,7 +114,7 @@ export const INITIAL_COURSES: Course[] = [
 export const INITIAL_ASSIGNMENTS: Assignment[] = [
   {
     id: 'a-1',
-    courseId: 'c-se104',
+    classId: 'c-se104',
     title: 'Đặc tả yêu cầu phần mềm (SRS Document)',
     description: 'Viết tài liệu đặc tả yêu cầu phần mềm theo chuẩn IEEE 830 cho đồ án Quản lý Học tập.',
     dueDate: '2026-09-22T23:59:00',
@@ -125,7 +125,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-2',
-    courseId: 'c-se347',
+    classId: 'c-se347',
     title: 'Tích hợp TanStack Query & Mock API',
     description: 'Thiết kế Mock API Layer với localStorage và cài đặt các query hooks cho React client.',
     dueDate: '2026-09-20T23:59:00',
@@ -136,7 +136,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-3',
-    courseId: 'c-it002',
+    classId: 'c-it002',
     title: 'Bài tập tuần 5: Đa hình & Factory Pattern',
     description: 'Giải các bài toán áp dụng Interface, Abstract Class và Factory Method Pattern trong C++.',
     dueDate: '2026-09-25T23:59:00',
@@ -147,7 +147,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-4',
-    courseId: 'c-is201',
+    classId: 'c-is201',
     title: 'Thiết kế cơ sở dữ liệu quan hệ (ERD & SQL Script)',
     description: 'Vẽ sơ đồ ERD chuẩn 3NF và viết script DDL tạo bảng kèm các ràng buộc toàn vẹn khóa ngoại.',
     dueDate: '2026-09-28T23:59:00',
@@ -158,7 +158,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-5',
-    courseId: 'c-it005',
+    classId: 'c-it005',
     title: 'Lab 2: Bắt gói tin Wireshark & phân tích TCP Handshake',
     description: 'Thực hiện bắt và phân tích gói tin quá trình bắt tay 3 bước 3-way handshake của giao thức TCP.',
     dueDate: '2026-09-18T23:59:00',
@@ -169,7 +169,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-6',
-    courseId: 'c-ma003',
+    classId: 'c-ma003',
     title: 'Bài tập lớn: Phân tích dữ liệu bằng R/Python',
     description: 'Kiểm định giả thuyết tương quan điểm số sinh viên dựa trên bộ dữ liệu khảo sát thực tế.',
     dueDate: '2025-12-20T23:59:00',
@@ -180,10 +180,32 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
 ]
 
+export const INITIAL_ASSIGNMENT_GROUPS: AssignmentGroup[] = [
+  {
+    manhom: 1,
+    mabt: 1,
+    deTai: 'Xây dựng module Quản lý bài tập nhóm và tiến độ học tập',
+    members: [
+      { masv: 20210001, hoten: 'Nguyễn Văn A', email: 'a.nv210001@sis.hust.edu.vn', lop: 'CNTT-01' },
+      { masv: 20210002, hoten: 'Trần Thị B', email: 'b.tt210002@sis.hust.edu.vn', lop: 'CNTT-01' },
+    ],
+    createdAt: '2026-09-12T10:00:00Z',
+  },
+  {
+    manhom: 2,
+    mabt: 1,
+    deTai: 'Phát triển Chatbot tư vấn học phần tích hợp Gemini AI',
+    members: [
+      { masv: 20210003, hoten: 'Lê Văn C', email: 'c.lv210003@sis.hust.edu.vn', lop: 'CNTT-02' },
+    ],
+    createdAt: '2026-09-13T14:30:00Z',
+  },
+]
+
 export const INITIAL_GRADES: GradeRecord[] = [
   {
     id: 'g-se104',
-    courseId: 'c-se104',
+    classId: 'c-se104',
     attendanceScore: 9.5,
     midtermScore: 8.5,
     practicalScore: 9.0,
@@ -194,7 +216,7 @@ export const INITIAL_GRADES: GradeRecord[] = [
   },
   {
     id: 'g-it002',
-    courseId: 'c-it002',
+    classId: 'c-it002',
     attendanceScore: 10.0,
     midtermScore: 9.0,
     practicalScore: 9.5,
@@ -205,7 +227,7 @@ export const INITIAL_GRADES: GradeRecord[] = [
   },
   {
     id: 'g-is201',
-    courseId: 'c-is201',
+    classId: 'c-is201',
     attendanceScore: 9.0,
     midtermScore: 8.0,
     practicalScore: 8.5,
@@ -216,7 +238,7 @@ export const INITIAL_GRADES: GradeRecord[] = [
   },
   {
     id: 'g-se347',
-    courseId: 'c-se347',
+    classId: 'c-se347',
     attendanceScore: 10.0,
     midtermScore: 9.5,
     practicalScore: 9.8,
@@ -227,7 +249,7 @@ export const INITIAL_GRADES: GradeRecord[] = [
   },
   {
     id: 'g-it005',
-    courseId: 'c-it005',
+    classId: 'c-it005',
     attendanceScore: 8.5,
     midtermScore: 7.5,
     practicalScore: 8.0,
@@ -238,7 +260,7 @@ export const INITIAL_GRADES: GradeRecord[] = [
   },
   {
     id: 'g-ma003',
-    courseId: 'c-ma003',
+    classId: 'c-ma003',
     attendanceScore: 9.0,
     midtermScore: 8.5,
     practicalScore: 8.5,
