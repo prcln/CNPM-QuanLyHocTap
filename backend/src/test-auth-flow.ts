@@ -1,3 +1,4 @@
+import "./test-env.js";
 import app from "./app.js";
 import http from "http";
 import jwt from "jsonwebtoken";
@@ -280,16 +281,59 @@ async function runTests() {
     const res18 = await post("/auth/refresh", {}, { Cookie: cookie18 });
     if (res18.status !== 403) throw new Error(`Test 18 Failed: got ${res18.status}`);
 
+    // -------------------------------------------------------------
+    // Test 19 & 20: Chính sách khi refresh token cũ bị dùng lại
+    // -------------------------------------------------------------
+    const cookieOf = (res: Awaited<ReturnType<typeof fetch>>) => res.headers.get("set-cookie")!.split(";")[0];
+    const refreshWith = (cookie: string) => post("/auth/refresh", {}, { Cookie: cookie });
+    const realNow = Date.now;
+    const reuseLater = async (cookie: string) => {
+      Date.now = () => realNow() + 11_000; // qua khỏi khoảng ân hạn
+      try {
+        return await refreshWith(cookie);
+      } finally {
+        Date.now = realNow;
+      }
+    };
+    const login = () => post("/auth/login", { username: newUser.username, password: "second-pass-2" });
+
+    console.log("\n[Test 19] Dùng lại token đã xoay vòng -> thu hồi mọi phiên...");
+    const stolen = cookieOf(await login());
+    const otherDevice = cookieOf(await login());
+    const rotated = cookieOf(await refreshWith(stolen));
+    const reused = await reuseLater(stolen);
+    if (reused.status !== 403) throw new Error(`Test 19 Failed: reuse got ${reused.status}`);
+    for (const cookie of [rotated, otherDevice]) {
+      const after = await refreshWith(cookie);
+      if (after.status !== 403) throw new Error(`Test 19 Failed: session survived (${after.status})`);
+    }
+
+    console.log("\n[Test 20] Thiết bị cũ sau khi đổi mật khẩu không làm mất phiên mới...");
+    const oldDevice = cookieOf(await login());
+    const currentToken = (await (await login()).json()).accessToken;
+    const renewed = await post(
+      "/auth/change-password",
+      { currentPassword: "second-pass-2", newPassword: "third-pass-3" },
+      { Authorization: `Bearer ${currentToken}` }
+    );
+    const stale = await reuseLater(oldDevice);
+    const stillAlive = await refreshWith(cookieOf(renewed));
+    if (stale.status !== 403 || stillAlive.status !== 200) {
+      throw new Error(`Test 20 Failed: stale=${stale.status}, new session=${stillAlive.status}`);
+    }
+
     console.log("\n=============================================================");
-    console.log("🎉 TẤT CẢ 18 BÀI KIỂM THỬ XÁC THỰC & BẢO MẬT ĐÃ THÀNH CÔNG RỰC RỠ!");
+    console.log("🎉 TẤT CẢ 20 BÀI KIỂM THỬ XÁC THỰC & BẢO MẬT ĐÃ THÀNH CÔNG RỰC RỠ!");
     console.log("=============================================================");
   } finally {
     server.close();
-    process.exit(0);
   }
 }
 
-runTests().catch((err) => {
-  console.error("❌ Test failed with error:", err);
-  process.exit(1);
-});
+// Không gọi process.exit trong finally: nó sẽ biến test thất bại thành exit code 0
+runTests()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error("❌ Test failed with error:", err);
+    process.exit(1);
+  });

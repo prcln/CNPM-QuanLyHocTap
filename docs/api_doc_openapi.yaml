@@ -990,6 +990,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Class'
 
+  /classes/open:
+    get:
+      tags:
+        - Classes
+      summary: Danh mục lớp đang mở để đăng ký (không kèm thành viên hay điểm)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: semester
+          schema:
+            type: string
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Danh sách lớp chưa bị xóa
+        "401":
+          description: Chưa đăng nhập
+
   /classes/{malh}:
     parameters:
       - $ref: '#/components/parameters/malh'
@@ -1541,6 +1563,21 @@ paths:
       responses:
         '200':
           description: Cập nhật đăng ký thành công
+
+  /activities/{id}/attendance/{masv}:
+    post:
+      tags: [Activities]
+      summary: Xác nhận sinh viên đã tham gia hoạt động (GV/AD)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: masv, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Xác nhận thành công
+        '403':
+          description: Không đủ quyền
+        '409':
+          description: Sinh viên chưa đăng ký hoạt động
 
   /activities/drl-summary:
     get:

@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   ArrowRight,
   ChevronDown,
   Globe,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -12,6 +14,7 @@ import {
   Sun,
   User,
 } from 'lucide-react'
+import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
 import type { PortalTab } from '@/components/portal/Sidebar'
@@ -58,6 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [activeSection, setActiveSection] = useState<LandingSection>('hero')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement>(null)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   useEffect(() => {
     if (activeView !== 'landing') return
@@ -338,6 +342,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <span>Trang giới thiệu</span>
                     </button>
 
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsProfileOpen(false)
+                        setIsChangingPassword(true)
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-foreground hover:bg-accent transition-colors cursor-pointer"
+                    >
+                      <KeyRound className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <span>Đổi mật khẩu</span>
+                    </button>
+
                     <div className="my-1 border-t border-border/60" />
 
                     <button
@@ -425,6 +442,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           ))}
         </nav>
       )}
+
+      {/* Header có backdrop-blur nên hộp thoại phải render ra ngoài */}
+      {isChangingPassword &&
+        createPortal(<ChangePasswordModal onClose={() => setIsChangingPassword(false)} />, document.body)}
     </header>
   )
 }

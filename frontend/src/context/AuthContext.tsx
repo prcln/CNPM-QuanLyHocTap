@@ -1,7 +1,8 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { authApi, type DemoAccount } from '@/api/authApi'
 import { apiClient } from '@/api/client'
-import type { AuthUser, LoginCredentials } from '@/types/auth'
+import type { AuthUser, LoginCredentials, RegisterCredentials } from '@/types/auth'
 
 export interface AuthContextType {
   user: AuthUser | null
@@ -9,7 +10,7 @@ export interface AuthContextType {
   isLoading: boolean
   error: string | null
   login: (credentials: LoginCredentials, rememberMe?: boolean) => Promise<void>
-  register: (credentials: LoginCredentials) => Promise<void>
+  register: (data: RegisterCredentials) => Promise<void>
   logout: () => Promise<void>
   switchDemoAccount: (demo: DemoAccount) => Promise<void>
   clearError: () => void
@@ -30,6 +31,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   })
   const [isLoading, setIsLoading] = useState<boolean>(false)
+  // Dữ liệu phụ thuộc người đăng nhập: đổi tài khoản thì bỏ toàn bộ cache
+  const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
 
   // Listen to 401 Unauthorized events from apiClient
@@ -67,6 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null)
     try {
       const result = await authApi.login(credentials)
+      queryClient.clear()
       setUser(result.user)
       if (rememberMe) {
         localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(result.user))
@@ -80,13 +84,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [queryClient])
 
-  const register = useCallback(async (credentials: LoginCredentials) => {
+  const register = useCallback(async (data: RegisterCredentials) => {
     setIsLoading(true)
     setError(null)
     try {
-      const result = await authApi.register(credentials)
+      const result = await authApi.register(data)
+      queryClient.clear()
       setUser(result.user)
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(result.user))
     } catch (err: any) {
@@ -96,20 +101,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [queryClient])
 
   const logout = useCallback(async () => {
     setIsLoading(true)
     try {
       await authApi.logout()
     } finally {
+      queryClient.clear()
       setUser(null)
       localStorage.removeItem(USER_STORAGE_KEY)
       sessionStorage.removeItem(USER_STORAGE_KEY)
       localStorage.removeItem('cnpm_access_token')
       setIsLoading(false)
     }
-  }, [])
+  }, [queryClient])
 
   const switchDemoAccount = useCallback(async (demo: DemoAccount) => {
     await login({ username: demo.username, password: demo.password }, true)

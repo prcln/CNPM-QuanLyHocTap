@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import { client } from "./index.js";
+import { seedActivities } from "./seedActivities.js";
 
 export async function runSeeds() {
   try {
@@ -159,6 +160,9 @@ export async function runSeeds() {
       ON CONFLICT (manhom, masv) DO NOTHING;
     `;
 
+    // 11. Hoạt động ngoại khóa
+    await seedActivities();
+
     console.log("✅ Seed completed successfully with realistic sample data!");
   } catch (error: any) {
     console.error("❌ Seed failed:", error.message || error);
@@ -167,7 +171,7 @@ export async function runSeeds() {
 }
 
 // Chạy trực tiếp qua CLI
-if (require.main === module || process.argv[1]?.includes("seed")) {
+if (require.main === module || /[\\/]seed\.(ts|js)$/.test(process.argv[1] ?? "")) {
   runSeeds()
     .then(async () => {
       await client.end();

@@ -1,8 +1,7 @@
 import { RegisterForm } from "@/components/auth/register-form";
-import type { AuthUser } from "@/types/auth";
 
 type RegisterPageProps = {
-  onRegisterSuccess: (user: AuthUser) => void;
+  onRegisterSuccess: () => void;
   onSwitchToLogin: () => void;
 };
 

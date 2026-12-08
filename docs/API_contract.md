@@ -66,10 +66,11 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 | Method | Endpoint           | Role     | Description                                               |
 | ------ | ------------------ | -------- | --------------------------------------------------------- |
-| POST   | `/auth/register`   | Public   | Đăng ký tài khoản mới (SV)                                |
+| POST   | `/auth/register`   | Public   | Đăng ký tài khoản SV kèm hồ sơ (`username`, `password`, `masv` 8 chữ số, `hoten`, `email?`) |
 | POST   | `/auth/login`      | Public   | Đăng nhập (nhận access token & refresh token cookie)      |
 | POST   | `/auth/refresh`    | Public   | Làm mới Access Token (xoay vòng Refresh Token qua Cookie) |
 | POST   | `/auth/logout`     | SV/GV/AD | Đăng xuất (thu hồi refresh token và xóa cookie)           |
+| POST   | `/auth/change-password` | SV/GV/AD | Đổi mật khẩu (`currentPassword`, `newPassword`); thu hồi mọi phiên cũ |
 | GET    | `/auth/me`         | SV/GV/AD | Lấy tài khoản hiện tại                                    |
 | GET    | `/accounts/me`     | SV/GV/AD | Lấy tài khoản hiện tại                                    |
 | GET    | `/accounts`        | AD       | Danh sách tài khoản                                       |
@@ -86,6 +87,7 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | GET    | `/students/me`               | SV    | Thông tin sinh viên hiện tại     |
 | PUT    | `/students/me`               | SV    | Cập nhật thông tin được phép sửa |
 | GET    | `/students/me/grades`        | SV    | Xem toàn bộ điểm                 |
+| POST   | `/students/me/grades/simulate` | SV  | Dự đoán điểm giả định & tác động GPA/CPA (FR-06, không lưu DB) |
 | GET    | `/students/me/grades/{malh}` | SV    | Xem điểm một lớp                 |
 | PUT    | `/students/me/grades/{malh}` | SV    | Cập nhật điểm một lớp (tự tính tổng kết, chữ, hệ 4) |
 | GET    | `/students/me/gpa`           | SV    | GPA theo học kỳ                  |
@@ -130,27 +132,49 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 | Method | Endpoint                                     | Role     | Description         |
 | ------ | -------------------------------------------- | -------- | ------------------- |
-| GET    | `/classes`                                   | SV/GV/AD | Danh sách lớp học   |
+| GET    | `/classes`                                   | SV/GV/AD | Lớp của người gọi (xem Phạm vi lớp) |
+| GET    | `/classes/open`                              | SV/GV/AD | Danh mục lớp đang mở để đăng ký |
 | GET    | `/classes/{malh}`                            | SV/GV/AD | Chi tiết lớp        |
 | POST   | `/classes`                                   | AD       | Tạo lớp             |
 | PUT    | `/classes/{malh}`                            | AD       | Cập nhật lớp        |
 | DELETE | `/classes/{malh}`                            | AD       | Xóa lớp             |
-| GET    | `/classes/{malh}/students`                   | GV/AD    | Danh sách sinh viên |
+| GET    | `/classes/{malh}/students`                   | Theo lớp | Danh sách sinh viên |
 | POST   | `/classes/{malh}/students/{masv}`            | AD       | Thêm SV vào lớp     |
 | DELETE | `/classes/{malh}/students/{masv}`            | AD       | Xóa SV khỏi lớp     |
 | GET    | `/classes/{malh}/lecturers`                  | SV/GV/AD | Danh sách GV        |
 | POST   | `/classes/{malh}/lecturers/{magv}`           | AD       | Gán GV vào lớp      |
 | DELETE | `/classes/{malh}/lecturers/{magv}`           | AD       | Bỏ GV khỏi lớp      |
-| GET    | `/classes/{malh}/teaching-assistants`        | GV/AD    | Danh sách trợ giảng |
+| GET    | `/classes/{malh}/teaching-assistants`        | Theo lớp | Danh sách trợ giảng |
 | POST   | `/classes/{malh}/teaching-assistants/{masv}` | AD       | Gán trợ giảng       |
 | DELETE | `/classes/{malh}/teaching-assistants/{masv}` | AD       | Bỏ trợ giảng        |
 
+
+#### Phạm vi lớp (FR-03)
+
+- `mahp` là **học phần** (môn trong chương trình); `malh` là **một lớp** của học phần đó trong một học kỳ. `malop` chỉ duy nhất trong một `hoc_ky`.
+- Mọi endpoint lớp và học phần yêu cầu Access Token.
+- `GET /classes`: SV thấy lớp mình học hoặc làm trợ giảng, GV thấy lớp phụ trách, AD thấy tất cả. `/classes/{malh}/...` ngoài phạm vi trả `403`.
+- `GET /classes/open` chỉ trả thông tin lớp (không có thành viên, điểm) để sinh viên đăng ký.
+- Danh sách sinh viên, trợ giảng: AD và GV phụ trách lớp (quy tắc trong `canViewRoster`).
+- Điểm và bài tập của lớp: GV chỉ thao tác trên lớp mình phụ trách.
+
+#### Đăng ký / hủy lớp (MVP)
+
+Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằng `DELETE`. AD cũng thêm/bớt được qua `/classes/{malh}/students/{masv}`. `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
+
+#### Ràng buộc và soft delete
+
+- `UNIQUE(malop, hoc_ky)`, tính cả lớp đã xóa mềm (`409`).
+- `malhLt` phải là lớp khác, cùng học phần và học kỳ; `trongsoQt` trong khoảng 0..1 (`400`).
+- Không đổi được `mahp` của lớp đã tạo.
+- Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên; AD vẫn đọc được `/classes/{malh}/grades` của lớp đã xóa.
 
 ### 6. Module điểm
 
 | Method | Endpoint                        | Role  | Description               |
 | ------ | ------------------------------- | ----- | ------------------------- |
 | GET    | `/students/me/grades`           | SV    | Điểm của bản thân         |
+| POST   | `/students/me/grades/simulate`  | SV    | Tính thử điểm giả định GPA/CPA (không ghi vào điểm thật) |
 | PUT    | `/students/me/grades/{malh}`    | SV    | Cập nhật điểm của bản thân theo lớp (HUST) |
 | GET    | `/students/{masv}/grades`       | GV/AD | Điểm của sinh viên        |
 | GET    | `/classes/{malh}/grades`        | GV/AD | Bảng điểm của lớp         |
@@ -198,10 +222,19 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 ### 9. Module hoạt động ngoại khóa & điểm rèn luyện (DRL)
 
-| Method | Endpoint                    | Role     | Description                                           |
-| ------ | --------------------------- | -------- | ----------------------------------------------------- |
-| GET    | `/activities`               | SV/GV/AD | Danh sách hoạt động ngoại khóa (filter category, reg) |
-| POST   | `/activities/{id}/toggle`   | SV       | Đăng ký / Hủy đăng ký tham gia hoạt động              |
-| GET    | `/activities/drl-summary`   | SV       | Bảng tổng hợp điểm rèn luyện và 5 tiêu chí HUST       |
+| Method | Endpoint                           | Role     | Description                                                     |
+| ------ | ---------------------------------- | -------- | --------------------------------------------------------------- |
+| GET    | `/activities`                      | SV/GV/AD | Danh sách hoạt động (`category`, `registeredOnly`, `missingOnly`) |
+| POST   | `/activities/{id}/toggle`          | SV       | Đăng ký / Hủy đăng ký (không hủy được khi đã xác nhận tham gia) |
+| POST   | `/activities/{id}/attendance/{masv}` | GV/AD  | Xác nhận sinh viên đã tham gia                                  |
+| GET    | `/activities/drl-summary`          | SV       | Điểm rèn luyện hiện tại, dự kiến và trạng thái từng tiêu chí    |
+
+Hoạt động và trạng thái tham gia lưu ở các bảng `hoat_dong`, `hoat_dong_tieu_chi`, `tham_gia_hoat_dong` (cài đặt: `npm run db:migrate`, dữ liệu mẫu: `npm run db:seed:activities`). Khi chưa có CSDL hoặc chưa migrate, backend dùng bộ nhớ tạm.
+
+Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/data/drlCriteria.ts`):
+
+- Chỉ hoạt động **đã được xác nhận tham gia** mới tính vào `totalDrl`; hoạt động mới đăng ký chỉ tính vào `projectedDrl`.
+- Mỗi tiêu chí tính một lần, áp điểm trần theo nhóm, theo phần và tổng 100.
+- `gain` là số điểm tăng thêm nếu đăng ký hoạt động đó; `missingOnly=true` chỉ trả hoạt động có `gain > 0`.
 
 

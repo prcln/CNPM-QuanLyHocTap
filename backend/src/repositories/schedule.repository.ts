@@ -1,6 +1,7 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { lichHoc, lopHoc, hocPhan, svLh, gvLh, tietHoc } from "../db/schema.js";
+import { academicMemory } from "./academic.memory.js";
 
 export interface ScheduleItem {
   malichhoc: number;
@@ -42,17 +43,15 @@ export class ScheduleRepository {
         .innerJoin(lopHoc, eq(svLh.malh, lopHoc.malh))
         .innerJoin(lichHoc, eq(lopHoc.malh, lichHoc.malh))
         .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(svLh.masv, masv), semester ? eq(lopHoc.hocKy, semester) : undefined));
+        .where(and(eq(svLh.masv, masv), isNull(lopHoc.deletedAt), semester ? eq(lopHoc.hocKy, semester) : undefined));
 
-      if (rows.length > 0) return rows;
+      return rows;
     } catch {
       // Fallback
     }
 
-    if (masv === 20210001) {
-      return memorySchedules.filter((s) => [1, 2, 3].includes(s.malh));
-    }
-    return memorySchedules.filter((s) => [1, 4].includes(s.malh));
+    const mine = academicMemory.svLh.filter((x) => x.masv === masv).map((x) => x.malh);
+    return memorySchedules.filter((s) => mine.includes(s.malh));
   }
 
   async getScheduleByLecturer(magv: number, semester?: string) {
@@ -74,14 +73,15 @@ export class ScheduleRepository {
         .innerJoin(lopHoc, eq(gvLh.malh, lopHoc.malh))
         .innerJoin(lichHoc, eq(lopHoc.malh, lichHoc.malh))
         .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(gvLh.magv, magv), semester ? eq(lopHoc.hocKy, semester) : undefined));
+        .where(and(eq(gvLh.magv, magv), isNull(lopHoc.deletedAt), semester ? eq(lopHoc.hocKy, semester) : undefined));
 
-      if (rows.length > 0) return rows;
+      return rows;
     } catch {
       // Fallback
     }
 
-    return memorySchedules.filter((s) => [1, 2, 4].includes(s.malh));
+    const taught = academicMemory.gvLh.filter((x) => x.magv === magv).map((x) => x.malh);
+    return memorySchedules.filter((s) => taught.includes(s.malh));
   }
 
   async getScheduleByClass(malh: number) {
@@ -104,7 +104,7 @@ export class ScheduleRepository {
         .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
         .where(eq(lichHoc.malh, malh));
 
-      if (rows.length > 0) return rows;
+      return rows;
     } catch {
       // Fallback
     }

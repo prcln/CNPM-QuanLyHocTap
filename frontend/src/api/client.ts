@@ -21,6 +21,7 @@ class ApiClient {
   private baseUrl: string = API_BASE_URL
   private token: string | null = null
   private unauthorizedHandlers: Set<UnauthorizedHandler> = new Set()
+  private refreshInFlight: Promise<boolean> | null = null
 
   constructor() {
     // Check saved preference - default is 'backend'
@@ -110,7 +111,23 @@ class ApiClient {
     }
   }
 
-  async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  /** Đổi access token mới bằng cookie refresh; các request song song dùng chung một lần gọi. */
+  private refreshAccessToken(): Promise<boolean> {
+    this.refreshInFlight ??= fetch(`${this.baseUrl}/auth/refresh`, { method: 'POST', credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) return false
+        const body = await res.json()
+        this.setToken(body.accessToken)
+        return true
+      })
+      .catch(() => false)
+      .finally(() => {
+        this.refreshInFlight = null
+      })
+    return this.refreshInFlight
+  }
+
+  async request<T>(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<T> {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -125,7 +142,11 @@ class ApiClient {
     })
 
     if (!response.ok) {
-      if (response.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+      const isCredentialCall = ['/auth/login', '/auth/register', '/auth/logout'].some((p) => endpoint.includes(p))
+      if (response.status === 401 && !isCredentialCall) {
+        if (!isRetry && this.token && (await this.refreshAccessToken())) {
+          return this.request<T>(endpoint, options, true)
+        }
         this.setToken(null)
         this.notifyUnauthorized()
       }

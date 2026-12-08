@@ -92,7 +92,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
     .slice(0, MAX_PER_GROUP)
 
   const totalCredits = (classes.data ?? []).reduce((sum, c) => sum + c.credits, 0)
-  const courseName = (a: Assignment) => classes.data?.find((c) => c.classId === a.courseId)?.name
+  const courseName = (a: Assignment) => classes.data?.find((c) => c.classId === a.classId)?.name
 
   const renderGroup = (label: string, items: Assignment[], tone: string) =>
     items.length > 0 && (

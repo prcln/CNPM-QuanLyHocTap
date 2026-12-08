@@ -68,7 +68,7 @@ export const mockDb = {
   // Courses CRUD
   getCourses: (filters?: CourseFilters): Course[] => {
     const db = loadDb()
-    let list = [...db.courses]
+    let list = db.courses.filter((c) => !c.deletedAt)
 
     if (filters?.search) {
       const q = filters.search.toLowerCase().trim()
@@ -94,7 +94,7 @@ export const mockDb = {
 
   getCourseById: (id: string): Course | undefined => {
     const db = loadDb()
-    return db.courses.find((c) => c.id === id)
+    return db.courses.find((c) => c.id === id && !c.deletedAt)
   },
 
   createCourse: (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>): Course => {
@@ -111,7 +111,7 @@ export const mockDb = {
     const { overallScore, gpaScore, letterGrade } = calculateGradeDetail(0, 0, 0, 0)
     const newGrade: GradeRecord = {
       id: `g-${newCourse.id}`,
-      courseId: newCourse.id,
+      classId: newCourse.id,
       attendanceScore: 0,
       midtermScore: 0,
       practicalScore: 0,
@@ -146,13 +146,15 @@ export const mockDb = {
 
   deleteCourse: (id: string): boolean => {
     const db = loadDb()
-    const initialLen = db.courses.length
-    db.courses = db.courses.filter((c) => c.id !== id)
-    // Clean up related assignments and grades
-    db.assignments = db.assignments.filter((a) => a.courseId !== id)
-    db.grades = db.grades.filter((g) => g.courseId !== id)
+    const course = db.courses.find((c) => c.id === id && !c.deletedAt)
+    if (!course) return false
+    // Soft delete: ẩn môn học, giữ bài tập và điểm; chép tên vào điểm để lịch sử vẫn đọc được
+    course.deletedAt = new Date().toISOString()
+    db.grades = db.grades.map((g) =>
+      g.classId === id ? { ...g, courseName: course.name, courseCode: course.code, credits: course.credits } : g,
+    )
     saveDb(db)
-    return db.courses.length < initialLen
+    return true
   },
 
   // Assignments CRUD
@@ -160,8 +162,8 @@ export const mockDb = {
     const db = loadDb()
     let list = [...db.assignments]
 
-    if (filters?.courseId && filters.courseId !== 'all') {
-      list = list.filter((a) => a.courseId === filters.courseId)
+    if (filters?.classId && filters.classId !== 'all') {
+      list = list.filter((a) => a.classId === filters.classId)
     }
 
     if (filters?.status && filters.status !== 'all') {
@@ -337,7 +339,7 @@ export const mockDb = {
   ): GradeRecord => {
     const db = loadDb()
     let index = db.grades.findIndex(
-      (g) => g.id === id || g.courseId === id || g.id === `g-${id}` || g.courseCode?.toLowerCase() === id.toLowerCase()
+      (g) => g.id === id || g.classId === id || g.id === `g-${id}` || g.courseCode?.toLowerCase() === id.toLowerCase()
     )
     const calculated = calculateGradeDetail(
       scores.attendanceScore,
@@ -349,7 +351,7 @@ export const mockDb = {
       const course = db.courses.find((c) => c.id === id || c.code.toLowerCase() === id.toLowerCase())
       const newGrade: GradeRecord = {
         id: id.startsWith('g-') ? id : `g-${id}`,
-        courseId: course ? course.id : id,
+        classId: course ? course.id : id,
         courseName: course?.name,
         courseCode: course?.code,
         credits: course?.credits || 3,
@@ -376,10 +378,11 @@ export const mockDb = {
     const now = new Date().getTime()
     const threeDaysMs = 3 * 24 * 60 * 60 * 1000
 
-    const totalCourses = db.courses.length
-    const activeCourses = db.courses.filter((c) => c.status === 'active').length
-    const totalCredits = db.courses.reduce((sum, c) => sum + c.credits, 0)
-    const completedCredits = db.courses
+    const courses = db.courses.filter((c) => !c.deletedAt)
+    const totalCourses = courses.length
+    const activeCourses = courses.filter((c) => c.status === 'active').length
+    const totalCredits = courses.reduce((sum, c) => sum + c.credits, 0)
+    const completedCredits = courses
       .filter((c) => c.status === 'completed')
       .reduce((sum, c) => sum + c.credits, 0)
 
@@ -398,9 +401,9 @@ export const mockDb = {
     let totalGpaWeighted = 0
     let evaluatedCredits = 0
 
-    db.courses.forEach((c) => {
+    courses.forEach((c) => {
       const grade = db.grades.find(
-        (g) => g.courseId === c.id || g.courseId === c.code || g.id === `g-${c.id}` || g.courseCode === c.code
+        (g) => g.classId === c.id || g.classId === c.code || g.id === `g-${c.id}` || g.courseCode === c.code
       )
       if (grade && grade.overallScore > 0) {
         totalScoreWeighted += grade.overallScore * c.credits

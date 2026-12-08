@@ -183,7 +183,7 @@ describe('Schema Adapters: Snake_case to View Model Suite', () => {
     const assignmentVm = adaptAssignmentRawToViewModel(rawAssignment)
 
     expect(assignmentVm.id).toBe('42')
-    expect(assignmentVm.courseId).toBe('101')
+    expect(assignmentVm.classId).toBe('101')
     expect(assignmentVm.title).toBe('Báo cáo Sprint 1')
     expect(assignmentVm.status).toBe('in_progress')
   })

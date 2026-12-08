@@ -8,7 +8,7 @@ const session = (id: string, day: number, time: string): ClassSession => ({ id, 
 
 const assignment = (id: string, dueDate: string, status: Assignment['status'] = 'pending'): Assignment => ({
   id,
-  courseId: '1',
+  classId: '1',
   title: id,
   dueDate,
   priority: 'medium',

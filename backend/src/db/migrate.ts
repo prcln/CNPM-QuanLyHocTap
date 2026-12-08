@@ -6,14 +6,17 @@ export async function runMigrations() {
   try {
     console.log("=== Running ERD Database Migrations ===");
     // G2: Luôn dùng path.resolve(__dirname, ...) thay vì process.cwd()
-    const sqlPath = path.resolve(__dirname, "./migrations/0000_erd_schema.sql");
+    const dir = path.resolve(__dirname, "./migrations");
 
-    if (!fs.existsSync(sqlPath)) {
-      throw new Error(`Migration SQL file not found at: ${sqlPath}`);
+    if (!fs.existsSync(dir)) {
+      throw new Error(`Migration directory not found at: ${dir}`);
     }
 
-    const sqlContent = fs.readFileSync(sqlPath, "utf-8");
-    await client.unsafe(sqlContent);
+    // Mọi file đều dùng IF NOT EXISTS nên chạy lại an toàn
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+      console.log(`- ${file}`);
+      await client.unsafe(fs.readFileSync(path.join(dir, file), "utf-8"));
+    }
 
     console.log("✅ All ERD tables have been migrated successfully!");
   } catch (error: any) {

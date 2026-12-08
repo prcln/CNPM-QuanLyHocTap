@@ -14,6 +14,7 @@ import {
   pgView,
   primaryKey,
   uniqueIndex,
+  date,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -105,6 +106,7 @@ export const hocPhan = pgTable("hoc_phan", {
   phanBo: char("phan_bo", { length: 15 }), // ví dụ: "3(2-1-0-6)"
   noiDung: text("noidung"),
   deletedAt: timestamp("deleted_at"),
+  deletedBy: integer("deleted_by"),
 });
 
 export const lopHoc = pgTable("lop_hoc", {
@@ -118,6 +120,7 @@ export const lopHoc = pgTable("lop_hoc", {
   trongsoQt: decimal("trongso_qt", { precision: 3, scale: 2 }).notNull().default("0.40"), // Guardrail 3
   hinhthucGiangday: char("hinhthuc_giangday", { length: 15 }).default("Offline"),
   deletedAt: timestamp("deleted_at"),
+  deletedBy: integer("deleted_by"),
 });
 
 // Quan hệ phân công & đăng ký lớp
@@ -151,8 +154,8 @@ export const teacherAssistant = pgTable(
 // Bảng đăng ký lớp học (Phase 1.1)
 export const dangKyLop = pgTable("dang_ky_lop", {
   madk: serial("madk").primaryKey(),
-  masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
-  malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "cascade" }),
+  masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "restrict" }),
+  malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
   ngayDangKy: timestamp("ngay_dang_ky").defaultNow(),
   trangThai: varchar("trang_thai", { length: 50 }).default("DangHoc"), // DangHoc, DaHuy, RutHocPhan
 });
@@ -169,7 +172,7 @@ export const tietHoc = pgTable("tiet_hoc", {
 
 export const lichHoc = pgTable("lich_hoc", {
   malichhoc: serial("malichhoc").primaryKey(),
-  malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "cascade" }),
+  malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
   ngayTrongTuan: integer("ngay_trong_tuan").notNull(), // 2 (Thứ 2) -> 8 (Chủ nhật)
   tietBatDau: integer("tiet_bat_dau").notNull().references(() => tietHoc.tietHocSo),
   tietKetThuc: integer("tiet_ket_thuc").notNull().references(() => tietHoc.tietHocSo),
@@ -181,7 +184,7 @@ export const tuanHoc = pgTable(
   "tuan_hoc",
   {
     math: serial("math").primaryKey(),
-    malichhoc: integer("malichhoc").notNull().references(() => lichHoc.malichhoc, { onDelete: "cascade" }),
+    malichhoc: integer("malichhoc").notNull().references(() => lichHoc.malichhoc, { onDelete: "restrict" }),
     tuanSo: integer("tuan_so").notNull(),
   },
   (t) => [uniqueIndex("idx_tuan_hoc_malichhoc_tuan").on(t.malichhoc, t.tuanSo)]
@@ -195,8 +198,8 @@ export const diem = pgTable(
   "diem",
   {
     madiem: serial("madiem").primaryKey(),
-    masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
-    malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "cascade" }),
+    masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "restrict" }),
+    malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
     diemQt: decimal("diem_qt", { precision: 4, scale: 2 }), // Quá trình (hệ 10)
     diemCk: decimal("diem_ck", { precision: 4, scale: 2 }), // Cuối kỳ (hệ 10)
   },
@@ -209,7 +212,7 @@ export const diem = pgTable(
 
 export const baiTap = pgTable("bai_tap", {
   mabt: serial("mabt").primaryKey(),
-  malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "cascade" }),
+  malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
   loai: varchar("loai", { length: 255 }).default("Bài tập lớn"),
   noiDung: text("noi_dung"),
   deadline: timestamp("deadline"),
@@ -230,6 +233,49 @@ export const nhomSv = pgTable(
     masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.manhom, t.masv] })]
+);
+
+// =========================================================================
+// 6b. Module Hoạt Động Ngoại Khóa & Điểm Rèn Luyện
+// =========================================================================
+
+export const hoatDong = pgTable("hoat_dong", {
+  mahd: varchar("mahd", { length: 20 }).primaryKey(),
+  ten: varchar("ten", { length: 255 }).notNull(),
+  donViToChuc: varchar("don_vi_to_chuc", { length: 255 }).notNull(),
+  phanLoai: varchar("phan_loai", { length: 20 }).notNull(), // academic, volunteer, career, sports_arts, community
+  ngay: date("ngay").notNull(),
+  thoiGian: varchar("thoi_gian", { length: 50 }).notNull(),
+  diaDiem: varchar("dia_diem", { length: 255 }).notNull(),
+  soLuongToiDa: integer("so_luong_toi_da"),
+  soLuongDangKy: integer("so_luong_dang_ky").notNull().default(0),
+  moTa: text("mo_ta").notNull().default(""),
+  hinhAnh: varchar("hinh_anh", { length: 500 }),
+  tags: text("tags").array(),
+  deletedAt: timestamp("deleted_at"),
+});
+
+// ma_tieu_chi trỏ tới khung tiêu chí trong src/data/drlCriteria.ts (không phải bảng)
+export const hoatDongTieuChi = pgTable(
+  "hoat_dong_tieu_chi",
+  {
+    mahd: varchar("mahd", { length: 20 }).notNull().references(() => hoatDong.mahd, { onDelete: "cascade" }),
+    maTieuChi: integer("ma_tieu_chi").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mahd, t.maTieuChi] })]
+);
+
+export const thamGiaHoatDong = pgTable(
+  "tham_gia_hoat_dong",
+  {
+    mahd: varchar("mahd", { length: 20 }).notNull().references(() => hoatDong.mahd, { onDelete: "cascade" }),
+    masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
+    trangThai: varchar("trang_thai", { length: 20 }).notNull().default("DangKy"), // DangKy, DaThamGia
+    ngayDangKy: timestamp("ngay_dang_ky").defaultNow().notNull(),
+    ngayXacNhan: timestamp("ngay_xac_nhan"),
+    nguoiXacNhan: integer("nguoi_xac_nhan"), // matk của GV/AD xác nhận
+  },
+  (t) => [primaryKey({ columns: [t.mahd, t.masv] })]
 );
 
 // =========================================================================

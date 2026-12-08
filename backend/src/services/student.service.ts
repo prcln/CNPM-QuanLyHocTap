@@ -1,6 +1,7 @@
 import { studentRepository, StudentData } from "../repositories/student.repository.js";
 import { gradeRepository } from "../repositories/grade.repository.js";
 import { assignmentRepository } from "../repositories/assignment.repository.js";
+import { classService } from "./class.service.js";
 
 export class StudentService {
   async getMe(matk: number) {
@@ -59,11 +60,11 @@ export class StudentService {
   }
 
   async registerClass(masv: number, malh: number) {
-    return studentRepository.registerClass(masv, malh);
+    return classService.addStudent(malh, masv);
   }
 
   async unregisterClass(masv: number, malh: number) {
-    return studentRepository.unregisterClass(masv, malh);
+    return classService.removeStudent(malh, masv);
   }
 
   async getGpa(masv: number, semester?: string) {
@@ -123,7 +124,6 @@ export class StudentService {
   }
 
   async getStats(masv: number) {
-    const student = await studentRepository.findByMasv(masv);
     const classes = await studentRepository.getClassesByStudent(masv);
     const grades = await gradeRepository.getGradesByStudent(masv);
     const gpaRes = await this.getGpa(masv);
@@ -153,9 +153,9 @@ export class StudentService {
     }
 
     const myAssignments = allAssignments.filter(
-      (a) => classIds.length === 0 || classIds.includes(Number(a.malh))
+      (a) => classIds.includes(Number(a.malh))
     );
-    const totalAssignments = myAssignments.length || 6;
+    const totalAssignments = myAssignments.length;
     const completedAssignments = myAssignments.filter((a) => a.status === "completed").length;
     const pendingAssignments = totalAssignments - completedAssignments;
 
@@ -168,12 +168,12 @@ export class StudentService {
     }).length;
 
     return {
-      totalCourses: totalCourses || 5,
-      activeCourses: activeCourses || 4,
-      totalCredits: totalCredits || 85,
-      completedCredits: completedCredits || (totalCredits > 10 ? totalCredits - 5 : totalCredits),
-      overallGpa10: gpaRes.gpa10 || 3.45,
-      overallGpa4: gpaRes.gpa4 || (student?.cpa ? Number(student.cpa) : 3.5),
+      totalCourses,
+      activeCourses,
+      totalCredits,
+      completedCredits,
+      overallGpa10: gpaRes.gpa10,
+      overallGpa4: gpaRes.gpa4,
       totalAssignments,
       pendingAssignments,
       completedAssignments,

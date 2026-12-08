@@ -1,5 +1,6 @@
 import { getMockDb, sleep, getSimulatedLatency, setSimulatedLatency } from './mockProvider'
 import { apiClient } from './client'
+import { classApi } from './classApi'
 import {
   adaptCoursesListResponse,
   adaptCourseRawToViewModel,
@@ -38,6 +39,7 @@ export const studentApi = {
   courses: {
     getAll: async (filters?: CourseFilters): Promise<Course[]> => {
       if (apiClient.getMode() === 'backend') {
+        if (filters?.scope !== 'catalog') return classApi.getMine(filters)
         const queryParams = new URLSearchParams()
         if (filters?.search) queryParams.set('search', filters.search)
         if (filters?.semester) queryParams.set('semester', filters.semester)
@@ -117,7 +119,7 @@ export const studentApi = {
     getAll: async (filters?: AssignmentFilters): Promise<Assignment[]> => {
       if (apiClient.getMode() === 'backend') {
         const params = new URLSearchParams()
-        if (filters?.courseId && filters.courseId !== 'all') params.append('malh', filters.courseId)
+        if (filters?.classId && filters.classId !== 'all') params.append('malh', filters.classId)
         if (filters?.search) params.append('search', filters.search)
         const qs = params.toString() ? `?${params.toString()}` : ''
         const res = await apiClient.request<unknown>(`/assignments${qs}`)

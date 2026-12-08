@@ -59,6 +59,8 @@ Table hoc_phan {
   tin_chi_hoc_phi integer [default: 0]
   phan_bo char(7) [note: "vd: 3(2-2-0-6)"]
   noidung text [note: "vd: Tom tat noi dung hoc: Chuong 1..., Chuong 2..."]
+  deleted_at timestamp
+  deleted_by integer
 }
 
 // Moi ki hoc se co ma lop trung lap (nhung lop hoc khac nhau)
@@ -70,8 +72,10 @@ Table lop_hoc {
   hoc_ky_phu char(2) [default: "AB"]
   malh_lt integer [note: "vd: Lop BT phai di kem voi lop LT"]
   loai char(5) [note: "vd: LT, BT, LT+BT, TN, DA, ..."]
-  trongso_qt decimal(3, 2) [note: "vd: 0.6 -> trong so ck = 0.4"]
+  trongso_qt decimal(3, 2) [note: "vd: 0.6 -> trong so ck = 0.4; check 0..1"]
   hinhthuc_giangday char(10) [default: "Offline", note: "vd: Offline, BLearning, ..."]
+  deleted_at timestamp
+  deleted_by integer
 
   indexes {
     // Mot hoc ky chi co mot ma lop duy nhat
@@ -85,6 +89,17 @@ Table sv_lh {
   malh integer [not null]
 
   indexes { (masv, malh) [pk] }
+}
+
+// Lich su dang ky lop (sv_lh la thanh vien hien tai)
+Table dang_ky_lop {
+  madk integer [pk, increment]
+  masv integer [not null]
+  malh integer [not null]
+  ngay_dang_ky timestamp [default: `now()`]
+  trang_thai varchar(20) [default: 'DangHoc', note: 'DangHoc, DaHuy']
+
+  indexes { (masv, malh) [unique] }
 }
 
 // Giang vien - Lop hoc
@@ -163,6 +178,50 @@ Table nhom_sv {
   }
 }
 
+// Hoat dong ngoai khoa (diem ren luyen)
+Table hoat_dong {
+  mahd varchar(20) [pk]
+  ten varchar(255) [not null]
+  don_vi_to_chuc varchar(255) [not null]
+  phan_loai varchar(20) [not null, note: 'academic, volunteer, career, sports_arts, community']
+  ngay date [not null]
+  thoi_gian varchar(50) [not null]
+  dia_diem varchar(255) [not null]
+  so_luong_toi_da integer
+  so_luong_dang_ky integer [not null, default: 0]
+  mo_ta text [not null, default: '']
+  hinh_anh varchar(500)
+  tags "text[]"
+  deleted_at timestamp
+}
+
+Table hoat_dong_tieu_chi {
+  mahd varchar(20) [not null]
+  ma_tieu_chi integer [not null, note: 'Tieu chi DRL, dinh nghia trong backend/src/data/drlCriteria.ts']
+
+  indexes {
+    (mahd, ma_tieu_chi) [pk]
+  }
+}
+
+Table tham_gia_hoat_dong {
+  mahd varchar(20) [not null]
+  masv integer [not null]
+  trang_thai varchar(20) [not null, default: 'DangKy', note: 'DangKy, DaThamGia']
+  ngay_dang_ky timestamp [not null, default: `now()`]
+  ngay_xac_nhan timestamp
+  nguoi_xac_nhan integer [note: 'matk cua GV/AD xac nhan']
+
+  indexes {
+    (mahd, masv) [pk]
+    masv
+  }
+}
+
+
+Ref: hoat_dong_tieu_chi.mahd > hoat_dong.mahd
+Ref: tham_gia_hoat_dong.mahd > hoat_dong.mahd
+Ref: tham_gia_hoat_dong.masv > sinh_vien.masv
 
 Ref: sinh_vien.matk - tai_khoan.matk
 Ref: giang_vien.matk - tai_khoan.matk
@@ -172,6 +231,10 @@ Ref: tai_khoan.deleted_by >? tai_khoan.matk
 Ref: diem.masv > sinh_vien.masv 
 Ref: diem.malh > lop_hoc.malh 
 
+Ref: dang_ky_lop.masv > sinh_vien.masv
+Ref: dang_ky_lop.malh > lop_hoc.malh
+Ref: hoc_phan.deleted_by >? tai_khoan.matk
+Ref: lop_hoc.deleted_by >? tai_khoan.matk
 Ref: lop_hoc.mahp > hoc_phan.mahp 
 Ref: lop_hoc.malh_lt >? lop_hoc.malh
 Ref: sv_lh.malh > lop_hoc.malh

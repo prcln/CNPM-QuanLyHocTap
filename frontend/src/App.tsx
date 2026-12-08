@@ -13,6 +13,7 @@ import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
 import { useAuth } from '@/context/AuthContext'
+import { useWebMcp } from '@/hooks/useWebMcp'
 import { Button } from '@/components/ui/button'
 import {
   ShieldAlert,
@@ -22,7 +23,8 @@ import { parseRoute, syncUrl, type AppView } from '@/lib/router'
 export type { AppView }
 
 export default function App() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
+  useWebMcp(user)
   const [view, setView] = useState<AppView>(() => parseRoute().view)
   const [activeTab, setActiveTab] = useState<PortalTab>(() => parseRoute().tab || 'overview')
   const [isDark, setIsDark] = useState(() => {

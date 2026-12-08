@@ -1,6 +1,6 @@
 import { apiClient } from './client'
 import { sleep } from '@/lib/latency'
-import type { AuthUser, LoginCredentials, AuthLoginResponse } from '@/types/auth'
+import type { AuthUser, LoginCredentials, RegisterCredentials, AuthLoginResponse } from '@/types/auth'
 
 export interface DemoAccount {
   username: string
@@ -62,6 +62,37 @@ const MOCK_PROFILES: Record<string, Partial<AuthUser>> = {
   },
 }
 
+type Account = Pick<AuthLoginResponse['account'], 'matk' | 'username' | 'role' | 'createdAt'>
+
+/** Dựng AuthUser từ tài khoản; hồ sơ sinh viên lấy từ máy chủ, không gán MSSV mặc định. */
+async function buildUser(account: Account): Promise<AuthUser> {
+  const extra = MOCK_PROFILES[account.username] || {}
+  const user: AuthUser = {
+    matk: account.matk,
+    username: account.username,
+    role: account.role,
+    fullName: extra.fullName || account.username,
+    studentId: extra.studentId,
+    lecturerId: extra.lecturerId,
+    email: extra.email,
+    faculty: extra.faculty,
+    createdAt: account.createdAt,
+  }
+  if (account.role !== 'SV') return user
+  try {
+    const { data } = await apiClient.request<{ data: { masv: number; hoten: string; email?: string; truong?: string } }>('/students/me')
+    return {
+      ...user,
+      studentId: String(data.masv),
+      fullName: data.hoten,
+      email: data.email || user.email,
+      faculty: data.truong || user.faculty,
+    }
+  } catch {
+    return user
+  }
+}
+
 export const authApi = {
   login: async (credentials: LoginCredentials): Promise<{ user: AuthUser; accessToken: string }> => {
     const isBackend = apiClient.getMode() === 'backend'
@@ -76,23 +107,8 @@ export const authApi = {
           }),
         })
 
-        const account = response.account
-        const extraProfile = MOCK_PROFILES[account.username] || {}
-
-        const user: AuthUser = {
-          matk: account.matk,
-          username: account.username,
-          role: account.role,
-          fullName: extraProfile.fullName || (account.username === 'admin' ? 'Quản Trị Viên' : account.username),
-          studentId: extraProfile.studentId || (account.role === 'SV' ? '20210001' : undefined),
-          lecturerId: extraProfile.lecturerId || (account.role === 'GV' ? 'GV082' : undefined),
-          email: extraProfile.email || `${account.username}@hust.edu.vn`,
-          faculty: extraProfile.faculty || 'Trường Công Nghệ Thông Tin & Truyền Thông',
-          createdAt: account.createdAt,
-        }
-
         apiClient.setToken(response.accessToken)
-        return { user, accessToken: response.accessToken }
+        return { user: await buildUser(response.account), accessToken: response.accessToken }
       } catch (err: any) {
         // Do not silently fallback to mock on backend error
         if (err.message && err.message.includes('Failed to fetch')) {
@@ -130,26 +146,24 @@ export const authApi = {
     return { user: mockUser, accessToken: mockToken }
   },
 
-  register: async (credentials: LoginCredentials): Promise<{ user: AuthUser; accessToken: string }> => {
+  register: async (data: RegisterCredentials): Promise<{ user: AuthUser; accessToken: string }> => {
     const response = await apiClient.request<AuthLoginResponse>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({
-        username: credentials.username.trim(),
-        password: credentials.password,
-      }),
+      body: JSON.stringify(data),
     })
-
-    const account = response.account
-    const user: AuthUser = {
-      matk: account.matk,
-      username: account.username,
-      role: account.role,
-      fullName: account.username,
-      createdAt: account.createdAt,
-    }
-
     apiClient.setToken(response.accessToken)
-    return { user, accessToken: response.accessToken }
+    return { user: await buildUser(response.account), accessToken: response.accessToken }
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    if (apiClient.getMode() !== 'backend') {
+      throw new Error('Chế độ Mock không hỗ trợ đổi mật khẩu')
+    }
+    const response = await apiClient.request<AuthLoginResponse>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+    apiClient.setToken(response.accessToken)
   },
 
   logout: async (): Promise<void> => {
@@ -169,18 +183,8 @@ export const authApi = {
 
     if (apiClient.getMode() === 'backend') {
       try {
-        const res = await apiClient.request<any>('/auth/me')
-        const extraProfile = MOCK_PROFILES[res.username] || {}
-        return {
-          matk: res.matk,
-          username: res.username,
-          role: res.role,
-          fullName: extraProfile.fullName || res.username,
-          studentId: extraProfile.studentId,
-          lecturerId: extraProfile.lecturerId,
-          email: extraProfile.email,
-          faculty: extraProfile.faculty,
-        }
+        const { data } = await apiClient.request<{ data: Account }>('/auth/me')
+        return await buildUser(data)
       } catch {
         // Fallback
       }

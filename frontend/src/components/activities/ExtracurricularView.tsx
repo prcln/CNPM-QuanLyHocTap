@@ -28,18 +28,22 @@ import {
 import type { ActivityCategory, ExtracurricularActivity } from '@/types/student'
 
 export function ExtracurricularView() {
-  const [selectedCategory, setSelectedCategory] = useState<ActivityCategory | 'all' | 'registered'>('all')
+  const [selectedCategory, setSelectedCategory] = useState<ActivityCategory | 'all' | 'registered' | 'missing'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [showCriteriaDetail, setShowCriteriaDetail] = useState(false)
   const [activeModalActivity, setActiveModalActivity] = useState<ExtracurricularActivity | null>(null)
 
   const { data: activities = [], isLoading } = useActivities()
-  const { data: drlSummary } = useDrlSummary()
+  const { data: drlSummary, error: drlError } = useDrlSummary()
   const toggleRegistrationMutation = useToggleActivityRegistration()
   const { toast } = useToast()
   const confirm = useConfirm()
 
   const handleToggleActivity = async (act: ExtracurricularActivity) => {
+    if (act.attended) {
+      toast.info('Hoạt động đã được xác nhận tham gia, không thể hủy.')
+      return
+    }
     if (act.registered) {
       const ok = await confirm({
         title: 'Hủy Đăng Ký Hoạt Động',
@@ -55,13 +59,13 @@ export function ExtracurricularView() {
         if (act.registered) {
           toast.info(`Đã hủy đăng ký "${act.title}".`)
         } else {
-          toast.success(`Đăng ký thành công "${act.title}" (+${act.drlPoints} ĐRL)!`)
+          toast.success(`Đăng ký thành công "${act.title}". Điểm được tính sau khi xác nhận tham gia.`)
         }
         if (activeModalActivity && activeModalActivity.id === act.id) {
           setActiveModalActivity((prev) => (prev ? { ...prev, registered: !prev.registered } : null))
         }
       },
-      onError: () => toast.error('Thao tác không thành công. Vui lòng thử lại.'),
+      onError: (error) => toast.error(error.message || 'Thao tác không thành công. Vui lòng thử lại.'),
     })
   }
 
@@ -70,9 +74,11 @@ export function ExtracurricularView() {
     return activities.filter((act) => {
       // Category filter
       if (selectedCategory === 'registered' && !act.registered) return false
+      if (selectedCategory === 'missing' && !act.gain) return false
       if (
         selectedCategory !== 'all' &&
         selectedCategory !== 'registered' &&
+        selectedCategory !== 'missing' &&
         act.category !== selectedCategory
       ) {
         return false
@@ -85,7 +91,8 @@ export function ExtracurricularView() {
         const matchOrganizer = act.organizer.toLowerCase().includes(q)
         const matchLocation = act.location.toLowerCase().includes(q)
         const matchTag = act.tags?.some((t) => t.toLowerCase().includes(q))
-        return matchTitle || matchOrganizer || matchLocation || matchTag
+        const matchCriterion = act.drlCriterion.toLowerCase().includes(q)
+        return matchTitle || matchOrganizer || matchLocation || matchTag || matchCriterion
       }
 
       return true
@@ -93,6 +100,7 @@ export function ExtracurricularView() {
   }, [activities, selectedCategory, searchQuery])
 
   const registeredCount = activities.filter((a) => a.registered).length
+  const missingCount = activities.filter((a) => a.gain).length
 
   // Category labels and badges
   const categoryConfig: Record<
@@ -142,20 +150,29 @@ export function ExtracurricularView() {
 
             <div className="flex items-baseline gap-3 pt-1">
               <h2 className="text-3xl sm:text-4xl font-black text-foreground">
-                {drlSummary?.totalDrl ?? 88}
+                {drlSummary?.totalDrl ?? '—'}
                 <span className="text-base sm:text-lg font-normal text-muted-foreground ml-1">/ 100 Điểm</span>
               </h2>
               <Badge className="bg-emerald-600 text-white font-bold text-xs px-2.5 py-0.5">
-                Xếp Loại: {drlSummary?.rank ?? 'Tốt'}
+                Xếp Loại: {drlSummary?.rank ?? '—'}
               </Badge>
             </div>
 
             <p className="text-xs sm:text-sm text-muted-foreground max-w-xl">
-              Bạn chỉ cần tích lũy thêm{' '}
-              <span className="font-bold text-sky-600 dark:text-sky-400">
-                {(drlSummary?.nextRankTarget ?? 90) - (drlSummary?.totalDrl ?? 88)} điểm
-              </span>{' '}
-              nữa để đạt mốc xếp loại <span className="font-bold text-foreground">Xuất Sắc (≥ 90 điểm)</span> và đủ điều kiện xét cấp Học bổng Khuyến khích học tập!
+              {drlError ? (
+                <span role="alert" className="text-red-500">Không tải được điểm rèn luyện: {drlError.message}</span>
+              ) : drlSummary?.nextRankName ? (
+                <>
+                  Cần thêm{' '}
+                  <span className="font-bold text-sky-600 dark:text-sky-400">
+                    {drlSummary.nextRankTarget - drlSummary.totalDrl} điểm
+                  </span>{' '}
+                  để đạt mức <span className="font-bold text-foreground">{drlSummary.nextRankName} (≥ {drlSummary.nextRankTarget} điểm)</span>.
+                </>
+              ) : null}
+              {drlSummary?.projectedDrl !== undefined && drlSummary.projectedDrl > drlSummary.totalDrl && (
+                <> Dự kiến đạt <span className="font-bold text-foreground">{drlSummary.projectedDrl} điểm</span> nếu tham gia đủ các hoạt động đã đăng ký.</>
+              )}
             </p>
           </div>
 
@@ -188,13 +205,13 @@ export function ExtracurricularView() {
 
         {/* Expandable Breakdown of 5 Criteria */}
         {showCriteriaDetail && (
-          <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-start">
             {drlSummary?.criteriaBreakdown.map((item) => {
               const pct = Math.round((item.currentScore / item.maxScore) * 100)
               return (
                 <div
                   key={item.criterionId}
-                  className="p-3 rounded-xl bg-card/80 border border-border/60 space-y-1.5"
+                  className="p-3 rounded-xl bg-card/80 border border-border/60 space-y-1.5 [&:has(details[open])]:col-span-full"
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-foreground">Tiêu chí {item.criterionId}</span>
@@ -211,6 +228,21 @@ export function ExtracurricularView() {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
+                  {item.rules && (
+                    <details className="text-[11px]">
+                      <summary className="cursor-pointer text-muted-foreground">
+                        {item.rules.filter((r) => r.status === 'missing').length} tiêu chí chưa đạt
+                      </summary>
+                      <ul className="mt-1.5 max-h-48 space-y-1 overflow-y-auto">
+                        {item.rules.map((rule) => (
+                          <li key={rule.id} className={rule.status === 'missing' ? 'text-muted-foreground' : 'font-semibold text-foreground'}>
+                            {rule.status === 'earned' ? '✓ ' : rule.status === 'planned' ? '◷ ' : '○ '}
+                            {rule.name} ({rule.maxPoints}đ)
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
               )
             })}
@@ -249,6 +281,19 @@ export function ExtracurricularView() {
             <span>Đã đăng ký ({registeredCount})</span>
           </Button>
 
+          {(missingCount > 0 || selectedCategory === 'missing') && (
+            <Button
+              variant={selectedCategory === 'missing' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSelectedCategory('missing')}
+              className={`rounded-full h-8 text-xs font-semibold px-3.5 whitespace-nowrap ${
+                selectedCategory === 'missing' ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs' : 'text-muted-foreground'
+              }`}
+            >
+              🎯 Bù điểm thiếu ({missingCount})
+            </Button>
+          )}
+
           {(Object.keys(categoryConfig) as ActivityCategory[]).map((catKey) => {
             const isAct = selectedCategory === catKey
             return (
@@ -275,7 +320,7 @@ export function ExtracurricularView() {
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm tên sự kiện, địa điểm, CLB..."
+            placeholder="Tìm sự kiện, địa điểm, tiêu chí..."
             className="pl-9 h-9 rounded-xl text-xs bg-card"
           />
         </div>
@@ -320,15 +365,15 @@ export function ExtracurricularView() {
               >
                 {/* Top header & DRL Points Badge */}
                 <div className="p-5 space-y-3.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant="outline" className={`text-[11px] font-semibold ${catInfo.badgeClass}`}>
                       {catInfo.label}
                     </Badge>
 
                     {/* DRL Points chip */}
-                    <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 font-extrabold text-xs border border-sky-500/20 shadow-2xs">
+                    <div className="flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 font-extrabold text-xs border border-sky-500/20 shadow-2xs">
                       <Sparkles className="h-3 w-3" />
-                      <span>+{act.drlPoints} ĐRL</span>
+                      <span>{act.gain ? `🎯 +${act.gain} ĐRL` : `+${act.drlPoints} ĐRL`}</span>
                     </div>
                   </div>
 
@@ -396,7 +441,7 @@ export function ExtracurricularView() {
                       variant={isReg ? 'secondary' : 'default'}
                       size="sm"
                       onClick={() => handleToggleActivity(act)}
-                      disabled={toggleRegistrationMutation.isPending}
+                      disabled={toggleRegistrationMutation.isPending || act.attended}
                       className={`flex-1 rounded-xl text-xs font-semibold h-9 transition-colors ${
                         isReg
                           ? 'border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600'
@@ -407,7 +452,7 @@ export function ExtracurricularView() {
                       {isReg ? (
                         <span className="flex items-center gap-1.5">
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                          <span>Đã lưu vào lịch (Hủy)</span>
+                          <span>{act.attended ? 'Đã tham gia' : 'Đã lưu vào lịch (Hủy)'}</span>
                         </span>
                       ) : (
                         <span className="flex items-center gap-1.5">
@@ -519,7 +564,7 @@ export function ExtracurricularView() {
 
               <Button
                 size="sm"
-                disabled={toggleRegistrationMutation.isPending}
+                disabled={toggleRegistrationMutation.isPending || activeModalActivity.attended}
                 onClick={() => handleToggleActivity(activeModalActivity)}
                 className={`rounded-xl text-xs font-semibold ${
                   activeModalActivity.registered
@@ -527,7 +572,7 @@ export function ExtracurricularView() {
                     : 'bg-sky-600 hover:bg-sky-700 text-white'
                 }`}
               >
-                {activeModalActivity.registered ? 'Hủy đăng ký' : 'Xác nhận Đăng ký (+ĐRL)'}
+                {activeModalActivity.attended ? 'Đã tham gia' : activeModalActivity.registered ? 'Hủy đăng ký' : 'Xác nhận đăng ký'}
               </Button>
             </div>
           </div>
