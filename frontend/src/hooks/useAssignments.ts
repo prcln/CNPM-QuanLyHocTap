@@ -1,31 +1,43 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { studentApi } from '@/api/studentApi'
 import { studentQueryKeys } from './queryKeys'
-import type { Assignment, AssignmentFilters, GroupMember } from '@/types/student'
+import type {
+  Assignment,
+  AssignmentFilters,
+  AssignmentPriority,
+  AssignmentStatus,
+  GroupMember,
+} from '@/types/student'
 
 export const useAssignments = (filters?: AssignmentFilters) => {
   return useQuery({
     queryKey: studentQueryKeys.assignments.list(filters),
-    queryFn: () => studentApi.assignments.getAll(filters),
-    staleTime: 1000 * 60 * 2,
+    queryFn: ({ signal }) => studentApi.assignments.getAll(filters, signal),
+    staleTime: 1000 * 60,
   })
 }
 
-export const useCreateAssignment = () => {
+const useInvalidateAssignmentState = () => {
   const queryClient = useQueryClient()
+  return () => {
+    queryClient.invalidateQueries({ queryKey: studentQueryKeys.assignments.all })
+    queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
+    queryClient.invalidateQueries({ queryKey: studentQueryKeys.notifications.all })
+  }
+}
+
+export const useCreateAssignment = () => {
+  const invalidate = useInvalidateAssignmentState()
 
   return useMutation({
     mutationFn: (data: Omit<Assignment, 'id' | 'createdAt'>) =>
       studentApi.assignments.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.assignments.all })
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
-    },
+    onSuccess: invalidate,
   })
 }
 
 export const useUpdateAssignment = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateAssignmentState()
 
   return useMutation({
     mutationFn: ({
@@ -35,34 +47,44 @@ export const useUpdateAssignment = () => {
       id: string
       updates: Partial<Omit<Assignment, 'id' | 'createdAt'>>
     }) => studentApi.assignments.update(id, updates),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.assignments.all })
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
-    },
+    onSuccess: invalidate,
+  })
+}
+
+export const useUpdateAssignmentStatus = () => {
+  const invalidate = useInvalidateAssignmentState()
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      status,
+      priority,
+      estimatedHours,
+    }: {
+      id: string
+      status?: AssignmentStatus
+      priority?: AssignmentPriority
+      estimatedHours?: number
+    }) => studentApi.assignments.updateStatus(id, { status, priority, estimatedHours }),
+    onSuccess: invalidate,
   })
 }
 
 export const useToggleAssignmentStatus = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateAssignmentState()
 
   return useMutation({
     mutationFn: (id: string) => studentApi.assignments.toggleStatus(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.assignments.all })
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
-    },
+    onSuccess: invalidate,
   })
 }
 
 export const useDeleteAssignment = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateAssignmentState()
 
   return useMutation({
     mutationFn: (id: string) => studentApi.assignments.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.assignments.all })
-      queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
-    },
+    onSuccess: invalidate,
   })
 }
 
@@ -70,7 +92,7 @@ export const useDeleteAssignment = () => {
 export const useAssignmentGroups = (mabt?: string | number) => {
   return useQuery({
     queryKey: studentQueryKeys.assignments.groups(mabt),
-    queryFn: () => (mabt ? studentApi.assignments.getGroups(mabt) : Promise.resolve([])),
+    queryFn: ({ signal }) => (mabt ? studentApi.assignments.getGroups(mabt, signal) : Promise.resolve([])),
     enabled: !!mabt,
     staleTime: 1000 * 30,
   })

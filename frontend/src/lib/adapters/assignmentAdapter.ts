@@ -10,6 +10,9 @@ export interface ApiAssignmentRaw {
   ma_lh?: number | string
   class_code?: string
   classCode?: string
+  malop?: string | null
+  mahp?: string | null
+  tenHocPhan?: string | null
   title?: string
   tieu_de?: string
   ten_bt?: string
@@ -20,24 +23,27 @@ export interface ApiAssignmentRaw {
   mo_ta?: string
   moTa?: string
   loai?: string
-  due_date?: string
-  dueDate?: string
-  deadline?: string | Date
-  han_nop?: string | Date
-  ngay_nop?: string | Date
+  due_date?: string | null
+  dueDate?: string | null
+  deadline?: string | Date | null
+  han_nop?: string | Date | null
+  ngay_nop?: string | Date | null
+  timezone?: string
   priority?: string
   muc_do_uu_tien?: string
   status?: string
   trang_thai?: string
   estimated_hours?: number
   estimatedHours?: number
+  so_gio_du_kien?: number
+  isOverdue?: boolean
+  isUrgent?: boolean
+  canEdit?: boolean
+  nguoiTao?: number | null
   created_at?: string
   createdAt?: string
 }
 
-/**
- * Chuyển đổi trạng thái bài tập
- */
 export const normalizeAssignmentStatus = (raw: unknown): AssignmentStatus => {
   const str = String(raw || '').toLowerCase()
   if (str.includes('comp') || str.includes('hoan_thanh') || str.includes('da_nop') || str === 'done') {
@@ -49,9 +55,6 @@ export const normalizeAssignmentStatus = (raw: unknown): AssignmentStatus => {
   return 'pending'
 }
 
-/**
- * Chuyển đổi mức độ ưu tiên
- */
 export const normalizeAssignmentPriority = (raw: unknown): AssignmentPriority => {
   const str = String(raw || '').toLowerCase()
   if (str.includes('high') || str.includes('cao') || str === 'gap') {
@@ -63,53 +66,44 @@ export const normalizeAssignmentPriority = (raw: unknown): AssignmentPriority =>
   return 'medium'
 }
 
-/**
- * Chuyển đổi một bản ghi bài tập thô sang Assignment ViewModel
- */
 export const adaptAssignmentRawToViewModel = (raw: ApiAssignmentRaw): Assignment => {
-  const id = String(raw.id ?? raw.mabt ?? raw.ma_bt ?? `assign-${Math.random()}`)
-  const classId = String(
-    raw.malh || raw.ma_lh || raw.classId || raw.classCode || raw.class_code || 'HP000'
-  )
+  const id = String(raw.mabt ?? raw.ma_bt ?? raw.id ?? '')
+  const classId = String(raw.malh ?? raw.ma_lh ?? raw.classId ?? raw.classCode ?? raw.class_code ?? '')
   const title = raw.title || raw.tieu_de || raw.ten_bt || raw.tenBt || raw.loai || 'Bài tập không tên'
-  const description = raw.description || raw.noi_dung || raw.noiDung || raw.mo_ta || raw.moTa || ''
+  const description = raw.description ?? raw.noiDung ?? raw.noi_dung ?? raw.moTa ?? raw.mo_ta ?? ''
 
   let dueDate = ''
-  const rawDue = raw.dueDate || raw.due_date || raw.deadline || raw.han_nop || raw.ngay_nop
+  const rawDue = raw.deadline ?? raw.dueDate ?? raw.due_date ?? raw.han_nop ?? raw.ngay_nop
   if (rawDue) {
-    if (rawDue instanceof Date) {
-      dueDate = rawDue.toISOString()
-    } else {
-      dueDate = String(rawDue)
-    }
-  } else {
-    // Default 7 days from now
-    const d = new Date()
-    d.setDate(d.getDate() + 7)
-    dueDate = d.toISOString()
+    dueDate = rawDue instanceof Date ? rawDue.toISOString() : String(rawDue)
   }
 
   const priority = normalizeAssignmentPriority(raw.priority || raw.muc_do_uu_tien)
   const status = normalizeAssignmentStatus(raw.status || raw.trang_thai)
-  const estimatedHours = Number(raw.estimatedHours ?? raw.estimated_hours ?? 3)
+  const estimatedHours = Number(raw.estimatedHours ?? raw.so_gio_du_kien ?? raw.estimated_hours ?? 3)
   const createdAt = raw.createdAt || raw.created_at || new Date().toISOString()
 
   return {
     id,
     classId,
+    courseCode: raw.mahp ?? null,
+    courseName: raw.tenHocPhan ?? null,
+    classCode: raw.malop ?? raw.classCode ?? raw.class_code ?? null,
     title,
     description,
     dueDate,
+    timezone: raw.timezone,
     priority,
     status,
     estimatedHours,
+    isOverdue: raw.isOverdue,
+    isUrgent: raw.isUrgent,
+    canEdit: raw.canEdit ?? true,
+    nguoiTao: raw.nguoiTao ?? null,
     createdAt,
   }
 }
 
-/**
- * Xử lý danh sách bài tập trả về từ API
- */
 export const adaptAssignmentsListResponse = (response: unknown): Assignment[] => {
   if (!response) return []
 
@@ -129,27 +123,20 @@ export const adaptAssignmentsListResponse = (response: unknown): Assignment[] =>
   return rawList.map(adaptAssignmentRawToViewModel)
 }
 
-/**
- * Chuyển đổi từ ViewModel khi tạo hoặc sửa bài tập gửi về Backend API
- */
 export const adaptViewModelToAssignmentPayload = (
-  data: Partial<Assignment>,
+  data: Partial<Assignment> & { timezone?: string },
 ): Record<string, unknown> => {
+  const malh = data.classId !== undefined ? Number(data.classId) : undefined
   return {
-    tieu_de: data.title,
-    noi_dung: data.description,
-    deadline: data.dueDate,
-    muc_do_uu_tien: data.priority,
-    trang_thai: data.status,
-    malh: data.classId ? Number(data.classId) || undefined : undefined,
-    // Đồng thời giữ các trường camelCase cho API Express đa dạng
-    title: data.title,
-    description: data.description,
-    dueDate: data.dueDate,
-    priority: data.priority,
-    status: data.status,
-    classId: data.classId,
-    estimatedHours: data.estimatedHours,
+    ...(malh !== undefined && Number.isInteger(malh) && malh > 0 ? { malh, classId: String(malh) } : {}),
+    ...(data.title !== undefined ? { title: data.title, tieu_de: data.title, loai: data.title } : {}),
+    ...(data.description !== undefined ? { description: data.description, noi_dung: data.description } : {}),
+    ...(data.dueDate !== undefined ? { deadline: data.dueDate, dueDate: data.dueDate } : {}),
+    ...(data.timezone !== undefined ? { timezone: data.timezone } : {}),
+    ...(data.priority !== undefined ? { priority: data.priority, muc_do_uu_tien: data.priority } : {}),
+    ...(data.status !== undefined ? { status: data.status, trang_thai: data.status } : {}),
+    ...(data.estimatedHours !== undefined
+      ? { estimatedHours: data.estimatedHours, so_gio_du_kien: data.estimatedHours }
+      : {}),
   }
 }
-

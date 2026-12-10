@@ -15,6 +15,7 @@ import {
   User,
 } from 'lucide-react'
 import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal'
+import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
@@ -260,6 +261,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Authentication & Profile Dropdown */}
           {isAuthenticated && user ? (
             <div className="flex items-center gap-2">
+              {(!user.role || user.role === 'SV') && (
+                <NotificationCenter
+                  enabled={isAuthenticated}
+                  onNavigateTab={(tab) => {
+                    if (activeView !== 'portal') onEnterPortal()
+                    onSelectTab(tab)
+                  }}
+                />
+              )}
               {activeView !== 'portal' && (
                 <Button
                   onClick={onEnterPortal}

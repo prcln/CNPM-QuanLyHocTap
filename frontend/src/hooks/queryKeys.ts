@@ -61,6 +61,13 @@ export const studentQueryKeys = {
       [...studentQueryKeys.activities.all, 'list', { category, registeredOnly }] as const,
     drlSummary: () => [...studentQueryKeys.activities.all, 'drl'] as const,
   },
+
+  // Notifications & Reminder settings keys
+  notifications: {
+    all: ['notifications'] as const,
+    list: (unreadOnly = false) => [...studentQueryKeys.notifications.all, 'list', { unreadOnly }] as const,
+    settings: () => [...studentQueryKeys.notifications.all, 'settings'] as const,
+  },
 }
 
 

@@ -48,13 +48,52 @@ export type AssignmentStatus = 'pending' | 'in_progress' | 'completed'
 export interface Assignment {
   id: string
   classId: string // lớp học: malh (dữ liệu API) — không phải mã học phần
+  courseCode?: string | null
+  courseName?: string | null
+  classCode?: string | null
   title: string
   description?: string
-  dueDate: string // ISO string "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm"
+  dueDate: string // ISO 8601 UTC string (hoặc chuỗi rỗng nếu chưa đặt hạn)
+  timezone?: string
   priority: AssignmentPriority
   status: AssignmentStatus
   estimatedHours?: number
+  isOverdue?: boolean
+  isUrgent?: boolean
+  canEdit?: boolean
+  nguoiTao?: number | null
   createdAt: string
+}
+
+export type NotificationKind = 'deadline_upcoming' | 'deadline_overdue' | 'activity_upcoming'
+
+export interface AppNotification {
+  matb: number
+  matk?: number
+  loai: NotificationKind
+  tieuDe: string
+  noiDung: string
+  mabt: number | null
+  mahd: string | null
+  dedupeKey: string
+  daDoc: boolean
+  readAt: string | null
+  createdAt: string
+}
+
+export interface NotificationListResponse {
+  items: AppNotification[]
+  unreadCount: number
+}
+
+export interface ReminderSettings {
+  matk?: number
+  remindersEnabled: boolean
+  leadHours: number[]
+  remindOverdue: boolean
+  remindActivities: boolean
+  timezone: string
+  updatedAt?: string
 }
 
 export interface GroupMember {
