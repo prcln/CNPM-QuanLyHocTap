@@ -1501,22 +1501,39 @@ paths:
   /assignments:
     get:
       tags: [Assignments]
-      summary: Danh sách tất cả bài tập
-      description: Hỗ trợ tìm kiếm theo từ khóa và lọc theo mã lớp học
-      x-roles: [SV, GV, AD]
+      summary: Danh sách bài tập thuộc các lớp sinh viên đang học
+      description: Hỗ trợ lọc theo malh, status (pending/in_progress/completed), priority, overdue và từ khóa
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
       parameters:
         - name: malh
           in: query
           required: false
           schema:
             type: integer
-          description: Lọc bài tập theo mã lớp học
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, in_progress, completed]
+        - name: priority
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [low, medium, high]
+        - name: overdue
+          in: query
+          required: false
+          schema:
+            type: boolean
         - name: search
           in: query
           required: false
           schema:
             type: string
-          description: Từ khóa tìm kiếm bài tập (tiêu đề, nội dung)
       responses:
         '200':
           description: Danh sách bài tập
@@ -1529,8 +1546,8 @@ paths:
 
     post:
       tags: [Assignments]
-      summary: Tạo bài tập mới
-      x-roles: [SV, GV, AD]
+      summary: Sinh viên tạo bài tập gắn với lớp mình đang học (malh bắt buộc)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       requestBody:
@@ -1546,12 +1563,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Assignment'
+        '400':
+          description: Thiếu malh hoặc dữ liệu không hợp lệ
+        '403':
+          description: Sinh viên không thuộc lớp malh
 
   /classes/{malh}/assignments:
     get:
       tags: [Assignments]
-      summary: Danh sách bài tập của lớp
-      x-roles: [SV, GV, AD]
+      summary: Danh sách bài tập của một lớp sinh viên đang học
+      x-roles: [SV]
       security:
         - bearerAuth: []
       parameters:
@@ -1565,11 +1586,13 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Assignment'
+        '403':
+          description: Không thuộc lớp học này
 
     post:
       tags: [Assignments]
-      summary: Tạo bài tập
-      x-roles: [GV, AD]
+      summary: Sinh viên tạo bài tập trực tiếp trên lớp malh đang học
+      x-roles: [SV]
       security:
         - bearerAuth: []
       parameters:
@@ -1582,7 +1605,7 @@ paths:
               $ref: '#/components/schemas/AssignmentCreate'
       responses:
         '201':
-          description: Tạo bài tập
+          description: Tạo bài tập thành công
           content:
             application/json:
               schema:
@@ -1598,8 +1621,8 @@ paths:
 
     get:
       tags: [Assignments]
-      summary: Chi tiết bài tập
-      x-roles: [SV, GV, AD]
+      summary: Chi tiết bài tập kèm trạng thái cá nhân
+      x-roles: [SV]
       security:
         - bearerAuth: []
       responses:
@@ -1609,11 +1632,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Assignment'
+        '403':
+          description: Không thuộc lớp của bài tập này
 
     put:
       tags: [Assignments]
-      summary: Cập nhật bài tập
-      x-roles: [GV, AD]
+      summary: Cập nhật nội dung và hạn nộp bài tập (chỉ người tạo bài tập)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       requestBody:
@@ -1624,27 +1649,67 @@ paths:
               $ref: '#/components/schemas/AssignmentUpdate'
       responses:
         '200':
-          description: Cập nhật bài tập
+          description: Cập nhật bài tập thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+        '403':
+          description: Không phải người tạo bài tập
+
+    delete:
+      tags: [Assignments]
+      summary: Xóa mềm bài tập (chỉ người tạo bài tập)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Xóa thành công
+        '403':
+          description: Không phải người tạo bài tập
+
+  /assignments/{mabt}/status:
+    patch:
+      tags: [Assignments]
+      summary: Cập nhật tiến độ cá nhân của sinh viên (pending / in_progress / completed, priority, estimatedHours)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: mabt
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [pending, in_progress, completed]
+                priority:
+                  type: string
+                  enum: [low, medium, high]
+                estimatedHours:
+                  type: number
+      responses:
+        '200':
+          description: Cập nhật tiến độ thành công
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Assignment'
 
-    delete:
-      tags: [Assignments]
-      summary: Xóa bài tập
-      x-roles: [GV, AD]
-      security:
-        - bearerAuth: []
-      responses:
-        '204':
-          description: Xóa thành công
-
   /assignments/{mabt}/toggle-status:
     patch:
       tags: [Assignments]
-      summary: Đảo trạng thái hoàn thành bài tập (completed/pending)
-      x-roles: [SV, GV, AD]
+      summary: Đảo nhanh trạng thái cá nhân (completed/pending)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       parameters:
@@ -1723,8 +1788,8 @@ paths:
   /assignments/{mabt}/groups:
     get:
       tags: [Groups]
-      summary: Danh sách nhóm của bài tập
-      x-roles: [SV, GV, AD]
+      summary: Danh sách nhóm của bài tập (chỉ SV thuộc lớp)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       parameters:
@@ -1745,8 +1810,8 @@ paths:
 
     post:
       tags: [Groups]
-      summary: Tạo nhóm
-      x-roles: [SV, GV, AD]
+      summary: Sinh viên tạo nhóm mới và trở thành thành viên đầu tiên
+      x-roles: [SV]
       security:
         - bearerAuth: []
       parameters:
@@ -1763,11 +1828,13 @@ paths:
               $ref: '#/components/schemas/GroupCreate'
       responses:
         '201':
-          description: Tạo nhóm
+          description: Tạo nhóm thành công
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Group'
+        '409':
+          description: Sinh viên đã ở trong một nhóm khác của bài tập này
 
   /groups/{manhom}:
     parameters:
@@ -1780,7 +1847,7 @@ paths:
     get:
       tags: [Groups]
       summary: Chi tiết nhóm
-      x-roles: [SV, GV, AD]
+      x-roles: [SV]
       security:
         - bearerAuth: []
       responses:
@@ -1793,8 +1860,8 @@ paths:
 
     put:
       tags: [Groups]
-      summary: Cập nhật nhóm
-      x-roles: [SV, GV, AD]
+      summary: Cập nhật đề tài nhóm (chỉ thành viên trong nhóm)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       requestBody:
@@ -1805,27 +1872,31 @@ paths:
               $ref: '#/components/schemas/GroupUpdate'
       responses:
         '200':
-          description: Cập nhật nhóm
+          description: Cập nhật nhóm thành công
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Group'
+        '403':
+          description: Không phải thành viên nhóm
 
     delete:
       tags: [Groups]
-      summary: Xóa nhóm
-      x-roles: [GV, AD]
+      summary: Xóa mềm nhóm khi chỉ còn duy nhất người gọi trong nhóm
+      x-roles: [SV]
       security:
         - bearerAuth: []
       responses:
-        '204':
-          description: Xóa nhóm
+        '200':
+          description: Xóa nhóm thành công
+        '409':
+          description: Nhóm vẫn còn thành viên khác
 
   /groups/{manhom}/members:
     get:
       tags: [Groups]
       summary: Danh sách thành viên nhóm
-      x-roles: [SV, GV, AD]
+      x-roles: [SV]
       security:
         - bearerAuth: []
       parameters:
@@ -1855,23 +1926,113 @@ paths:
 
     post:
       tags: [Groups]
-      summary: Thêm thành viên vào nhóm
-      x-roles: [SV, GV, AD]
+      summary: Sinh viên tự đăng ký tham gia nhóm (masv phải khớp token)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       responses:
-        '201':
-          description: Thêm thành viên thành công
+        '200':
+          description: Tham gia nhóm thành công
+        '403':
+          description: Không thuộc lớp hoặc cố thêm sinh viên khác
+        '409':
+          description: Đã tham gia một nhóm của bài tập này
 
     delete:
       tags: [Groups]
-      summary: Xóa thành viên khỏi nhóm
-      x-roles: [SV, GV, AD]
+      summary: Sinh viên tự rời nhóm (masv phải khớp token; tự xóa mềm nhóm nếu trống)
+      x-roles: [SV]
       security:
         - bearerAuth: []
       responses:
-        '204':
-          description: Xóa thành viên thành công
+        '200':
+          description: Rời nhóm thành công
+
+  # ============================================================
+  # NOTIFICATIONS & REMINDERS (FR-09, FR-10)
+  # ============================================================
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Danh sách thông báo nhắc hạn & hoạt động của sinh viên
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: unreadOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Hộp thư thông báo kèm số lượng chưa đọc
+
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Đánh dấu toàn bộ thông báo của bản thân là đã đọc
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thành công
+
+  /notifications/{matb}/read:
+    patch:
+      tags: [Notifications]
+      summary: Đánh dấu một thông báo là đã đọc
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: matb
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Thành công
+        '404':
+          description: Không tìm thấy thông báo
+
+  /notifications/settings:
+    get:
+      tags: [Notifications]
+      summary: Lấy cấu hình nhắc hạn và múi giờ hiển thị
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cấu hình nhắc việc hiện tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderSettings'
+    put:
+      tags: [Notifications]
+      summary: Cập nhật cấu hình nhắc hạn (bật/tắt, mốc giờ, múi giờ IANA)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderSettings'
+      responses:
+        '200':
+          description: Đã lưu cấu hình nhắc việc
 
 # ==============================================================
 # COMPONENTS
@@ -2800,33 +2961,87 @@ components:
           type: integer
         malh:
           type: integer
+        title:
+          type: string
         loai:
           type: string
           maxLength: 255
-          nullable: true
-        noi_dung:
+        description:
           type: string
-          nullable: true
+        noiDung:
+          type: string
         deadline:
           type: string
           format: date-time
+          nullable: true
+        timezone:
+          type: string
+          example: Asia/Ho_Chi_Minh
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+        priority:
+          type: string
+          enum: [low, medium, high]
+        estimatedHours:
+          type: number
+        isOverdue:
+          type: boolean
+        isUrgent:
+          type: boolean
+        canEdit:
+          type: boolean
+        nguoiTao:
+          type: integer
           nullable: true
 
     AssignmentCreate:
       type: object
+      required: [malh, title]
       properties:
-        loai:
+        malh:
+          type: integer
+        title:
           type: string
           maxLength: 255
-        noi_dung:
+        description:
           type: string
         deadline:
           type: string
           format: date-time
+        timezone:
+          type: string
+          example: Asia/Ho_Chi_Minh
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+        priority:
+          type: string
+          enum: [low, medium, high]
+        estimatedHours:
+          type: number
 
     AssignmentUpdate:
       allOf:
         - $ref: '#/components/schemas/AssignmentCreate'
+
+    ReminderSettings:
+      type: object
+      properties:
+        remindersEnabled:
+          type: boolean
+        leadHours:
+          type: array
+          items:
+            type: integer
+          example: [72, 24, 3]
+        remindOverdue:
+          type: boolean
+        remindActivities:
+          type: boolean
+        timezone:
+          type: string
+          example: Asia/Ho_Chi_Minh
 
     # ==========================================================
     # GROUP

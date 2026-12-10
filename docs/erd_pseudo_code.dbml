@@ -165,17 +165,40 @@ Table diem {
 }
 
 Table bai_tap {
-  mabt integer [pk]
+  mabt serial [pk]
   malh integer [not null]
-  loai varchar(255) [note: "vd: bt lon, kiem tra, thuyet trinh, ..."]
+  loai varchar(255) [note: "Tieu de / loai bai tap: bt lon, kiem tra, thuyet trinh, ..."]
   noi_dung text [note: "yeu cau dau ra, tieu chi danh gia, ..."]
-  deadline timestamp
+  deadline timestamptz [note: "Luu chuan UTC; hien thi theo cau_hinh_nhac_nho.timezone"]
+  nguoi_tao integer [note: "matk cua SV tao bai tap; chi nguoi nay duoc sua/xoa de bai"]
+  muc_do_uu_tien_mac_dinh varchar(20) [not null, default: 'medium', note: 'low, medium, high']
+  so_gio_du_kien_mac_dinh decimal(5, 2) [not null, default: 3.00]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table bai_tap_sinh_vien {
+  mabt integer [not null]
+  masv integer [not null]
+  trang_thai varchar(20) [not null, default: 'pending', note: 'pending, in_progress, completed']
+  muc_do_uu_tien varchar(20) [not null, default: 'medium', note: 'low, medium, high']
+  so_gio_du_kien decimal(5, 2) [not null, default: 3.00]
+  completed_at timestamptz
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (mabt, masv) [pk]
+  }
 }
 
 Table nhom {
-  manhom integer [pk, increment]
+  manhom serial [pk]
   mabt integer [not null]
   de_tai text
+  nguoi_tao integer
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
 }
 
 // Nhom - Sinh vien
@@ -185,6 +208,37 @@ Table nhom_sv {
 
   indexes {
     (manhom, masv) [pk]
+  }
+}
+
+// Cau hinh nhac nho & mui gio theo tai khoan (FR-09)
+Table cau_hinh_nhac_nho {
+  matk integer [pk]
+  bat_nhac_nho bool [not null, default: true]
+  moc_nhac_gio "integer[]" [not null, default: `'{72,24,3}'`]
+  nhac_qua_han bool [not null, default: true]
+  nhac_hoat_dong bool [not null, default: true]
+  timezone varchar(64) [not null, default: 'Asia/Ho_Chi_Minh']
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+// Hop thu thong bao in-app chong gui trung (FR-09, FR-10)
+Table thong_bao {
+  matb serial [pk]
+  matk integer [not null]
+  loai varchar(30) [not null, note: 'deadline_upcoming, deadline_overdue, activity_upcoming']
+  tieu_de varchar(255) [not null]
+  noi_dung text [not null, default: '']
+  mabt integer
+  mahd varchar(20)
+  dedupe_key varchar(160) [not null]
+  da_doc bool [not null, default: false]
+  read_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (matk, dedupe_key) [unique]
+    (matk, created_at)
   }
 }
 
@@ -260,9 +314,17 @@ Ref: lich_hoc.tiet_ket_thuc > tiet_hoc.tiet_hoc_so
 Ref: tuan_hoc.malichhoc > lich_hoc.malichhoc
 
 Ref: bai_tap.malh > lop_hoc.malh
+Ref: bai_tap.nguoi_tao >? tai_khoan.matk
+Ref: bai_tap_sinh_vien.mabt > bai_tap.mabt
+Ref: bai_tap_sinh_vien.masv > sinh_vien.masv
 Ref: nhom.mabt > bai_tap.mabt
+Ref: nhom.nguoi_tao >? tai_khoan.matk
 Ref: nhom_sv.manhom > nhom.manhom
 Ref: nhom_sv.masv > sinh_vien.masv
+Ref: cau_hinh_nhac_nho.matk - tai_khoan.matk
+Ref: thong_bao.matk > tai_khoan.matk
+Ref: thong_bao.mabt >? bai_tap.mabt
+Ref: thong_bao.mahd >? hoat_dong.mahd
 
 // Tai lieu hoc tap ca nhan (FR-02). File nam o object storage, bang chi giu metadata.
 Table thu_muc {

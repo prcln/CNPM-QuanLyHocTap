@@ -260,26 +260,35 @@ Hai buổi trùng khi cùng học kỳ, cùng thứ, giao nhau về tiết và v
 
 Buổi chưa xếp phòng hoặc học trực tuyến (`ONLINE`, `TEAMS`, `ZOOM`) không tính trùng phòng. Trợ giảng chưa được xét.
 
-### 8. Module bài tập và chia nhóm
+### 8. Module bài tập và chia nhóm (FR-08)
 
-| Method | Endpoint                          | Role     | Description                                           |
-| ------ | --------------------------------- | -------- | ----------------------------------------------------- |
-| GET    | `/assignments`                    | SV/GV/AD | Danh sách tất cả bài tập (hỗ trợ filter malh, search) |
-| POST   | `/assignments`                    | SV/GV/AD | Tạo bài tập trực tiếp (kèm malh trong body)           |
-| GET    | `/classes/{malh}/assignments`     | SV/GV/AD | Danh sách bài tập theo lớp                            |
-| GET    | `/assignments/{mabt}`             | SV/GV/AD | Chi tiết bài tập                                      |
-| POST   | `/classes/{malh}/assignments`     | GV/AD    | Tạo bài tập theo lớp                                  |
-| PUT    | `/assignments/{mabt}`             | SV/GV/AD | Cập nhật bài tập                                      |
-| PATCH  | `/assignments/{mabt}/toggle-status` | SV/GV/AD | Đảo trạng thái hoàn thành bài tập (completed / pending) |
-| DELETE | `/assignments/{mabt}`             | SV/GV/AD | Xóa bài tập                                           |
-| GET    | `/assignments/{mabt}/groups`      | SV/GV/AD | Danh sách nhóm                                        |
-| GET    | `/groups/{manhom}`                | SV/GV/AD | Chi tiết nhóm     |
-| POST   | `/assignments/{mabt}/groups`      | SV/GV/AD | Tạo nhóm          |
-| PUT    | `/groups/{manhom}`                | SV/GV/AD | Cập nhật nhóm     |
-| DELETE | `/groups/{manhom}`                | GV/AD    | Xóa nhóm          |
-| GET    | `/groups/{manhom}/members`        | SV/GV/AD | Thành viên nhóm   |
-| POST   | `/groups/{manhom}/members/{masv}` | SV/GV/AD | Thêm SV vào nhóm  |
-| DELETE | `/groups/{manhom}/members/{masv}` | SV/GV/AD | Xóa SV khỏi nhóm  |
+> **Quyết định phạm vi**: Gỡ quyền `GV`/`AD` ở module này; mọi endpoint yêu cầu Access Token role `SV` và giới hạn chặt trong các lớp sinh viên đang học (`sv_lh`).
+
+| Method | Endpoint                            | Role | Description                                                             |
+| ------ | ----------------------------------- | ---- | ----------------------------------------------------------------------- |
+| GET    | `/assignments`                      | SV   | Danh sách bài tập thuộc các lớp SV đang học (`malh`, `status`, `priority`, `overdue`, `search`) |
+| POST   | `/assignments`                      | SV   | Tạo bài tập gắn theo `malh` bắt buộc (lưu `nguoi_tao = matk`)           |
+| GET    | `/classes/{malh}/assignments`       | SV   | Danh sách bài tập của một lớp SV đang học (`403` nếu ngoài lớp)         |
+| POST   | `/classes/{malh}/assignments`       | SV   | Tạo bài tập trực tiếp trên lớp `:malh` SV đang học                      |
+| GET    | `/assignments/{mabt}`               | SV   | Chi tiết bài tập kèm tiến độ cá nhân                                    |
+| PUT    | `/assignments/{mabt}`               | SV   | Cập nhật nội dung & hạn nộp (chỉ `nguoi_tao === matk`, ngược lại `403`) |
+| PATCH  | `/assignments/{mabt}/status`        | SV   | Cập nhật tiến độ cá nhân (`status`: `pending`/`in_progress`/`completed`, `priority`, `estimatedHours`) |
+| PATCH  | `/assignments/{mabt}/toggle-status` | SV   | Đảo nhanh trạng thái cá nhân `completed` ↔ `pending`                    |
+| DELETE | `/assignments/{mabt}`               | SV   | Xóa mềm bài tập (chỉ `nguoi_tao === matk`, ngược lại `403`)             |
+| GET    | `/assignments/{mabt}/groups`        | SV   | Danh sách nhóm của bài tập (`403` nếu ngoài lớp)                        |
+| POST   | `/assignments/{mabt}/groups`        | SV   | Tạo nhóm mới kèm `deTai`, tự động thêm người gọi làm thành viên đầu tiên |
+| GET    | `/groups/{manhom}`                  | SV   | Chi tiết nhóm và danh sách thành viên                                   |
+| PUT    | `/groups/{manhom}`                  | SV   | Sửa đề tài nhóm (chỉ thành viên hiện tại của nhóm, ngược lại `403`)     |
+| DELETE | `/groups/{manhom}`                  | SV   | Xóa mềm nhóm khi người gọi là thành viên duy nhất còn lại (`409` nếu còn TV khác) |
+| GET    | `/groups/{manhom}/members`          | SV   | Danh sách thành viên nhóm                                               |
+| POST   | `/groups/{manhom}/members/{masv}`   | SV   | Tự tham gia nhóm (`:masv` bắt buộc khớp token, chặn thêm SV khác `403`, chặn 2 nhóm/bài tập `409`) |
+| DELETE | `/groups/{manhom}/members/{masv}`   | SV   | Tự rời nhóm (`:masv` khớp token; nếu nhóm trống thành viên sẽ tự xóa mềm) |
+
+#### Quy ước Deadline, Timezone & Tiến độ cá nhân
+
+- `bai_tap.deadline` lưu chuẩn `TIMESTAMPTZ` (UTC, trả về dạng ISO 8601). Nếu client gửi chuỗi cục bộ `YYYY-MM-DDTHH:mm` không kèm offset, server diễn giải theo `cau_hinh_nhac_nho.timezone` của tài khoản (mặc định `Asia/Ho_Chi_Minh`).
+- Tiến độ `trang_thai` (`pending`, `in_progress`, `completed`), `muc_do_uu_tien` (`low`, `medium`, `high`) và `so_gio_du_kien` lưu riêng từng sinh viên ở bảng `bai_tap_sinh_vien`: hai sinh viên cùng lớp đánh dấu hoàn thành hoàn toàn độc lập.
+- Bài tập có `now > deadline` và `status !== 'completed'` được gắn cờ `isOverdue: true` mà vẫn giữ nguyên `pending` / `in_progress`.
 
 
 ### 9. Module hoạt động ngoại khóa & điểm rèn luyện (DRL)
@@ -321,3 +330,19 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
 - File lưu ở Supabase Storage (bucket private, biến `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`); bảng `thu_muc`, `tai_lieu`, `tai_lieu_phien_ban` chỉ giữ metadata (cài đặt: `npm run db:migrate`).
 - Thư mục chỉ có một cấp. Giao diện xem trước PDF, ảnh, txt, md qua `/download`; file Office chỉ tải xuống.
 - Thiếu CSDL hoặc chưa cấu hình kho file thì trả 503, không lưu tạm vào bộ nhớ.
+
+### 11. Module thông báo, nhắc hạn & cấu hình múi giờ (FR-09, một phần FR-10)
+
+| Method | Endpoint                  | Role | Description                                                                 |
+| ------ | ------------------------- | ---- | --------------------------------------------------------------------------- |
+| GET    | `/notifications`          | SV   | Danh sách thông báo kèm `unreadCount` (`?unreadOnly=true&limit=50`)         |
+| PATCH  | `/notifications/read-all` | SV   | Đánh dấu toàn bộ thông báo của bản thân là đã đọc                           |
+| PATCH  | `/notifications/{matb}/read` | SV | Đánh dấu một thông báo là đã đọc (`404` nếu không thuộc tài khoản)         |
+| GET    | `/notifications/settings` | SV   | Đọc cấu hình nhắc việc & múi giờ (`remindersEnabled`, `leadHours`, `remindOverdue`, `remindActivities`, `timezone`) |
+| PUT    | `/notifications/settings` | SV   | Cập nhật bật/tắt nhắc việc, các mốc giờ trước hạn (`1..720`) và múi giờ IANA |
+
+- Bộ định thời (`backend/src/services/reminder.scheduler.ts`) chạy định kỳ trên máy chủ và đồng bộ khi mở hộp thư:
+  - Nhắc trước hạn theo các mốc `leadHours` (mặc định `[72, 24, 3]`) và cảnh báo `deadline_overdue` cho bài tập chưa `completed` thuộc lớp sinh viên đang học (FR-09).
+  - Nhắc các hoạt động ngoại khóa đã đăng ký (`DangKy`) sắp diễn ra (`activity_upcoming`, một phần FR-10).
+  - Bỏ qua bài tập đã hoàn thành, đã xóa mềm hoặc khi sinh viên tắt `remindersEnabled = false`.
+  - Chống gửi trùng tuyệt đối qua ràng buộc `UNIQUE (matk, dedupe_key)` trên bảng `thong_bao`.
