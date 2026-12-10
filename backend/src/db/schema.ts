@@ -71,6 +71,7 @@ export const sinhVien = pgTable("sinh_vien", {
   masv: integer("masv").primaryKey(), // MSSV (ví dụ: 20210001)
   matk: integer("matk").notNull().unique().references(() => taiKhoan.matk, { onDelete: "cascade" }),
   hoten: varchar("hoten", { length: 255 }).notNull(),
+  ngaySinh: date("ngay_sinh", { mode: "string" }),
   gioiTinh: varchar("gioi_tinh", { length: 15 }).default("Nam"), // Đồng bộ varchar(15) theo Phase 1.1
   email: varchar("email", { length: 255 }),
   chuong_trinh: varchar("chuong_trinh", { length: 255 }).default("Chuẩn"),
