@@ -23,6 +23,8 @@ export const studentQueryKeys = {
   grades: {
     all: ['grades'] as const,
     list: () => [...studentQueryKeys.grades.all, 'list'] as const,
+    gpa: (semester?: string) => [...studentQueryKeys.grades.all, 'gpa', semester ?? 'latest'] as const,
+    cpa: () => [...studentQueryKeys.grades.all, 'cpa'] as const,
   },
 
   // Study Stats keys
@@ -35,6 +37,13 @@ export const studentQueryKeys = {
   enrollment: {
     classes: () => ['enrollment', 'classes'] as const,
     schedule: () => ['enrollment', 'schedule'] as const,
+  },
+
+  // Thời khóa biểu
+  schedule: {
+    sessions: (role?: string) => ['schedule', 'sessions', role ?? 'SV'] as const,
+    semesters: () => ['schedule', 'semesters'] as const,
+    classes: () => ['schedule', 'classes'] as const,
   },
 
   // Tài liệu học tập
