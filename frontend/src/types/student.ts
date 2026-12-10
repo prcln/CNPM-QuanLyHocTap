@@ -25,6 +25,10 @@ export interface Course {
   semester: string // e.g., "HK2 2025-2026"
   status: CourseStatus
   schedule: CourseSchedule
+  /** Buổi học thật của lớp (chế độ backend); `schedule` chỉ còn dùng cho mock */
+  sessions?: CourseSchedule[]
+  /** lop_hoc.trongso_qt */
+  trongSoQt?: number
   colorTag?: string // Hex or color name for UI badges
   description?: string
   departmentCode?: string
@@ -75,24 +79,59 @@ export interface GradeRecord {
   courseCode?: string
   credits?: number
   semester?: string
-  // Chuẩn ĐHBK Hà Nội / ERD (Guardrail 3)
-  diemQt?: number          // Điểm quá trình
-  diemCk?: number          // Điểm cuối kỳ
-  trongSoQt?: number       // Trọng số quá trình (mặc định 0.40)
-  // Các điểm chi tiết / tương thích ngược UI
-  attendanceScore: number  // Chuyên cần (10%)
-  midtermScore: number     // Giữa kỳ (20% - 30%)
-  practicalScore: number   // Thực hành / Bài tập lớn (20%)
-  finalExamScore: number   // Cuối kỳ (40% - 50%)
-  overallScore: number     // Điểm tổng kết hệ 10
-  gpaScore: number         // Điểm hệ 4
-  letterGrade: string      // A+, A, B+, B, C, D, F
+  // Hai đầu điểm đúng theo bảng `diem`; null = chưa có
+  diemQt: number | null
+  diemCk: number | null
+  trongSoQt: number // lop_hoc.trongso_qt
+  // Kết quả học phần; null khi còn thiếu đầu điểm (điểm chữ "X")
+  overallScore: number | null
+  gpaScore: number | null
+  letterGrade: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface GpaSemesterItem {
+  semester: string
+  gpa4: number
+  gpa10: number
+  totalCredits: number
+  passedCredits: number
+  failedCredits: number
+  standing: string | null
+}
+
+export interface GpaResponse {
+  semester: string | null
+  gpa4: number
+  gpa10: number
+  totalCredits: number
+  passedCredits: number
+  failedCredits: number
+  standing: string | null
+  semesters: GpaSemesterItem[]
+}
+
+export interface CpaResponse {
+  masv?: number
+  cpa: number
+  gpa10: number
+  totalCredits: number
+  totalAccumulatedCredits: number
+  failedCredits: number
+  standing: string | null
+}
+
+/** Dữ liệu ghi điểm: đúng hai cột của bảng `diem`. */
+export interface GradeScores {
+  diemQt: number | null
+  diemCk: number | null
 }
 
 // FR-06: Kiểu dữ liệu mô phỏng điểm giả định
 export interface GradeOverride {
-  diemQt?: number
-  diemCk?: number
+  diemQt?: number | null
+  diemCk?: number | null
   trongSoQt?: number
   credits?: number
   included?: boolean
@@ -105,8 +144,8 @@ export interface CustomSimulatedCourse {
   semester: string
   credits: number
   trongSoQt: number
-  diemQt: number
-  diemCk: number
+  diemQt: number | null
+  diemCk: number | null
   included: boolean
 }
 
@@ -122,18 +161,18 @@ export interface SimulationRow {
   isModified: boolean
   hasRealGrade: boolean
   // Điểm thực tế gốc
-  originalDiemQt: number
-  originalDiemCk: number
+  originalDiemQt: number | null
+  originalDiemCk: number | null
   originalTrongSoQt: number
-  originalOverall10: number
-  originalGpa4: number
+  originalOverall10: number | null
+  originalGpa4: number | null
   originalLetter: string
   // Điểm giả định đang thử nghiệm
-  simDiemQt: number
-  simDiemCk: number
+  simDiemQt: number | null
+  simDiemCk: number | null
   simTrongSoQt: number
-  simOverall10: number
-  simGpa4: number
+  simOverall10: number | null
+  simGpa4: number | null
   simLetter: string
 }
 
