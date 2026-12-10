@@ -164,6 +164,13 @@ export const dangKyLop = pgTable("dang_ky_lop", {
 // 4. Module Lịch Học & Tiết Học
 // =========================================================================
 
+// Mốc ngày của học kỳ: ngayBatDau là Thứ Hai của tuần 1 (giờ Việt Nam)
+export const kyHoc = pgTable("hoc_ky", {
+  hocKy: char("hoc_ky", { length: 5 }).primaryKey(),
+  ngayBatDau: date("ngay_bat_dau", { mode: "string" }).notNull(),
+  soTuan: integer("so_tuan").notNull().default(20),
+});
+
 export const tietHoc = pgTable("tiet_hoc", {
   tietHocSo: integer("tiet_hoc_so").primaryKey(), // 1, 2, ..., 12
   startTime: time("start_time").notNull(),
@@ -202,6 +209,8 @@ export const diem = pgTable(
     malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
     diemQt: decimal("diem_qt", { precision: 4, scale: 2 }), // Quá trình (hệ 10)
     diemCk: decimal("diem_ck", { precision: 4, scale: 2 }), // Cuối kỳ (hệ 10)
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("idx_diem_masv_malh").on(t.masv, t.malh)]
 );
