@@ -438,6 +438,124 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Class'
+    post:
+      tags: [Students]
+      summary: Sinh viên tự tạo và ghi danh lớp học phần (kèm trongsoQt, số tín chỉ, học kỳ)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mahp]
+              properties:
+                mahp:
+                  type: string
+                  example: 'IT3040'
+                ten:
+                  type: string
+                  example: 'Kỹ thuật phần mềm'
+                tinChiDaoTao:
+                  type: integer
+                  minimum: 1
+                  maximum: 15
+                  example: 3
+                hocKy:
+                  type: string
+                  example: '20261'
+                trongsoQt:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  example: 0.4
+                malop:
+                  type: string
+                  example: '900001'
+                loai:
+                  type: string
+                  example: 'LT+BT'
+      responses:
+        '201':
+          description: Tạo và ghi danh lớp học phần thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Class'
+        '400':
+          description: Dữ liệu không hợp lệ
+        '409':
+          description: Trùng lớp cùng học phần và loại trong học kỳ
+
+  /students/me/classes/{malh}:
+    parameters:
+      - $ref: '#/components/parameters/malh'
+    post:
+      tags: [Students]
+      summary: Đăng ký lớp đang mở từ danh mục
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Đăng ký thành công
+        '404':
+          description: Lớp không tồn tại
+        '409':
+          description: Đã đăng ký hoặc trùng lịch / trùng học phần trong kỳ
+    put:
+      tags: [Students]
+      summary: Cập nhật lớp sinh viên đang học (trongsoQt, học kỳ, tín chỉ, tên môn)
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ten:
+                  type: string
+                tinChiDaoTao:
+                  type: integer
+                  minimum: 1
+                  maximum: 15
+                hocKy:
+                  type: string
+                trongsoQt:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                loai:
+                  type: string
+      responses:
+        '200':
+          description: Cập nhật lớp học phần thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Class'
+        '400':
+          description: Dữ liệu không hợp lệ hoặc cố đổi mã học phần
+        '403':
+          description: Sinh viên không tham gia lớp này
+        '404':
+          description: Không tìm thấy lớp học
+    delete:
+      tags: [Students]
+      summary: Hủy đăng ký lớp học phần
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Hủy đăng ký thành công
+        '404':
+          description: Sinh viên không ở trong lớp này
 
   /students/me/grades:
     get:
@@ -580,25 +698,6 @@ paths:
           description: Đã xóa
         '404':
           description: Không có điểm để xóa
-
-  /students/{masv}/grades:
-    get:
-      tags: [Grades]
-      summary: Xem điểm của sinh viên
-      x-roles: [GV, AD]
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/masv'
-      responses:
-        '200':
-          description: Danh sách điểm
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Grade'
 
   /students/me/gpa:
     get:
@@ -1227,102 +1326,6 @@ paths:
       responses:
         '204':
           description: Bỏ thành công
-
-  # ============================================================
-  # GRADES
-  # ============================================================
-
-  /classes/{malh}/grades:
-    get:
-      tags: [Grades]
-      summary: Bảng điểm của lớp
-      x-roles: [GV, AD]
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/malh'
-      responses:
-        '200':
-          description: Bảng điểm
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Grade'
-
-    post:
-      tags: [Grades]
-      summary: Nhập điểm
-      x-roles: [GV, AD]
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/malh'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GradeCreate'
-      responses:
-        '201':
-          description: Nhập điểm thành công
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Grade'
-
-  /classes/{malh}/grades/{masv}:
-    parameters:
-      - $ref: '#/components/parameters/malh'
-      - $ref: '#/components/parameters/masv'
-
-    get:
-      tags: [Grades]
-      summary: Xem điểm của một sinh viên
-      x-roles: [GV, AD]
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Điểm
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Grade'
-
-    put:
-      tags: [Grades]
-      summary: Cập nhật điểm
-      x-roles: [GV, AD]
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GradeUpdate'
-      responses:
-        '200':
-          description: Cập nhật điểm
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Grade'
-
-    delete:
-      tags: [Grades]
-      summary: Xóa điểm
-      x-roles: [AD]
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Đã xóa
-        '404':
-          description: Không có điểm để xóa
 
   # ============================================================
   # SCHEDULE
@@ -2605,26 +2608,12 @@ components:
           enum: [A+, A, B+, B, C+, C, D+, D, F, X]
         dat:
           type: boolean
-
-    GradeCreate:
-      type: object
-      required:
-        - masv
-      properties:
-        masv:
-          type: integer
-        diemQt:
-          type: number
-          minimum: 0
-          maximum: 10
-          multipleOf: 0.5
-          nullable: true
-        diemCk:
-          type: number
-          minimum: 0
-          maximum: 10
-          multipleOf: 0.5
-          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     GradeUpdate:
       type: object

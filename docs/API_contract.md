@@ -96,6 +96,10 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | GET    | `/students/me/stats`         | SV    | Thống kê tổng quan học tập sinh viên |
 | GET    | `/students/me/schedule`      | SV    | Thời khóa biểu                   |
 | GET    | `/students/me/classes`       | SV    | Các lớp đang tham gia            |
+| POST   | `/students/me/classes`       | SV    | Tự tạo và ghi danh lớp học phần (kèm `trongso_qt`, tín chỉ, học kỳ) |
+| POST   | `/students/me/classes/{malh}` | SV   | Đăng ký lớp đang mở từ danh mục  |
+| PUT    | `/students/me/classes/{malh}` | SV   | Cập nhật lớp mình đang học (`trongso_qt`, học kỳ, tín chỉ, tên môn) |
+| DELETE | `/students/me/classes/{malh}` | SV   | Hủy đăng ký lớp                  |
 | GET    | `/students`                  | GV/AD | Danh sách sinh viên              |
 | GET    | `/students/{masv}`           | GV/AD | Chi tiết sinh viên               |
 | POST   | `/students`                  | AD    | Tạo sinh viên                    |
@@ -159,18 +163,22 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 - Danh sách sinh viên, trợ giảng: AD và GV phụ trách lớp (quy tắc trong `canViewRoster`).
 - Điểm và bài tập của lớp: GV chỉ thao tác trên lớp mình phụ trách.
 
-#### Đăng ký / hủy lớp (MVP)
+#### Đăng ký, tự mở / cập nhật và hủy lớp (FR-03)
 
-Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằng `DELETE`. AD cũng thêm/bớt được qua `/classes/{malh}/students/{masv}`. `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
+- Sinh viên vừa có thể chọn đăng ký từ danh mục lớp mở bằng `POST /students/me/classes/{malh}` (hủy bằng `DELETE`), vừa có thể tự tạo lớp học phần cá nhân bằng `POST /students/me/classes` (tự tạo `hoc_phan` nếu mã chưa có, mở `lop_hoc` với `trongso_qt` 0..1, học kỳ, số tín chỉ và ghi danh ngay).
+- Sinh viên đang học lớp `:malh` có thể cập nhật `trongso_qt`, học kỳ, loại lớp và thông tin môn qua `PUT /students/me/classes/{malh}` (không đổi `mahp` của lớp đã tạo).
+- `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `403` sửa lớp mình không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
 
 #### Ràng buộc và soft delete
 
 - `UNIQUE(malop, hoc_ky)`, tính cả lớp đã xóa mềm (`409`).
 - `malhLt` phải là lớp khác, cùng học phần và học kỳ; `trongsoQt` trong khoảng 0..1 (`400`).
 - Không đổi được `mahp` của lớp đã tạo.
-- Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên; AD vẫn đọc được `/classes/{malh}/grades` của lớp đã xóa.
+- Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên.
 
 ### 6. Module điểm
+
+> **Quyết định phạm vi**: Hệ thống quản lý điểm học tập cá nhân cho sinh viên (`SV`). Đã loại bỏ các API chấm/xem/xóa điểm của vai trò `GV` và `AD`; chỉ chính sinh viên sở hữu tài khoản (`req.user.matk`) được đọc, ghi, xóa và mô phỏng điểm của mình.
 
 | Method | Endpoint                        | Role  | Description               |
 | ------ | ------------------------------- | ----- | ------------------------- |
@@ -181,12 +189,6 @@ Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằ
 | DELETE | `/students/me/grades/{malh}`    | SV    | Xóa điểm của bản thân     |
 | GET    | `/students/me/gpa?semester=`    | SV    | GPA một kỳ và GPA từng kỳ |
 | GET    | `/students/me/cpa`              | SV    | CPA tích lũy              |
-| GET    | `/students/{masv}/grades`       | GV/AD | Điểm của sinh viên        |
-| GET    | `/classes/{malh}/grades`        | GV/AD | Bảng điểm của lớp         |
-| GET    | `/classes/{malh}/grades/{masv}` | GV/AD | Điểm của một SV trong lớp |
-| POST   | `/classes/{malh}/grades`        | GV/AD | Nhập điểm                 |
-| PUT    | `/classes/{malh}/grades/{masv}` | GV/AD | Cập nhật điểm             |
-| DELETE | `/classes/{malh}/grades/{masv}` | AD    | Xóa điểm                  |
 
 #### Quy tắc tính điểm
 
@@ -208,13 +210,12 @@ Theo Quy chế đào tạo ĐHBK Hà Nội, QĐ 4600/QĐ-ĐHBK (2023), Điều 5
 - `gpa10` chỉ để tham khảo. Xếp loại theo thang 4: Kém < 1,0 ≤ Yếu < 2,0 ≤ Trung bình < 2,5 ≤ Khá < 3,2 ≤ Giỏi < 3,6 ≤ Xuất sắc.
 - Chưa hỗ trợ: các điểm I, R, P, W, K; ngưỡng riêng của học phần tốt nghiệp (liệt < 5, đạt từ C); phân biệt học phần ngoài chương trình đào tạo.
 
-#### Ghi điểm và phân quyền
+#### Ghi điểm, audit và phân quyền
 
 - Body: `{ "diemQt": 8.5, "diemCk": null }` (chấp nhận `diem_qt`/`diem_ck`). Số từ 0 đến 10, bước 0,5; `null` xóa trắng đầu điểm; trường không gửi được giữ nguyên; phải có ít nhất một trường (`400`).
-- Chỉ ghi được cho sinh viên thuộc lớp, hoặc sửa dòng điểm đã có (`403`). Xóa dòng không tồn tại trả `404`.
-- SV chỉ đọc/ghi/xóa điểm của chính mình. GV nhập/sửa ở lớp mình phụ trách và chỉ thấy điểm các lớp đó trong `/students/{masv}/grades`. AD toàn quyền.
-- SV và GV/AD ghi cùng một dòng `diem`; lần ghi sau cùng có hiệu lực.
-- Không lưu lịch sử người nhập/sửa điểm (quyết định phạm vi: điểm do sinh viên tự theo dõi).
+- Chỉ ghi được cho lớp mà sinh viên đang tham gia, hoặc sửa dòng điểm đã có (`403`). Xóa dòng không tồn tại trả `404`.
+- Mọi endpoint điểm yêu cầu role `SV` và luôn định danh `masv` từ `req.user.matk` trong Access Token (không nhận `masv` từ client, không có API GV/AD truy cập bảng điểm).
+- Audit thời gian trên bảng `diem`: lưu `created_at` khi tạo dòng điểm lần đầu và tự động cập nhật `updated_at` mỗi lần sửa điểm; trả về dưới dạng ISO 8601 (`createdAt`, `updatedAt`). Không lưu `updated_by` vì chỉ chính SV sở hữu mới được thao tác.
 
 #### GPA, CPA và mô phỏng
 

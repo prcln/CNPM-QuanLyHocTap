@@ -155,6 +155,8 @@ Table diem {
   malh integer [not null]
   diem_qt decimal(4, 2) [note: "0..10, buoc 0.5; null = chua co"]
   diem_ck decimal(4, 2) [note: "0..10, buoc 0.5; null = chua co"]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
   // Diem hoc phan, diem chu, GPA/CPA khong luu: tinh tu backend/src/shared/grading.ts
 
   indexes {
