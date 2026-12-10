@@ -83,7 +83,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
   const letters = countLetterGroups((grades.data ?? []).map((g) => g.letterGrade ?? ''))
 
   // Không hiện GPA khi chưa có điểm nào
-  const gpa = grades.data?.length ? stats.data?.overallGpa4 : undefined
+  const gpa = grades.data?.some((g) => g.overallScore !== null) ? stats.data?.overallGpa4 : undefined
   const goalPercent = gpa === undefined ? 0 : Math.round((gpa / GPA_GOAL) * 100)
 
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())

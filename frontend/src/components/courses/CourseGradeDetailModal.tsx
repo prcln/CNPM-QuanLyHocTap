@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState } from 'react'
 import {
   X,
   Calendar,
@@ -17,7 +17,14 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { useUpdateGradeRecord } from '@/hooks/useGrades'
 import { useToast } from '@/components/shared'
-import { calculateGradeDetail } from '@/lib/score.utils'
+import {
+  computeCourseGrade,
+  isValidScore,
+  DEFAULT_PROCESS_WEIGHT,
+  FAIL_COMPONENT_BELOW,
+  GRADE_SCALE,
+  SCORE_STEP,
+} from '@/lib/score.utils'
 import type { Course, GradeRecord } from '@/types/student'
 
 const DAY_LABELS: Record<string, string> = {
@@ -38,79 +45,45 @@ interface CourseGradeDetailModalProps {
   onNavigateToGrades?: () => void
 }
 
-export function CourseGradeDetailModal({
-  isOpen,
+export function CourseGradeDetailModal(props: CourseGradeDetailModalProps) {
+  const { isOpen, course } = props
+  if (!isOpen || !course) return null
+  // key: mỗi lần mở một lớp khác là một form mới, không cần đồng bộ state bằng effect (Guardrail 6)
+  return <GradeForm key={course.id} {...props} course={course} />
+}
+
+const parseScore = (text: string): number | null => (text.trim() === '' ? null : Number(text))
+
+function GradeForm({
   onClose,
   course,
   grade,
   onNavigateToGrades,
-}: CourseGradeDetailModalProps) {
+}: CourseGradeDetailModalProps & { course: Course }) {
   const { toast } = useToast()
   const updateGradeMutation = useUpdateGradeRecord()
 
-  const [attendanceScore, setAttendanceScore] = useState<number>(0)
-  const [midtermScore, setMidtermScore] = useState<number>(0)
-  const [practicalScore, setPracticalScore] = useState<number>(0)
-  const [finalExamScore, setFinalExamScore] = useState<number>(0)
-  const [trongSoQt, setTrongSoQt] = useState<number>(0.4)
+  const [qtText, setQtText] = useState(grade?.diemQt?.toString() ?? '')
+  const [ckText, setCkText] = useState(grade?.diemCk?.toString() ?? '')
 
-  useEffect(() => {
-    if (grade) {
-      setAttendanceScore(grade.attendanceScore ?? 0)
-      setMidtermScore(grade.midtermScore ?? 0)
-      setPracticalScore(grade.practicalScore ?? 0)
-      setFinalExamScore(grade.finalExamScore ?? 0)
-      setTrongSoQt(grade.trongSoQt ?? 0.4)
-    } else {
-      setAttendanceScore(0)
-      setMidtermScore(0)
-      setPracticalScore(0)
-      setFinalExamScore(0)
-      setTrongSoQt(0.4)
-    }
-  }, [grade, isOpen])
-
-  const calculated = useMemo(() => {
-    return calculateGradeDetail(
-      attendanceScore,
-      midtermScore,
-      practicalScore,
-      finalExamScore,
-      trongSoQt,
-    )
-  }, [attendanceScore, midtermScore, practicalScore, finalExamScore, trongSoQt])
-
-  if (!isOpen || !course) return null
-
-  const isPassed = calculated.overallScore >= 4.0 && calculated.diemCk >= 3.0
-
-  const handleScoreChange = (setter: (val: number) => void, valStr: string) => {
-    let num = parseFloat(valStr)
-    if (isNaN(num)) num = 0
-    if (num < 0) num = 0
-    if (num > 10) num = 10
-    setter(Math.round(num * 10) / 10)
-  }
+  // Trọng số thuộc về lớp học, sinh viên không đổi được ở đây
+  const trongSoQt = grade?.trongSoQt ?? course.trongSoQt ?? DEFAULT_PROCESS_WEIGHT
+  const diemQt = parseScore(qtText)
+  const diemCk = parseScore(ckText)
+  const isValid = [diemQt, diemCk].every((score) => score === null || isValidScore(score))
+  const calculated = computeCourseGrade(isValid ? diemQt : null, isValid ? diemCk : null, trongSoQt)
+  const hasLowComponent = [diemQt, diemCk].some((score) => score !== null && score < FAIL_COMPONENT_BELOW)
 
   const handleSave = () => {
-    const targetId = grade?.id || course.id
     updateGradeMutation.mutate(
-      {
-        id: targetId,
-        scores: {
-          attendanceScore,
-          midtermScore,
-          practicalScore,
-          finalExamScore,
-        },
-      },
+      { classId: course.id, scores: { diemQt, diemCk } },
       {
         onSuccess: () => {
           toast.success(`Đã cập nhật điểm học phần "${course.name}" thành công!`)
           onClose()
         },
-        onError: () => {
-          toast.error('Cập nhật điểm thất bại. Vui lòng thử lại.')
+        onError: (error) => {
+          toast.error(error.message || 'Cập nhật điểm thất bại. Vui lòng thử lại.')
         },
       },
     )
@@ -175,11 +148,11 @@ export function CourseGradeDetailModal({
               Tổng kết hệ 10
             </span>
             <div className="text-2xl font-black text-primary">
-              {calculated.overallScore.toFixed(1)}
+              {calculated.score10?.toFixed(1) ?? '-'}
               <span className="text-xs font-normal text-muted-foreground">/10</span>
             </div>
             <div className="text-[11px] text-muted-foreground">
-              QT: {calculated.diemQt.toFixed(1)} | CK: {calculated.diemCk.toFixed(1)}
+              QT: {diemQt ?? '-'} | CK: {diemCk ?? '-'}
             </div>
           </div>
 
@@ -188,20 +161,12 @@ export function CourseGradeDetailModal({
               Điểm chữ
             </span>
             <div>
-              <Badge className={`text-base font-extrabold px-2.5 py-0.5 border ${getBadgeStyle(calculated.letterGrade)}`}>
-                {calculated.letterGrade}
+              <Badge className={`text-base font-extrabold px-2.5 py-0.5 border ${getBadgeStyle(calculated.letter)}`}>
+                {calculated.letter}
               </Badge>
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {calculated.letterGrade.startsWith('A')
-                ? 'Giỏi / Xuất sắc'
-                : calculated.letterGrade.startsWith('B')
-                ? 'Khá'
-                : calculated.letterGrade.startsWith('C')
-                ? 'Trung bình'
-                : calculated.letterGrade.startsWith('D')
-                ? 'Đạt'
-                : 'Chưa đạt (Học lại)'}
+              {calculated.score10 === null ? 'Chưa đủ điểm' : calculated.passed ? 'Đạt' : 'Chưa đạt'}
             </div>
           </div>
 
@@ -210,7 +175,7 @@ export function CourseGradeDetailModal({
               Thang 4 (GPA)
             </span>
             <div className="text-2xl font-black text-foreground">
-              {calculated.gpaScore.toFixed(2)}
+              {calculated.gpa4?.toFixed(1) ?? '-'}
               <span className="text-xs font-normal text-muted-foreground">/4.0</span>
             </div>
             <div className="text-[11px] text-muted-foreground">Quy đổi chuẩn HUST</div>
@@ -218,139 +183,71 @@ export function CourseGradeDetailModal({
 
           <div
             className={`rounded-xl border p-3 space-y-1 ${
-              isPassed
+              calculated.score10 === null
+                ? 'bg-muted/40 text-muted-foreground'
+                : calculated.passed
                 ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                 : 'bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-400'
             }`}
           >
             <span className="text-[11px] font-semibold uppercase tracking-wider">Kết quả học phần</span>
             <div className="flex items-center gap-1.5 text-base font-bold">
-              {isPassed ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4" /> Đạt học phần
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="h-4 w-4" /> Học lại
-                </>
-              )}
+              {calculated.passed ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+              {calculated.score10 === null ? 'Chưa tính' : calculated.passed ? 'Đạt học phần' : 'Học lại'}
             </div>
             <div className="text-[11px] opacity-90">
-              {calculated.diemCk < 3.0 ? 'Điểm liệt cuối kỳ (<3.0)' : isPassed ? 'Tích lũy tín chỉ' : 'Điểm tổng kết < 4.0'}
+              {calculated.score10 === null
+                ? 'Thiếu đầu điểm, không tính GPA'
+                : hasLowComponent
+                ? `Điểm liệt (< ${FAIL_COMPONENT_BELOW})`
+                : calculated.passed
+                ? 'Tích lũy tín chỉ'
+                : 'Điểm tổng kết < 4.0'}
             </div>
           </div>
         </div>
 
-        {/* Form nhập điểm chi tiết thành phần */}
+        {/* Form nhập điểm quá trình & cuối kỳ */}
         <div className="rounded-xl border p-4 bg-muted/20 space-y-4">
           <div className="flex items-center justify-between border-b pb-2">
             <div className="flex items-center gap-2">
               <Calculator className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-sm">Nhập điểm thành phần & Tính toán</h3>
+              <h3 className="font-semibold text-sm">Nhập điểm quá trình & cuối kỳ</h3>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Trọng số QT:</span>
-              <select
-                value={trongSoQt}
-                onChange={(e) => setTrongSoQt(Number(e.target.value))}
-                className="rounded-md border bg-background px-2 py-1 text-xs font-medium"
-              >
-                <option value={0.3}>30% QT - 70% CK</option>
-                <option value={0.4}>40% QT - 60% CK (Chuẩn)</option>
-                <option value={0.5}>50% QT - 50% CK</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {/* Chuyên cần */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <label className="font-semibold text-foreground">Chuyên cần</label>
-                <span className="text-muted-foreground text-[10px]">20% QT</span>
-              </div>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                value={attendanceScore || ''}
-                placeholder="0.0"
-                onChange={(e) => handleScoreChange(setAttendanceScore, e.target.value)}
-                className="font-mono text-center font-bold text-sm h-9"
-              />
-            </div>
-
-            {/* Giữa kỳ */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <label className="font-semibold text-foreground">Giữa kỳ</label>
-                <span className="text-muted-foreground text-[10px]">40% QT</span>
-              </div>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                value={midtermScore || ''}
-                placeholder="0.0"
-                onChange={(e) => handleScoreChange(setMidtermScore, e.target.value)}
-                className="font-mono text-center font-bold text-sm h-9"
-              />
-            </div>
-
-            {/* Thực hành / Bài tập lớn */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <label className="font-semibold text-foreground">Bài tập / TH</label>
-                <span className="text-muted-foreground text-[10px]">40% QT</span>
-              </div>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                value={practicalScore || ''}
-                placeholder="0.0"
-                onChange={(e) => handleScoreChange(setPracticalScore, e.target.value)}
-                className="font-mono text-center font-bold text-sm h-9"
-              />
-            </div>
-
-            {/* Thi cuối kỳ */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <label className="font-semibold text-primary">Cuối kỳ *</label>
-                <span className="text-muted-foreground text-[10px]">
-                  {Math.round((1 - trongSoQt) * 100)}% HP
-                </span>
-              </div>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                value={finalExamScore || ''}
-                placeholder="0.0"
-                onChange={(e) => handleScoreChange(setFinalExamScore, e.target.value)}
-                className="font-mono text-center font-black text-sm h-9 border-primary/40 focus:border-primary"
-              />
-            </div>
-          </div>
-
-          {/* Quick slider / helper */}
-          <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-            <span>
-              Công thức:{' '}
-              <span className="font-mono font-medium text-foreground">
-                ({calculated.diemQt.toFixed(1)} × {trongSoQt}) + ({calculated.diemCk.toFixed(1)} ×{' '}
-                {(1 - trongSoQt).toFixed(1)}) = {calculated.overallScore.toFixed(1)}
-              </span>
-            </span>
-            <span className="text-[11px] text-amber-600 dark:text-amber-400">
-              * Điểm thi cuối kỳ &lt; 3.0 sẽ bị điểm liệt (F)
+            <span className="text-xs text-muted-foreground">
+              Trọng số của lớp: {Math.round(trongSoQt * 100)}% QT - {Math.round((1 - trongSoQt) * 100)}% CK
             </span>
           </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { id: 'grade-qt', label: 'Điểm quá trình', value: qtText, set: setQtText },
+              { id: 'grade-ck', label: 'Điểm cuối kỳ', value: ckText, set: setCkText },
+            ].map((field) => (
+              <div key={field.id} className="space-y-1.5">
+                <label htmlFor={field.id} className="text-xs font-semibold text-foreground">
+                  {field.label}
+                </label>
+                <Input
+                  id={field.id}
+                  type="number"
+                  step={SCORE_STEP}
+                  min="0"
+                  max="10"
+                  value={field.value}
+                  placeholder="Chưa có"
+                  onChange={(e) => field.set(e.target.value)}
+                  className="font-mono text-center font-bold text-sm h-9"
+                />
+              </div>
+            ))}
+          </div>
+
+          {!isValid && (
+            <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+              Điểm phải từ 0 đến 10, bước {SCORE_STEP}.
+            </p>
+          )}
         </div>
 
         {/* Course Schedule Info */}
@@ -380,7 +277,8 @@ export function CourseGradeDetailModal({
           <div className="space-y-0.5">
             <span className="font-semibold">Quy định tính điểm ĐHBK Hà Nội (HUST):</span>
             <p className="text-[11px] opacity-90 leading-relaxed">
-              Điểm quá trình (QT) gồm Chuyên cần (20%), Giữa kỳ (40%), Thực hành/BTL (40%). Điểm học phần = QT × {trongSoQt} + CK × {(1 - trongSoQt).toFixed(1)}. Thang điểm chữ: A+ (≥9.0), A (8.5-8.9), B+ (8.0-8.4), B (7.0-7.9), C+ (6.5-6.9), C (5.5-6.4), D+ (5.0-5.4), D (4.0-4.9), F (&lt;4.0 hoặc CK &lt; 3.0).
+              Điểm học phần = QT × trọng số + CK × (1 − trọng số), làm tròn 1 chữ số. Một đầu điểm dưới {FAIL_COMPONENT_BELOW} là điểm liệt (F). Thang điểm chữ (từ mức điểm):{' '}
+              {GRADE_SCALE.map((g) => `${g.letter} ≥ ${g.min10}`).join(', ')}, F &lt; 4.
             </p>
           </div>
         </div>
@@ -414,7 +312,7 @@ export function CourseGradeDetailModal({
               type="button"
               size="sm"
               onClick={handleSave}
-              disabled={updateGradeMutation.isPending}
+              disabled={updateGradeMutation.isPending || !isValid || (!grade && diemQt === null && diemCk === null)}
               className="gap-1.5"
             >
               <Save className="h-3.5 w-3.5" />
