@@ -2,6 +2,7 @@
  * Logic thuần cho trang Tổng Quan: lớp đang học, lịch hôm nay, nhóm deadline.
  */
 import type { Assignment } from '@/types/student'
+import { addDays, dayOfIso, runsOn, todayInVietnam, type Semester } from './schedule'
 
 export interface EnrolledClass {
   classId: string
@@ -18,6 +19,9 @@ export interface ClassSession {
   day: number
   time: string
   room: string
+  /** Có học kỳ thì lọc theo tuần; không có (mock) thì coi là hằng tuần */
+  semester?: Semester
+  weeks?: number[]
 }
 
 // Giờ bắt đầu / kết thúc từng tiết, khớp bảng tiet_hoc trong backend/src/db/seed.ts
@@ -36,12 +40,18 @@ export const dayLabel = (day: number): string => (day === 8 ? 'Chủ Nhật' : `
 
 /** Lịch hôm nay; nếu hôm nay trống thì trả về ngày có lớp gần nhất trong tuần tới. */
 export const findNextSessions = (sessions: ClassSession[], now: Date) => {
+  const today = todayInVietnam(now)
   for (let offset = 0; offset < 7; offset++) {
-    const day = toVietnameseDay((now.getDay() + offset) % 7)
-    const onDay = sessions.filter((s) => s.day === day).sort((a, b) => a.time.localeCompare(b.time))
+    const date = addDays(today, offset)
+    const day = dayOfIso(date)
+    const onDay = sessions
+      .filter((s) =>
+        s.semester ? runsOn({ ngayTrongTuan: s.day, tuanHoc: s.weeks ?? [] }, s.semester, date) : s.day === day
+      )
+      .sort((a, b) => a.time.localeCompare(b.time))
     if (onDay.length > 0) return { isToday: offset === 0, day, sessions: onDay }
   }
-  return { isToday: true, day: toVietnameseDay(now.getDay()), sessions: [] as ClassSession[] }
+  return { isToday: true, day: dayOfIso(today), sessions: [] as ClassSession[] }
 }
 
 /** Hạn chỉ có ngày (YYYY-MM-DD) được tính đến hết ngày đó theo giờ địa phương. */
