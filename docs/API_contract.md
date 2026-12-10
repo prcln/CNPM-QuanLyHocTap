@@ -84,8 +84,8 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 | Method | Endpoint                     | Role  | Description                      |
 | ------ | ---------------------------- | ----- | -------------------------------- |
-| GET    | `/students/me`               | SV    | Thông tin sinh viên hiện tại     |
-| PUT    | `/students/me`               | SV    | Cập nhật thông tin được phép sửa |
+| GET    | `/students/me`               | SV    | Hồ sơ sinh viên hiện tại kèm CPA, điểm TB hệ 10, tín chỉ tích lũy, xếp loại |
+| PUT    | `/students/me`               | SV    | Cập nhật hồ sơ cá nhân (`hoten`, `ngay_sinh`, `gioi_tinh`, `email`, `khoa`, `lop`, `chuong_trinh`, `truong`, `trang_thai`; giữ cố định `masv`, `username`, `cpa`) |
 | GET    | `/students/me/grades`        | SV    | Xem toàn bộ điểm                 |
 | POST   | `/students/me/grades/simulate` | SV  | Dự đoán điểm giả định & tác động GPA/CPA (FR-06, không lưu DB) |
 | GET    | `/students/me/grades/{malh}` | SV    | Xem điểm một lớp                 |

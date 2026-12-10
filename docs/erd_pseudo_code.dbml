@@ -31,13 +31,14 @@ Table sinh_vien {
   masv integer [pk, note: "MSSV"]
   matk integer [unique, not null]
   hoten varchar(255) [not null]
+  ngay_sinh date [note: "YYYY-MM-DD; dung de tinh tuoi hien thi tren Profile"]
   gioi_tinh varchar(15) [note: "vd: Nam, Nu, ..."]
   email varchar(255) [note: "Email sis"]
   chuong_trinh varchar(255)
   truong varchar(255)
   lop varchar(255)
   khoa integer [note: "vd: khoa = 69 -> K69"]
-  trang_thai varchar(255) [note: "vd: Hoc, Thoi hoc, ..."]
+  trang_thai varchar(255) [note: "vd: Dang hoc, Bao luu, ..."]
   cpa decimal(3, 2) 
 }
 

@@ -2425,6 +2425,11 @@ components:
         hoten:
           type: string
           maxLength: 255
+        ngay_sinh:
+          type: string
+          format: date
+          nullable: true
+          example: '2003-05-15'
         gioi_tinh:
           type: string
           maxLength: 15
@@ -2456,6 +2461,18 @@ components:
           type: number
           format: double
           nullable: true
+        gpa10:
+          type: number
+          format: double
+        totalCredits:
+          type: integer
+        totalAccumulatedCredits:
+          type: integer
+        failedCredits:
+          type: integer
+        standing:
+          type: string
+          nullable: true
 
     StudentCreate:
       type: object
@@ -2471,6 +2488,11 @@ components:
         hoten:
           type: string
           maxLength: 255
+        ngay_sinh:
+          type: string
+          format: date
+          nullable: true
+          example: '2003-05-15'
         gioi_tinh:
           type: string
           maxLength: 15
@@ -2497,13 +2519,45 @@ components:
 
     StudentSelfUpdate:
       type: object
+      description: Các trường sinh viên được phép tự chỉnh sửa; masv, username và cpa chỉ đọc.
       properties:
+        hoten:
+          type: string
+          maxLength: 255
+        ngay_sinh:
+          type: string
+          format: date
+          nullable: true
+          example: '2003-05-15'
         gioi_tinh:
           type: string
           maxLength: 15
+          nullable: true
         email:
           type: string
           format: email
+          nullable: true
+        khoa:
+          type: integer
+          minimum: 1
+          maximum: 150
+          nullable: true
+        lop:
+          type: string
+          maxLength: 255
+          nullable: true
+        chuong_trinh:
+          type: string
+          maxLength: 255
+          nullable: true
+        truong:
+          type: string
+          maxLength: 255
+          nullable: true
+        trang_thai:
+          type: string
+          maxLength: 255
+          nullable: true
 
     StudentUpdate:
       allOf:
@@ -2523,6 +2577,11 @@ components:
         hoten:
           type: string
           maxLength: 255
+        ngay_sinh:
+          type: string
+          format: date
+          nullable: true
+          example: '2003-05-15'
         gioi_tinh:
           type: boolean
           nullable: true
@@ -2549,6 +2608,11 @@ components:
         hoten:
           type: string
           maxLength: 255
+        ngay_sinh:
+          type: string
+          format: date
+          nullable: true
+          example: '2003-05-15'
         gioi_tinh:
           type: boolean
         email:
