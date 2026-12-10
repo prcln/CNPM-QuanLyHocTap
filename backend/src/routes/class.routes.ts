@@ -46,15 +46,8 @@ router.delete("/:malh/teaching-assistants/:masv", authenticateToken, requireRole
 router.get("/:malh/schedule", authenticateToken, requireClassAccess("view"), (req, res) => scheduleController.getClassSchedule(req, res));
 router.post("/:malh/schedule", authenticateToken, requireRole("AD"), (req, res) => scheduleController.createSchedule(req, res));
 
-// 7. Bài tập của lớp (Module Bài tập)
-router.get("/:malh/assignments", authenticateToken, requireClassAccess("view"), (req, res) => assignmentController.getAssignmentsByClass(req, res));
-router.post(
-  "/:malh/assignments",
-  authenticateToken,
-  requireRole("GV", "AD"),
-  requireClassAccess("manage"),
-  validateBody([{ field: "loai", required: false, type: "string" }]),
-  (req, res) => assignmentController.createAssignment(req, res)
-);
+// 7. Bài tập của lớp (Module Bài tập - chỉ dành cho SV thuộc lớp)
+router.get("/:malh/assignments", authenticateToken, requireRole("SV"), (req, res) => assignmentController.getAssignmentsByClass(req, res));
+router.post("/:malh/assignments", authenticateToken, requireRole("SV"), (req, res) => assignmentController.createAssignment(req, res));
 
 export default router;

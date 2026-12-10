@@ -3,7 +3,7 @@ import { classRepository } from "../repositories/class.repository.js";
 import { courseRepository, CourseData } from "../repositories/course.repository.js";
 import { gradeService } from "./grade.service.js";
 import { AppError } from "../utils/response.utils.js";
-import { assignmentRepository } from "../repositories/assignment.repository.js";
+import { assignmentService } from "./assignment.service.js";
 import { classService } from "./class.service.js";
 import { DEFAULT_PROCESS_WEIGHT } from "../shared/grading.js";
 
@@ -249,28 +249,20 @@ export class StudentService {
     const totalCredits = cpa.totalCredits || classes.reduce((sum, c) => sum + (Number(c.tinChi) || 3), 0);
     const completedCredits = cpa.totalAccumulatedCredits;
 
-    const classIds = classes.map((c) => c.malh);
-    let allAssignments: any[] = [];
-    try {
-      allAssignments = await assignmentRepository.getAll();
-    } catch {
-      allAssignments = [];
+    const student = await studentRepository.findByMasv(masv);
+    let myAssignments: { status: string; isUrgent: boolean; isOverdue: boolean }[] = [];
+    if (student) {
+      try {
+        myAssignments = await assignmentService.listForStudent({ matk: student.matk, masv });
+      } catch {
+        myAssignments = [];
+      }
     }
 
-    const myAssignments = allAssignments.filter(
-      (a) => classIds.includes(Number(a.malh))
-    );
     const totalAssignments = myAssignments.length;
     const completedAssignments = myAssignments.filter((a) => a.status === "completed").length;
     const pendingAssignments = totalAssignments - completedAssignments;
-
-    const now = Date.now();
-    const threeDaysMs = 3 * 86400000;
-    const urgentDeadlinesCount = myAssignments.filter((a) => {
-      if (a.status === "completed") return false;
-      const dl = a.deadline ? new Date(a.deadline).getTime() : a.dueDate ? new Date(a.dueDate).getTime() : 0;
-      return dl > now && dl - now <= threeDaysMs;
-    }).length;
+    const urgentDeadlinesCount = myAssignments.filter((a) => a.status !== "completed" && (a.isUrgent || a.isOverdue)).length;
 
     return {
       totalCourses,

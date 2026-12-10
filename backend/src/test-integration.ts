@@ -134,33 +134,45 @@ async function runIntegrationTests() {
     }).then((r) => r.json());
     assert(unregRes.code === 200, "DELETE /students/me/classes/:malh hủy đăng ký lớp");
 
-    // 8. Assignments & Groups
+    // 8. Assignments & Groups (SV-scoped)
     console.log("\n--- 8. Module Bài Tập & Nhóm ---");
-    const allAssignmentsRes = await fetch(`${baseUrl}/api/v1/assignments`).then((r) => r.json());
+    const unauthAssign = await fetch(`${baseUrl}/api/v1/assignments`);
+    assert(unauthAssign.status === 401, "GET /assignments không kèm token bị chặn 401");
+
+    const allAssignmentsRes = await fetch(`${baseUrl}/api/v1/assignments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
     assert(
       allAssignmentsRes.code === 200 && Array.isArray(allAssignmentsRes.data) && allAssignmentsRes.data.length > 0,
-      "GET /assignments trả về danh sách tất cả bài tập"
+      "GET /assignments trả về danh sách bài tập của các lớp SV đang học"
     );
 
-    const assignRes = await fetch(`${baseUrl}/api/v1/classes/1/assignments`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+    const assignRes = await fetch(`${baseUrl}/api/v1/classes/1/assignments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
     assert(
       assignRes.code === 200 && Array.isArray(assignRes.data),
       "GET /classes/:malh/assignments trả về danh sách bài tập"
     );
 
-    const singleAssignRes = await fetch(`${baseUrl}/api/v1/assignments/1`).then((r) => r.json());
+    const targetMabt = allAssignmentsRes.data[0].mabt;
+    const singleAssignRes = await fetch(`${baseUrl}/api/v1/assignments/${targetMabt}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
     assert(
-      singleAssignRes.code === 200 && singleAssignRes.data?.mabt === 1,
+      singleAssignRes.code === 200 && singleAssignRes.data?.mabt === targetMabt,
       "GET /assignments/:mabt trả về chi tiết bài tập"
     );
 
-    const groupsRes = await fetch(`${baseUrl}/api/v1/assignments/1/groups`).then((r) => r.json());
+    const groupsRes = await fetch(`${baseUrl}/api/v1/assignments/${targetMabt}/groups`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
     assert(
       groupsRes.code === 200 && Array.isArray(groupsRes.data),
       "GET /assignments/:mabt/groups trả về danh sách nhóm bài tập"
     );
 
-    const toggleAssignRes = await fetch(`${baseUrl}/api/v1/assignments/1/toggle-status`, {
+    const toggleAssignRes = await fetch(`${baseUrl}/api/v1/assignments/${targetMabt}/toggle-status`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}` },
     }).then((r) => r.json());
