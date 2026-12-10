@@ -7,23 +7,142 @@ import { assignmentService } from "./assignment.service.js";
 import { classService } from "./class.service.js";
 import { DEFAULT_PROCESS_WEIGHT } from "../shared/grading.js";
 
+function validateBirthDate(raw: unknown): string | null {
+  if (raw === null || raw === "") return null;
+  if (typeof raw !== "string") {
+    throw new AppError("Ngày sinh (ngay_sinh) phải có định dạng YYYY-MM-DD", 400);
+  }
+  const str = raw.trim();
+  if (!str) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (!match) {
+    throw new AppError("Ngày sinh (ngay_sinh) phải có định dạng YYYY-MM-DD", 400);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day ||
+    year < 1950 ||
+    parsed.getTime() > Date.now()
+  ) {
+    throw new AppError("Ngày sinh không hợp lệ hoặc vượt quá ngày hiện tại", 400);
+  }
+  return str;
+}
+
 export class StudentService {
   async getMe(matk: number) {
     return studentRepository.findByMatk(matk);
   }
 
-  async updateMe(matk: number, data: { email?: string; chuong_trinh?: string; lop?: string }) {
+  /** Hồ sơ đầy đủ của SV hiện tại kèm CPA, điểm hệ 10, tín chỉ tích lũy và xếp loại tính trực tiếp từ bảng điểm. */
+  async getMyProfile(matk: number, username?: string) {
+    const student = await studentRepository.findByMatk(matk);
+    if (!student) return null;
+    const cpaSummary = await gradeService.getCpa(student.masv);
+    return {
+      ...student,
+      username: username ?? undefined,
+      ngaySinh: student.ngaySinh ?? null,
+      ngay_sinh: student.ngaySinh ?? null,
+      gioiTinh: student.gioiTinh ?? null,
+      gioi_tinh: student.gioiTinh ?? null,
+      chuongTrinh: student.chuong_trinh ?? null,
+      chuong_trinh: student.chuong_trinh ?? null,
+      trangThai: student.trangThai ?? null,
+      trang_thai: student.trangThai ?? null,
+      cpa: cpaSummary.cpa,
+      gpa10: cpaSummary.gpa10,
+      totalCredits: cpaSummary.totalCredits,
+      totalAccumulatedCredits: cpaSummary.totalAccumulatedCredits,
+      failedCredits: cpaSummary.failedCredits,
+      standing: cpaSummary.standing,
+    };
+  }
+
+  async updateMe(matk: number, body: Record<string, unknown>, username?: string) {
     const student = await studentRepository.findByMatk(matk);
     if (!student) {
-      const err: any = new Error("Không tìm thấy hồ sơ sinh viên");
-      err.statusCode = 404;
-      throw err;
+      throw new AppError("Không tìm thấy hồ sơ sinh viên", 404);
     }
+
     const safeData: Partial<StudentData> = {};
-    if (data.email !== undefined) safeData.email = data.email;
-    if (data.chuong_trinh !== undefined) safeData.chuong_trinh = data.chuong_trinh;
-    if (data.lop !== undefined) safeData.lop = data.lop;
-    return studentRepository.update(student.masv, safeData);
+
+    if (body.hoten !== undefined) {
+      const hoten = typeof body.hoten === "string" ? body.hoten.trim() : "";
+      if (!hoten || hoten.length > 255) {
+        throw new AppError("Họ và tên không được để trống (tối đa 255 ký tự)", 400);
+      }
+      safeData.hoten = hoten;
+    }
+
+    const rawNgaySinh = body.ngaySinh !== undefined ? body.ngaySinh : body.ngay_sinh;
+    if (rawNgaySinh !== undefined) {
+      safeData.ngaySinh = validateBirthDate(rawNgaySinh);
+    }
+
+    const rawGioiTinh = body.gioiTinh !== undefined ? body.gioiTinh : body.gioi_tinh;
+    if (rawGioiTinh !== undefined) {
+      if (rawGioiTinh === null || rawGioiTinh === "") {
+        safeData.gioiTinh = null;
+      } else {
+        const gt = String(rawGioiTinh).trim();
+        if (gt.length > 15) throw new AppError("Giới tính tối đa 15 ký tự", 400);
+        safeData.gioiTinh = gt;
+      }
+    }
+
+    if (body.email !== undefined) {
+      if (body.email === null || String(body.email).trim() === "") {
+        safeData.email = null;
+      } else {
+        const email = String(body.email).trim();
+        if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          throw new AppError("Địa chỉ email không đúng định dạng", 400);
+        }
+        safeData.email = email;
+      }
+    }
+
+    if (body.khoa !== undefined) {
+      if (body.khoa === null || body.khoa === "") {
+        safeData.khoa = null;
+      } else {
+        const khoa = Number(body.khoa);
+        if (!Number.isInteger(khoa) || khoa < 1 || khoa > 150) {
+          throw new AppError("Khóa (khoa) phải là số nguyên từ 1 đến 150 (ví dụ 66)", 400);
+        }
+        safeData.khoa = khoa;
+      }
+    }
+
+    if (body.lop !== undefined) {
+      safeData.lop = body.lop === null ? null : String(body.lop).trim().slice(0, 255) || null;
+    }
+
+    const rawChuongTrinh = body.chuongTrinh !== undefined ? body.chuongTrinh : body.chuong_trinh;
+    if (rawChuongTrinh !== undefined) {
+      safeData.chuong_trinh =
+        rawChuongTrinh === null ? null : String(rawChuongTrinh).trim().slice(0, 255) || null;
+    }
+
+    if (body.truong !== undefined) {
+      safeData.truong = body.truong === null ? null : String(body.truong).trim().slice(0, 255) || null;
+    }
+
+    const rawTrangThai = body.trangThai !== undefined ? body.trangThai : body.trang_thai;
+    if (rawTrangThai !== undefined) {
+      safeData.trangThai = rawTrangThai === null ? null : String(rawTrangThai).trim().slice(0, 255) || null;
+    }
+
+    if (Object.keys(safeData).length > 0) {
+      await studentRepository.update(student.masv, safeData);
+    }
+    return this.getMyProfile(matk, username);
   }
 
   async getStudents(filters: { search?: string; khoa?: number; lop?: string; page?: number; limit?: number } = {}) {

@@ -10,7 +10,7 @@ export class StudentController {
         sendError(res, 401, "Chưa xác thực người dùng");
         return;
       }
-      const data = await studentService.getMe(req.user.matk);
+      const data = await studentService.getMyProfile(req.user.matk, req.user.username);
       if (!data) {
         sendError(res, 404, "Không tìm thấy thông tin sinh viên");
         return;
@@ -27,7 +27,7 @@ export class StudentController {
         sendError(res, 401, "Chưa xác thực người dùng");
         return;
       }
-      const data = await studentService.updateMe(req.user.matk, req.body);
+      const data = await studentService.updateMe(req.user.matk, req.body || {}, req.user.username);
       sendSuccess(res, data, "Cập nhật hồ sơ thành công");
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);

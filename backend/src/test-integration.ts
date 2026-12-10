@@ -71,8 +71,34 @@ async function runIntegrationTests() {
       headers: { Authorization: `Bearer ${token}` },
     }).then((r) => r.json());
     assert(
-      meRes.code === 200 && meRes.data?.hoten === "Nguyễn Văn An",
-      "GET /students/me trả về đúng thông tin sinh viên"
+      meRes.code === 200 && meRes.data?.hoten === "Nguyễn Văn An" && typeof meRes.data?.cpa === "number",
+      "GET /students/me trả về hồ sơ sinh viên kèm CPA tích lũy thực tế"
+    );
+
+    const badDobRes = await fetch(`${baseUrl}/api/v1/students/me`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ngay_sinh: "2099-01-01" }),
+    });
+    assert(badDobRes.status === 400, "PUT /students/me từ chối ngày sinh ở tương lai (400)");
+
+    const updateMeRes = await fetch(`${baseUrl}/api/v1/students/me`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        hoten: "Nguyễn Văn An",
+        ngay_sinh: "2003-05-15",
+        khoa: 66,
+        lop: meRes.data?.lop || "K66 - CNPM 01",
+        masv: 99999999,
+      }),
+    }).then((r) => r.json());
+    assert(
+      updateMeRes.code === 200 &&
+        updateMeRes.data?.ngaySinh === "2003-05-15" &&
+        updateMeRes.data?.khoa === 66 &&
+        updateMeRes.data?.masv === 20210001,
+      "PUT /students/me cập nhật ngày sinh, khóa, lớp và bảo vệ MSSV không bị giả mạo"
     );
 
     const gpaRes = await fetch(`${baseUrl}/api/v1/students/me/gpa`, {
