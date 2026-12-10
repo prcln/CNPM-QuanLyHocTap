@@ -114,6 +114,35 @@ export class StudentController {
     }
   }
 
+  async createMyClass(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const profile = await studentService.getMe(req.user!.matk);
+      if (!profile) {
+        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
+        return;
+      }
+      const data = await studentService.createMyClass(profile.masv, req.body || {});
+      sendSuccess(res, data, "Tạo và đăng ký lớp học phần thành công", 201);
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async updateMyClass(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const profile = await studentService.getMe(req.user!.matk);
+      if (!profile) {
+        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
+        return;
+      }
+      const malh = Number(req.params.malh);
+      const data = await studentService.updateMyClass(profile.masv, malh, req.body || {});
+      sendSuccess(res, data, "Cập nhật lớp học phần thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
   async registerClass(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const profile = await studentService.getMe(req.user!.matk);
@@ -154,7 +183,7 @@ export class StudentController {
       const data = await studentService.getGpa(profile.masv, req.query.semester as string);
       sendSuccess(res, data, "Lấy điểm GPA thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 

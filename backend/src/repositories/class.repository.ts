@@ -106,9 +106,30 @@ export class ClassRepository {
     return found || null;
   }
 
-  async create(data: Omit<ClassData, "malh">): Promise<ClassData> {
+  async isMalopTaken(malop: string, hocKy: string): Promise<boolean> {
     try {
-      const [res] = await db.insert(lopHoc).values(data as typeof lopHoc.$inferInsert).returning();
+      const [row] = await db
+        .select({ malh: lopHoc.malh })
+        .from(lopHoc)
+        .where(and(eq(lopHoc.malop, malop), eq(lopHoc.hocKy, hocKy)));
+      return Boolean(row);
+    } catch {
+      return academicMemory.classes.some((c) => c.malop === malop && c.hocKy === hocKy);
+    }
+  }
+
+  async nextAvailableMalop(hocKy: string): Promise<string> {
+    for (let candidate = 900001; candidate <= 999999; candidate++) {
+      const malop = String(candidate);
+      if (!(await this.isMalopTaken(malop, hocKy))) return malop;
+    }
+    throw new AppError("Không còn mã lớp trống trong học kỳ này", 409);
+  }
+
+  async create(data: Omit<ClassData, "malh">): Promise<ClassData> {
+    const { tenHocPhan, tinChi, giangVien: _gv, ...row } = data;
+    try {
+      const [res] = await db.insert(lopHoc).values(row as typeof lopHoc.$inferInsert).returning();
       if (res) return trimStrings(res) as ClassData;
     } catch (err) {
       throwIfRejectedByDb(err);
@@ -117,7 +138,12 @@ export class ClassRepository {
     if (academicMemory.classes.some((c) => c.malop === data.malop && c.hocKy === data.hocKy)) {
       throw new AppError("Mã lớp đã tồn tại trong học kỳ này", 409);
     }
-    const newClass: ClassData = { malh: Math.max(0, ...academicMemory.classes.map((c) => c.malh)) + 1, ...data };
+    const newClass: ClassData = {
+      malh: Math.max(0, ...academicMemory.classes.map((c) => c.malh)) + 1,
+      ...row,
+      tenHocPhan,
+      tinChi,
+    };
     academicMemory.classes.push(newClass);
     return newClass;
   }

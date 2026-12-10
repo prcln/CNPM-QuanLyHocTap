@@ -1,7 +1,11 @@
 import { studentRepository, StudentData } from "../repositories/student.repository.js";
-import { gradeRepository } from "../repositories/grade.repository.js";
+import { classRepository } from "../repositories/class.repository.js";
+import { courseRepository, CourseData } from "../repositories/course.repository.js";
+import { gradeService } from "./grade.service.js";
+import { AppError } from "../utils/response.utils.js";
 import { assignmentRepository } from "../repositories/assignment.repository.js";
 import { classService } from "./class.service.js";
+import { DEFAULT_PROCESS_WEIGHT } from "../shared/grading.js";
 
 export class StudentService {
   async getMe(matk: number) {
@@ -59,6 +63,164 @@ export class StudentService {
     return studentRepository.getClassesByStudent(masv, semester);
   }
 
+  /**
+   * Sinh viên tự thêm lớp học phần cá nhân để theo dõi điểm (FR-03):
+   * tự tạo học phần nếu chưa có trong danh mục, mở lớp với `trongso_qt` và ghi danh ngay.
+   */
+  async createMyClass(masv: number, body: Record<string, unknown>) {
+    const rawMahp = body.mahp ?? body.code;
+    const mahp = typeof rawMahp === "string" ? rawMahp.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9_-]{2,10}$/.test(mahp)) {
+      throw new AppError("Mã học phần (mahp) phải gồm 2..10 ký tự chữ/số", 400);
+    }
+
+    const rawTen = body.ten ?? body.name ?? body.tenHocPhan;
+    const ten = typeof rawTen === "string" ? rawTen.trim() : "";
+    const rawHocKy = body.hocKy ?? body.hoc_ky ?? body.semester;
+    const hocKy = rawHocKy !== undefined ? String(rawHocKy).trim() : "20261";
+    if (!/^\d{5}$/.test(hocKy)) {
+      throw new AppError("hocKy phải gồm 5 chữ số, ví dụ 20261", 400);
+    }
+
+    const rawWeight = body.trongsoQt ?? body.trongso_qt ?? body.trongSoQt;
+    const weight = rawWeight !== undefined ? Number(rawWeight) : DEFAULT_PROCESS_WEIGHT;
+    if (!Number.isFinite(weight) || weight < 0 || weight > 1) {
+      throw new AppError("trongsoQt phải nằm trong khoảng 0 đến 1", 400);
+    }
+
+    const rawCredits = body.tinChiDaoTao ?? body.tin_chi_dao_tao ?? body.tinChi ?? body.credits;
+    const credits = rawCredits !== undefined ? Number(rawCredits) : 3;
+    if (!Number.isInteger(credits) || credits < 1 || credits > 15) {
+      throw new AppError("Số tín chỉ phải là số nguyên từ 1 đến 15", 400);
+    }
+
+    const loai = typeof (body.loai ?? body.classType) === "string" ? String(body.loai ?? body.classType).trim() || "LT+BT" : "LT+BT";
+    const hinhthucGiangday =
+      typeof (body.hinhthucGiangday ?? body.hinhthuc_giangday) === "string"
+        ? String(body.hinhthucGiangday ?? body.hinhthuc_giangday).trim() || "Offline"
+        : "Offline";
+
+    const mine = await studentRepository.getClassesByStudent(masv, hocKy);
+    if (mine.some((c) => c.mahp === mahp && (c.loai || "LT+BT") === loai)) {
+      throw new AppError("Đã đăng ký một lớp khác cùng học phần và loại lớp trong học kỳ này", 409);
+    }
+
+    const existingCourse = await courseRepository.findByMahp(mahp, { includeDeleted: true });
+    if (!existingCourse) {
+      if (!ten) throw new AppError("Cần nhập tên học phần (ten) khi tạo mã học phần mới", 400);
+      const rawTuition = body.tinChiHocPhi ?? body.tin_chi_hoc_phi ?? body.tuitionCredits;
+      const tuitionCredits = rawTuition !== undefined && Number.isInteger(Number(rawTuition)) ? Number(rawTuition) : credits;
+      await courseRepository.create({
+        mahp,
+        ten,
+        truong: typeof (body.truong ?? body.departmentCode) === "string" ? String(body.truong ?? body.departmentCode).trim() : "Trường CNTT & TT",
+        batBuoc: typeof (body.batBuoc ?? body.isCompulsory) === "boolean" ? Boolean(body.batBuoc ?? body.isCompulsory) : true,
+        tinChiDaoTao: credits,
+        tinChiHocPhi: tuitionCredits,
+        phanBo: typeof (body.phanBo ?? body.allocation) === "string" ? String(body.phanBo ?? body.allocation).trim().slice(0, 15) : `${credits}(2-1-0-6)`,
+        noiDung: typeof (body.noiDung ?? body.description) === "string" ? String(body.noiDung ?? body.description).trim() : "",
+      });
+    } else if (existingCourse.deletedAt) {
+      await courseRepository.update(mahp, {
+        deletedAt: null,
+        deletedBy: null,
+        ...(ten ? { ten } : {}),
+        ...(rawCredits !== undefined ? { tinChiDaoTao: credits } : {}),
+      });
+    }
+
+    const rawMalop = body.malop ?? body.classCode;
+    const malop =
+      rawMalop !== undefined && String(rawMalop).trim() !== ""
+        ? String(rawMalop).trim()
+        : await classRepository.nextAvailableMalop(hocKy);
+
+    const created = await classService.createClass({
+      mahp,
+      malop,
+      hocKy,
+      loai,
+      trongsoQt: weight.toFixed(2),
+      hinhthucGiangday,
+    });
+    await studentRepository.registerClass(masv, created!.malh);
+    return classRepository.findByMalh(created!.malh);
+  }
+
+  /**
+   * Sinh viên cập nhật thông tin lớp mình đang theo học (đặc biệt `trongso_qt`, học kỳ, tín chỉ, tên môn).
+   */
+  async updateMyClass(masv: number, malh: number, body: Record<string, unknown>) {
+    if (!Number.isInteger(malh) || malh <= 0) {
+      throw new AppError("Mã lớp (malh) không hợp lệ", 400);
+    }
+    const current = await classRepository.findByMalh(malh);
+    if (!current) throw new AppError("Không tìm thấy lớp học", 404);
+    if (!(await classRepository.findIdsByStudent(masv)).includes(malh)) {
+      throw new AppError("Bạn không tham gia lớp học này", 403);
+    }
+
+    const rawMahp = body.mahp ?? body.code;
+    if (rawMahp !== undefined && String(rawMahp).trim().toUpperCase() !== current.mahp) {
+      throw new AppError("Không thể đổi học phần của lớp đã tạo", 400);
+    }
+
+    const classChanges: Record<string, unknown> = {};
+    const rawHocKy = body.hocKy ?? body.hoc_ky ?? body.semester;
+    if (rawHocKy !== undefined) classChanges.hocKy = String(rawHocKy).trim();
+    const rawWeight = body.trongsoQt ?? body.trongso_qt ?? body.trongSoQt;
+    if (rawWeight !== undefined) classChanges.trongsoQt = rawWeight;
+    const rawLoai = body.loai ?? body.classType;
+    if (rawLoai !== undefined) classChanges.loai = String(rawLoai).trim();
+    const rawHinhThuc = body.hinhthucGiangday ?? body.hinhthuc_giangday;
+    if (rawHinhThuc !== undefined) classChanges.hinhthucGiangday = String(rawHinhThuc).trim();
+    const rawMalop = body.malop ?? body.classCode;
+    if (rawMalop !== undefined && String(rawMalop).trim() !== "") classChanges.malop = String(rawMalop).trim();
+
+    const targetHocKy = (classChanges.hocKy as string | undefined) ?? current.hocKy;
+    const targetLoai = (classChanges.loai as string | undefined) ?? current.loai ?? "LT+BT";
+    if (targetHocKy !== current.hocKy || targetLoai !== (current.loai ?? "LT+BT")) {
+      const mine = await studentRepository.getClassesByStudent(masv, targetHocKy);
+      if (mine.some((c) => c.malh !== malh && c.mahp === current.mahp && (c.loai || "LT+BT") === targetLoai)) {
+        throw new AppError("Đã đăng ký một lớp khác cùng học phần và loại lớp trong học kỳ này", 409);
+      }
+    }
+
+    if (Object.keys(classChanges).length > 0) {
+      await classService.updateClass(malh, classChanges);
+    }
+
+    const courseChanges: Partial<CourseData> = {};
+    const rawTen = body.ten ?? body.name ?? body.tenHocPhan;
+    if (typeof rawTen === "string" && rawTen.trim()) courseChanges.ten = rawTen.trim();
+    const rawCredits = body.tinChiDaoTao ?? body.tin_chi_dao_tao ?? body.tinChi ?? body.credits;
+    if (rawCredits !== undefined) {
+      const credits = Number(rawCredits);
+      if (!Number.isInteger(credits) || credits < 1 || credits > 15) {
+        throw new AppError("Số tín chỉ phải là số nguyên từ 1 đến 15", 400);
+      }
+      courseChanges.tinChiDaoTao = credits;
+    }
+    const rawTuition = body.tinChiHocPhi ?? body.tin_chi_hoc_phi ?? body.tuitionCredits;
+    if (rawTuition !== undefined && Number.isInteger(Number(rawTuition))) {
+      courseChanges.tinChiHocPhi = Number(rawTuition);
+    }
+    const rawTruong = body.truong ?? body.departmentCode;
+    if (typeof rawTruong === "string" && rawTruong.trim()) courseChanges.truong = rawTruong.trim();
+    const rawBatBuoc = body.batBuoc ?? body.isCompulsory;
+    if (typeof rawBatBuoc === "boolean") courseChanges.batBuoc = rawBatBuoc;
+    const rawPhanBo = body.phanBo ?? body.allocation;
+    if (typeof rawPhanBo === "string" && rawPhanBo.trim()) courseChanges.phanBo = rawPhanBo.trim().slice(0, 15);
+    const rawNoiDung = body.noiDung ?? body.description;
+    if (typeof rawNoiDung === "string") courseChanges.noiDung = rawNoiDung.trim();
+
+    if (Object.keys(courseChanges).length > 0) {
+      await courseRepository.update(current.mahp, courseChanges);
+    }
+
+    return classRepository.findByMalh(malh);
+  }
+
   async registerClass(masv: number, malh: number) {
     return classService.addStudent(malh, masv);
   }
@@ -68,81 +230,24 @@ export class StudentService {
   }
 
   async getGpa(masv: number, semester?: string) {
-    const allGrades = await gradeRepository.getGradesByStudent(masv);
-    const grades = semester && semester !== "all"
-      ? allGrades.filter((g) => !g.hocKy || g.hocKy === semester)
-      : allGrades;
-    if (grades.length === 0) return { semester: semester || "20261", gpa10: 0, gpa4: 0, totalCredits: 0 };
-
-    let totalCredits = 0;
-    let weighted10 = 0;
-    let weighted4 = 0;
-
-    for (const g of grades) {
-      const credits = Number(g.tinChi || 3);
-      const qt = Number(g.diemQt || 0);
-      const ck = Number(g.diemCk || 0);
-      const wQt = Number(g.trongsoQt || 0.4);
-      const score10 = Math.round((qt * wQt + ck * (1 - wQt)) * 10) / 10;
-
-      let score4 = 0;
-      if (ck < 3.0) score4 = 0;
-      else if (score10 >= 9.0) score4 = 4.0;
-      else if (score10 >= 8.5) score4 = 3.7;
-      else if (score10 >= 8.0) score4 = 3.5;
-      else if (score10 >= 7.0) score4 = 3.0;
-      else if (score10 >= 6.5) score4 = 2.5;
-      else if (score10 >= 5.5) score4 = 2.0;
-      else if (score10 >= 5.0) score4 = 1.5;
-      else if (score10 >= 4.0) score4 = 1.0;
-
-      totalCredits += credits;
-      weighted10 += score10 * credits;
-      weighted4 += score4 * credits;
+    if (semester && semester !== "all" && !/^\d{5}$/.test(semester)) {
+      throw new AppError("semester phải có dạng 5 chữ số, ví dụ 20261", 400);
     }
-
-    const gpa10 = totalCredits > 0 ? Math.round((weighted10 / totalCredits) * 100) / 100 : 0;
-    const gpa4 = totalCredits > 0 ? Math.round((weighted4 / totalCredits) * 100) / 100 : 0;
-
-    return {
-      semester: semester || "20261",
-      gpa10,
-      gpa4,
-      totalCredits,
-    };
+    return gradeService.getGpa(masv, semester === "all" ? undefined : semester);
   }
 
   async getCpa(masv: number) {
-    const student = await studentRepository.findByMasv(masv);
-    const gpaRes = await this.getGpa(masv);
-    return {
-      masv,
-      cpa: student?.cpa ? Number(student.cpa) : gpaRes.gpa4,
-      totalAccumulatedCredits: gpaRes.totalCredits,
-      standing: gpaRes.gpa4 >= 3.6 ? "Xuất sắc" : gpaRes.gpa4 >= 3.2 ? "Giỏi" : gpaRes.gpa4 >= 2.5 ? "Khá" : "Trung bình",
-    };
+    return gradeService.getCpa(masv);
   }
 
   async getStats(masv: number) {
     const classes = await studentRepository.getClassesByStudent(masv);
-    const grades = await gradeRepository.getGradesByStudent(masv);
-    const gpaRes = await this.getGpa(masv);
+    const cpa = await gradeService.getCpa(masv);
 
     const totalCourses = classes.length;
     const activeCourses = classes.length;
-    const totalCredits = gpaRes.totalCredits || classes.reduce((sum, c) => sum + (Number(c.tinChi) || 3), 0);
-
-    let completedCredits = 0;
-    for (const g of grades) {
-      const credits = Number(g.tinChi || 3);
-      const qt = Number(g.diemQt || 0);
-      const ck = Number(g.diemCk || 0);
-      const wQt = Number(g.trongsoQt || 0.4);
-      const score10 = Math.round((qt * wQt + ck * (1 - wQt)) * 10) / 10;
-      if (score10 >= 4.0 && ck >= 3.0) {
-        completedCredits += credits;
-      }
-    }
+    const totalCredits = cpa.totalCredits || classes.reduce((sum, c) => sum + (Number(c.tinChi) || 3), 0);
+    const completedCredits = cpa.totalAccumulatedCredits;
 
     const classIds = classes.map((c) => c.malh);
     let allAssignments: any[] = [];
@@ -172,8 +277,8 @@ export class StudentService {
       activeCourses,
       totalCredits,
       completedCredits,
-      overallGpa10: gpaRes.gpa10,
-      overallGpa4: gpaRes.gpa4,
+      overallGpa10: cpa.gpa10,
+      overallGpa4: cpa.cpa,
       totalAssignments,
       pendingAssignments,
       completedAssignments,

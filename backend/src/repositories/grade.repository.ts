@@ -1,6 +1,8 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { diem, lopHoc, hocPhan, sinhVien } from "../db/schema.js";
+import { academicMemory } from "./academic.memory.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 
 export interface GradeItem {
   madiem: number;
@@ -8,180 +10,164 @@ export interface GradeItem {
   malh: number;
   diemQt: string | null;
   diemCk: string | null;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
   malop?: string;
   mahp?: string;
   tenHocPhan?: string;
-  tinChi?: number;
+  tinChi?: number | null;
   trongsoQt?: string;
   hocKy?: string;
   hotenSinhVien?: string;
 }
 
-let memoryGrades: GradeItem[] = [
-  { madiem: 1, masv: 20210001, malh: 1, diemQt: "8.50", diemCk: "8.00", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Nguyễn Văn An" },
-  { madiem: 2, masv: 20210001, malh: 2, diemQt: "9.00", diemCk: "9.00", malop: "145679", mahp: "IT3080", tenHocPhan: "Mạng máy tính", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Nguyễn Văn An" },
-  { madiem: 3, masv: 20210001, malh: 3, diemQt: "7.50", diemCk: "8.00", malop: "145680", mahp: "IT3100", tenHocPhan: "Cơ sở dữ liệu", tinChi: 3, trongsoQt: "0.30", hocKy: "20252", hotenSinhVien: "Nguyễn Văn An" },
-  { madiem: 4, masv: 20210002, malh: 1, diemQt: "9.50", diemCk: "9.00", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Trần Thị Mai" },
-  { madiem: 5, masv: 20210002, malh: 4, diemQt: "8.00", diemCk: "8.50", malop: "145681", mahp: "IT4015", tenHocPhan: "Kiến trúc hệ thống phần mềm", tinChi: 3, trongsoQt: "0.40", hocKy: "20261", hotenSinhVien: "Trần Thị Mai" },
+/** undefined = giữ nguyên, null = xóa trắng đầu điểm. */
+export interface GradeWrite {
+  masv: number;
+  malh: number;
+  diemQt?: number | null;
+  diemCk?: number | null;
+}
+
+type GradeRow = Pick<GradeItem, "madiem" | "masv" | "malh" | "diemQt" | "diemCk" | "createdAt" | "updatedAt">;
+
+const seedTimestamp = "2026-09-07T00:00:00.000Z";
+
+// Chỉ dùng khi không có CSDL; thông tin lớp được ghép từ academicMemory lúc đọc.
+let memoryGrades: GradeRow[] = [
+  { madiem: 1, masv: 20210001, malh: 1, diemQt: "8.50", diemCk: "8.00", createdAt: seedTimestamp, updatedAt: seedTimestamp },
+  { madiem: 2, masv: 20210001, malh: 2, diemQt: "9.00", diemCk: "9.00", createdAt: seedTimestamp, updatedAt: seedTimestamp },
+  { madiem: 3, masv: 20210001, malh: 3, diemQt: "7.50", diemCk: "8.00", createdAt: seedTimestamp, updatedAt: seedTimestamp },
+  { madiem: 4, masv: 20210002, malh: 1, diemQt: "9.50", diemCk: "9.00", createdAt: seedTimestamp, updatedAt: seedTimestamp },
+  { madiem: 5, masv: 20210002, malh: 4, diemQt: "8.00", diemCk: "8.50", createdAt: seedTimestamp, updatedAt: seedTimestamp },
 ];
+let nextMemoryId = memoryGrades.length + 1;
+
+const memoryStudentNames: Record<number, string> = {
+  20210001: "Nguyễn Văn An",
+  20210002: "Trần Thị Mai",
+};
+
+const joinMemory = (row: GradeRow): GradeItem => {
+  const lop = academicMemory.classes.find((c) => c.malh === row.malh);
+  return {
+    ...row,
+    malop: lop?.malop,
+    mahp: lop?.mahp,
+    tenHocPhan: lop?.tenHocPhan,
+    tinChi: lop?.tinChi,
+    trongsoQt: lop?.trongsoQt,
+    hocKy: lop?.hocKy,
+    hotenSinhVien: memoryStudentNames[row.masv],
+  };
+};
+
+/** Cột CHAR(n) của PostgreSQL được đệm khoảng trắng. */
+const trimStrings = <T extends object>(row: T): T =>
+  Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])) as T;
+
+const selectGrades = async (where: SQL | undefined): Promise<GradeItem[]> => {
+  const rows = await db
+    .select({
+      madiem: diem.madiem,
+      masv: diem.masv,
+      malh: diem.malh,
+      diemQt: diem.diemQt,
+      diemCk: diem.diemCk,
+      createdAt: diem.createdAt,
+      updatedAt: diem.updatedAt,
+      malop: lopHoc.malop,
+      mahp: lopHoc.mahp,
+      tenHocPhan: hocPhan.ten,
+      tinChi: hocPhan.tinChiDaoTao,
+      trongsoQt: lopHoc.trongsoQt,
+      hocKy: lopHoc.hocKy,
+      hotenSinhVien: sinhVien.hoten,
+    })
+    .from(diem)
+    .innerJoin(lopHoc, eq(diem.malh, lopHoc.malh))
+    .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
+    .innerJoin(sinhVien, eq(diem.masv, sinhVien.masv))
+    .where(where);
+  return rows.map(trimStrings) as GradeItem[];
+};
+
+const toColumn = (value: number | null | undefined) =>
+  value === undefined ? undefined : value === null ? null : value.toFixed(2);
 
 export class GradeRepository {
-  async getGradesByStudent(masv: number, malh?: number): Promise<GradeItem[]> {
+  // Kết quả rỗng là kết quả thật: dữ liệu mẫu chỉ dùng khi CSDL không khả dụng.
+  async getGradesByStudent(masv: number): Promise<GradeItem[]> {
     try {
-      const conditions = [eq(diem.masv, masv)];
-      if (malh) conditions.push(eq(diem.malh, malh));
-
-      const rows = await db
-        .select({
-          madiem: diem.madiem,
-          masv: diem.masv,
-          malh: diem.malh,
-          diemQt: diem.diemQt,
-          diemCk: diem.diemCk,
-          malop: lopHoc.malop,
-          mahp: lopHoc.mahp,
-          tenHocPhan: hocPhan.ten,
-          tinChi: hocPhan.tinChiDaoTao,
-          trongsoQt: lopHoc.trongsoQt,
-          hocKy: lopHoc.hocKy,
-        })
-        .from(diem)
-        .innerJoin(lopHoc, eq(diem.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(...conditions));
-
-      if (rows.length > 0) return rows as GradeItem[];
+      return await selectGrades(eq(diem.masv, masv));
     } catch {
-      // Fallback
+      return memoryGrades.filter((g) => g.masv === masv).map(joinMemory);
     }
-
-    let list = memoryGrades.filter((g) => g.masv === masv);
-    if (malh) list = list.filter((g) => g.malh === malh);
-    return list;
-  }
-
-  async getGradesByClass(malh: number): Promise<GradeItem[]> {
-    try {
-      const rows = await db
-        .select({
-          madiem: diem.madiem,
-          masv: diem.masv,
-          malh: diem.malh,
-          diemQt: diem.diemQt,
-          diemCk: diem.diemCk,
-          malop: lopHoc.malop,
-          mahp: lopHoc.mahp,
-          tenHocPhan: hocPhan.ten,
-          tinChi: hocPhan.tinChiDaoTao,
-          trongsoQt: lopHoc.trongsoQt,
-          hotenSinhVien: sinhVien.hoten,
-        })
-        .from(diem)
-        .innerJoin(lopHoc, eq(diem.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .innerJoin(sinhVien, eq(diem.masv, sinhVien.masv))
-        .where(eq(diem.malh, malh));
-
-      if (rows.length > 0) return rows as GradeItem[];
-    } catch {
-      // Fallback
-    }
-
-    return memoryGrades.filter((g) => g.malh === malh);
   }
 
   async getGradeByClassAndStudent(malh: number, masv: number): Promise<GradeItem | null> {
     try {
-      const [row] = await db
-        .select({
-          madiem: diem.madiem,
-          masv: diem.masv,
-          malh: diem.malh,
-          diemQt: diem.diemQt,
-          diemCk: diem.diemCk,
-          malop: lopHoc.malop,
-          mahp: lopHoc.mahp,
-          tenHocPhan: hocPhan.ten,
-          tinChi: hocPhan.tinChiDaoTao,
-          trongsoQt: lopHoc.trongsoQt,
-          hotenSinhVien: sinhVien.hoten,
-        })
-        .from(diem)
-        .innerJoin(lopHoc, eq(diem.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .innerJoin(sinhVien, eq(diem.masv, sinhVien.masv))
-        .where(and(eq(diem.malh, malh), eq(diem.masv, masv)));
-
-      if (row) return row as GradeItem;
+      const [row] = await selectGrades(and(eq(diem.malh, malh), eq(diem.masv, masv)));
+      return row ?? null;
     } catch {
-      // Fallback
+      const found = memoryGrades.find((g) => g.malh === malh && g.masv === masv);
+      return found ? joinMemory(found) : null;
     }
-
-    const found = memoryGrades.find((g) => g.malh === malh && g.masv === masv);
-    return found || null;
   }
 
-  async upsertGrade(data: { masv: number; malh: number; diemQt?: number; diemCk?: number }): Promise<GradeItem> {
-    const qtStr = data.diemQt !== undefined ? Number(data.diemQt).toFixed(2) : undefined;
-    const ckStr = data.diemCk !== undefined ? Number(data.diemCk).toFixed(2) : undefined;
+  async upsertGrade(data: GradeWrite): Promise<GradeItem> {
+    const diemQt = toColumn(data.diemQt);
+    const diemCk = toColumn(data.diemCk);
+    const now = new Date();
 
     try {
-      const [res] = await db
+      await db
         .insert(diem)
-        .values({
-          masv: data.masv,
-          malh: data.malh,
-          diemQt: qtStr,
-          diemCk: ckStr,
-        })
-        .onConflictDoUpdate({
-          target: [diem.masv, diem.malh],
-          set: {
-            ...(qtStr !== undefined ? { diemQt: qtStr } : {}),
-            ...(ckStr !== undefined ? { diemCk: ckStr } : {}),
-          },
-        })
-        .returning();
-
-      if (res) return res as any;
-    } catch {
-      // Fallback
+        .values({ masv: data.masv, malh: data.malh, diemQt, diemCk, createdAt: now, updatedAt: now })
+        // Drizzle bỏ qua khóa undefined trong `set`, nên đầu điểm không gửi lên được giữ nguyên
+        .onConflictDoUpdate({ target: [diem.masv, diem.malh], set: { diemQt, diemCk, updatedAt: now } });
+      return (await this.getGradeByClassAndStudent(data.malh, data.masv))!;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
 
-    const idx = memoryGrades.findIndex((g) => g.malh === data.malh && g.masv === data.masv);
-    if (idx !== -1) {
-      if (qtStr !== undefined) memoryGrades[idx].diemQt = qtStr;
-      if (ckStr !== undefined) memoryGrades[idx].diemCk = ckStr;
-      return memoryGrades[idx];
+    const nowIso = now.toISOString();
+    let row = memoryGrades.find((g) => g.malh === data.malh && g.masv === data.masv);
+    if (!row) {
+      row = {
+        madiem: nextMemoryId++,
+        masv: data.masv,
+        malh: data.malh,
+        diemQt: null,
+        diemCk: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      memoryGrades.push(row);
+    } else {
+      row.updatedAt = nowIso;
     }
-
-    const newGrade: GradeItem = {
-      madiem: memoryGrades.length + 1,
-      masv: data.masv,
-      malh: data.malh,
-      diemQt: qtStr || null,
-      diemCk: ckStr || null,
-    };
-    memoryGrades.push(newGrade);
-    return newGrade;
+    if (diemQt !== undefined) row.diemQt = diemQt;
+    if (diemCk !== undefined) row.diemCk = diemCk;
+    return joinMemory(row);
   }
 
+  /** Trả false nếu không có dòng điểm nào để xóa. */
   async deleteGrade(malh: number, masv: number): Promise<boolean> {
     try {
-      await db.delete(diem).where(and(eq(diem.malh, malh), eq(diem.masv, masv)));
-      return true;
-    } catch {
-      // Fallback
+      const deleted = await db
+        .delete(diem)
+        .where(and(eq(diem.malh, malh), eq(diem.masv, masv)))
+        .returning({ madiem: diem.madiem });
+      return deleted.length > 0;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
 
-    const idx = memoryGrades.findIndex((g) => g.malh === malh && g.masv === masv);
-    if (idx !== -1) {
-      memoryGrades.splice(idx, 1);
-      return true;
-    }
-    return false;
+    const before = memoryGrades.length;
+    memoryGrades = memoryGrades.filter((g) => !(g.malh === malh && g.masv === masv));
+    return memoryGrades.length < before;
   }
 }
 
 export const gradeRepository = new GradeRepository();
-

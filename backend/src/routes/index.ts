@@ -12,6 +12,8 @@ import activityRoutes from "./activity.routes.js";
 
 import documentRoutes from "./document.routes.js";
 
+import semesterRoutes from "./semester.routes.js";
+
 const apiV1Router = Router();
 
 // 1. Module Tài khoản
@@ -43,5 +45,8 @@ apiV1Router.use("/activities", activityRoutes);
 
 // 9. Module Tài liệu học tập
 apiV1Router.use("/documents", documentRoutes);
+
+// 10. Mốc ngày học kỳ cho thời khóa biểu
+apiV1Router.use("/semesters", semesterRoutes);
 
 export default apiV1Router;

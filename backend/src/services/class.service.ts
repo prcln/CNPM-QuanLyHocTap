@@ -2,6 +2,7 @@ import { classRepository, ClassData } from "../repositories/class.repository.js"
 import { courseRepository } from "../repositories/course.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
 import { lecturerRepository } from "../repositories/lecturer.repository.js";
+import { scheduleService } from "./schedule.service.js";
 import { AppError } from "../utils/response.utils.js";
 
 export interface ClassQueryFilters {
@@ -28,8 +29,11 @@ function pickClassInput(body: Record<string, unknown>): Partial<ClassInput> {
   const malhLt = body.malhLt !== undefined ? body.malhLt : body.malh_lt;
   if (malhLt !== undefined) input.malhLt = malhLt === null ? null : Number(malhLt);
   if (body.loai !== undefined) input.loai = text(body.loai);
-  const trongsoQt = body.trongsoQt ?? body.trongso_qt;
-  if (trongsoQt !== undefined) input.trongsoQt = text(trongsoQt);
+  const trongsoQt = body.trongsoQt ?? body.trongso_qt ?? body.trongSoQt;
+  if (trongsoQt !== undefined) {
+    const num = Number(trongsoQt);
+    input.trongsoQt = Number.isFinite(num) ? num.toFixed(2) : text(trongsoQt);
+  }
   const hinhThuc = body.hinhthucGiangday ?? body.hinhthuc_giangday;
   if (hinhThuc !== undefined) input.hinhthucGiangday = text(hinhThuc);
   return input;
@@ -56,7 +60,9 @@ export class ClassService {
     if (!/^\d{6}$/.test(next.malop)) throw new AppError("malop phải gồm 6 chữ số", 400);
     if (!/^\d{5}$/.test(next.hocKy)) throw new AppError("hocKy phải gồm 5 chữ số, ví dụ 20261", 400);
     const weight = Number(next.trongsoQt);
-    if (!(weight >= 0 && weight <= 1)) throw new AppError("trongsoQt phải nằm trong khoảng 0 đến 1", 400);
+    if (!Number.isFinite(weight) || !(weight >= 0 && weight <= 1)) {
+      throw new AppError("trongsoQt phải nằm trong khoảng 0 đến 1", 400);
+    }
 
     if (next.malhLt != null) {
       const theory = next.malhLt === malh ? null : await classRepository.findByMalh(next.malhLt);
@@ -68,11 +74,16 @@ export class ClassService {
 
   async createClass(body: Record<string, unknown>) {
     const next = { hocKy: "20261", trongsoQt: "0.40", ...pickClassInput(body) } as ClassInput;
-    if (!(await courseRepository.findByMahp(next.mahp))) {
+    const course = await courseRepository.findByMahp(next.mahp);
+    if (!course) {
       throw new AppError("Không tìm thấy học phần (mahp)", 404);
     }
     await this.validate(next);
-    const created = await classRepository.create(next);
+    const created = await classRepository.create({
+      ...next,
+      tenHocPhan: course.ten,
+      tinChi: course.tinChiDaoTao ?? 3,
+    });
     return classRepository.findByMalh(created.malh);
   }
 
@@ -86,6 +97,9 @@ export class ClassService {
     }
     if (Object.keys(changes).length === 0) return current;
     await this.validate({ ...current, ...changes }, malh);
+    if (changes.hocKy && changes.hocKy !== current.hocKy.trim()) {
+      await scheduleService.assertCanMove(malh, changes.hocKy);
+    }
     await classRepository.update(malh, changes);
     return classRepository.findByMalh(malh);
   }
@@ -120,6 +134,7 @@ export class ClassService {
     if (mine.some((c) => c.mahp === target.mahp && c.loai === target.loai)) {
       throw new AppError("Đã đăng ký một lớp khác cùng học phần và loại lớp trong học kỳ này", 409);
     }
+    await scheduleService.assertCanJoin(malh, { masv });
     await studentRepository.registerClass(masv, malh);
   }
 
@@ -138,6 +153,7 @@ export class ClassService {
   async addLecturer(malh: number, magv: number) {
     await this.requireClass(malh);
     if (!(await lecturerRepository.findByMagv(magv))) throw new AppError("Không tìm thấy giảng viên", 404);
+    await scheduleService.assertCanJoin(malh, { magv });
     return classRepository.addLecturerToClass(malh, magv);
   }
 
