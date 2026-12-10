@@ -89,7 +89,8 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | GET    | `/students/me/grades`        | SV    | Xem toàn bộ điểm                 |
 | POST   | `/students/me/grades/simulate` | SV  | Dự đoán điểm giả định & tác động GPA/CPA (FR-06, không lưu DB) |
 | GET    | `/students/me/grades/{malh}` | SV    | Xem điểm một lớp                 |
-| PUT    | `/students/me/grades/{malh}` | SV    | Cập nhật điểm một lớp (tự tính tổng kết, chữ, hệ 4) |
+| PUT    | `/students/me/grades/{malh}` | SV    | Tự ghi điểm QT/CK của lớp mình học |
+| DELETE | `/students/me/grades/{malh}` | SV    | Xóa điểm của bản thân            |
 | GET    | `/students/me/gpa`           | SV    | GPA theo học kỳ                  |
 | GET    | `/students/me/cpa`           | SV    | CPA hiện tại                     |
 | GET    | `/students/me/stats`         | SV    | Thống kê tổng quan học tập sinh viên |
@@ -175,7 +176,11 @@ Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằ
 | ------ | ------------------------------- | ----- | ------------------------- |
 | GET    | `/students/me/grades`           | SV    | Điểm của bản thân         |
 | POST   | `/students/me/grades/simulate`  | SV    | Tính thử điểm giả định GPA/CPA (không ghi vào điểm thật) |
-| PUT    | `/students/me/grades/{malh}`    | SV    | Cập nhật điểm của bản thân theo lớp (HUST) |
+| GET    | `/students/me/grades/{malh}`    | SV    | Điểm của bản thân ở một lớp |
+| PUT    | `/students/me/grades/{malh}`    | SV    | Tự ghi điểm QT/CK (`POST` tương đương) |
+| DELETE | `/students/me/grades/{malh}`    | SV    | Xóa điểm của bản thân     |
+| GET    | `/students/me/gpa?semester=`    | SV    | GPA một kỳ và GPA từng kỳ |
+| GET    | `/students/me/cpa`              | SV    | CPA tích lũy              |
 | GET    | `/students/{masv}/grades`       | GV/AD | Điểm của sinh viên        |
 | GET    | `/classes/{malh}/grades`        | GV/AD | Bảng điểm của lớp         |
 | GET    | `/classes/{malh}/grades/{masv}` | GV/AD | Điểm của một SV trong lớp |
@@ -183,20 +188,76 @@ Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằ
 | PUT    | `/classes/{malh}/grades/{masv}` | GV/AD | Cập nhật điểm             |
 | DELETE | `/classes/{malh}/grades/{masv}` | AD    | Xóa điểm                  |
 
+#### Quy tắc tính điểm
+
+Theo Quy chế đào tạo ĐHBK Hà Nội, QĐ 4600/QĐ-ĐHBK (2023), Điều 5, 7, 12. Mã nguồn duy nhất: `backend/src/shared/grading.ts`, dùng chung cho server và web.
+
+- Điểm HP = QT × `trongso_qt` + CK × (1 − `trongso_qt`), làm tròn nửa lên 1 chữ số.
+- Một đầu điểm dưới 3 (điểm liệt) thì điểm HP là F. Đạt từ D trở lên.
+- Thiếu đầu điểm có trọng số lớn hơn 0: điểm chữ `X`, `diemHpSo`/`diemHp4` là `null`, không tính GPA/CPA.
+
+| Thang 10 | 9,5–10 | 8,5–9,4 | 8,0–8,4 | 7,0–7,9 | 6,5–6,9 | 5,5–6,4 | 5,0–5,4 | 4,0–4,9 | < 4,0 |
+| -------- | ------ | ------- | ------- | ------- | ------- | ------- | ------- | ------- | ----- |
+| Chữ      | A+     | A       | B+      | B       | C+      | C       | D+      | D       | F     |
+| Thang 4  | 4      | 4       | 3,5     | 3       | 2,5     | 2       | 1,5     | 1       | 0     |
+
+- GPA/CPA = trung bình thang 4 theo tín chỉ, làm tròn 2 chữ số. Học phần F tính 0 điểm.
+- Học lại / học cải thiện: chỉ tính lần cao nhất của mỗi mã học phần.
+- Kỳ hè (mã kết thúc bằng `3`) được tính vào kỳ chính kế tiếp (`20253` → `20261`).
+- Không tính: mã học phần bắt đầu bằng `PE`, `MIL`, `FL1` (thể chất, quốc phòng, ngoại ngữ cơ bản).
+- `gpa10` chỉ để tham khảo. Xếp loại theo thang 4: Kém < 1,0 ≤ Yếu < 2,0 ≤ Trung bình < 2,5 ≤ Khá < 3,2 ≤ Giỏi < 3,6 ≤ Xuất sắc.
+- Chưa hỗ trợ: các điểm I, R, P, W, K; ngưỡng riêng của học phần tốt nghiệp (liệt < 5, đạt từ C); phân biệt học phần ngoài chương trình đào tạo.
+
+#### Ghi điểm và phân quyền
+
+- Body: `{ "diemQt": 8.5, "diemCk": null }` (chấp nhận `diem_qt`/`diem_ck`). Số từ 0 đến 10, bước 0,5; `null` xóa trắng đầu điểm; trường không gửi được giữ nguyên; phải có ít nhất một trường (`400`).
+- Chỉ ghi được cho sinh viên thuộc lớp, hoặc sửa dòng điểm đã có (`403`). Xóa dòng không tồn tại trả `404`.
+- SV chỉ đọc/ghi/xóa điểm của chính mình. GV nhập/sửa ở lớp mình phụ trách và chỉ thấy điểm các lớp đó trong `/students/{masv}/grades`. AD toàn quyền.
+- SV và GV/AD ghi cùng một dòng `diem`; lần ghi sau cùng có hiệu lực.
+- Không lưu lịch sử người nhập/sửa điểm (quyết định phạm vi: điểm do sinh viên tự theo dõi).
+
+#### GPA, CPA và mô phỏng
+
+- `GET /students/me/gpa`: `semester` là mã 5 chữ số; bỏ trống = kỳ gần nhất có điểm. Trả `{ semester, gpa4, gpa10, totalCredits, passedCredits, failedCredits, standing, semesters[] }`.
+- `GET /students/me/cpa`: `{ masv, cpa, gpa10, totalCredits, totalAccumulatedCredits, failedCredits, standing }`; tính trực tiếp từ bảng `diem`, không dùng cột `sinh_vien.cpa`.
+- `POST /students/me/grades/simulate`: chỉ đọc, không ghi; điểm giả định 0..10 (không bắt buộc bước 0,5).
+
 
 ### 7. Module lịch học
 
-| Method | Endpoint                     | Role     | Description     |
-| ------ | ---------------------------- | -------- | --------------- |
-| GET    | `/students/me/schedule`      | SV       | Lịch học        |
-| GET    | `/students/{masv}/schedule`  | GV/AD    | Lịch học của SV |
-| GET    | `/lecturers/me/schedule`     | GV       | Lịch giảng dạy  |
-| GET    | `/lecturers/{magv}/schedule` | AD       | Lịch giảng dạy  |
-| GET    | `/classes/{malh}/schedule`   | SV/GV/AD | Lịch của lớp    |
-| POST   | `/classes/{malh}/schedule`   | AD       | Tạo lịch        |
-| PUT    | `/schedule/{malichhoc}`      | AD       | Cập nhật lịch   |
-| DELETE | `/schedule/{malichhoc}`      | AD       | Xóa lịch        |
+| Method | Endpoint                     | Role     | Description                         |
+| ------ | ---------------------------- | -------- | ----------------------------------- |
+| GET    | `/students/me/schedule`      | SV       | Lịch học                            |
+| GET    | `/students/{masv}/schedule`  | AD       | Lịch học của SV                     |
+| GET    | `/lecturers/me/schedule`     | GV       | Lịch giảng dạy                      |
+| GET    | `/lecturers/{magv}/schedule` | AD       | Lịch giảng dạy                      |
+| GET    | `/classes/{malh}/schedule`   | Theo lớp | Lịch của lớp                        |
+| POST   | `/classes/{malh}/schedule`   | AD       | Tạo lịch                            |
+| GET    | `/schedules`                 | SV/GV/AD | Lịch các lớp người gọi được thấy    |
+| GET    | `/schedules/{malichhoc}`     | SV/GV/AD | Một buổi học (ngoài phạm vi: `404`) |
+| PUT    | `/schedules/{malichhoc}`     | AD       | Cập nhật lịch (gửi một phần được)   |
+| DELETE | `/schedules/{malichhoc}`     | AD       | Xóa lịch                            |
+| GET    | `/semesters`                 | SV/GV/AD | Ngày bắt đầu và số tuần mỗi học kỳ  |
+| PUT    | `/semesters/{hocKy}`         | AD       | Tạo/sửa học kỳ                      |
 
+`/schedule` là bí danh của `/schedules`. Mọi endpoint yêu cầu Access Token. Giảng viên không xem được thời khóa biểu của sinh viên. Các API danh sách nhận `?semester=20261`.
+
+#### Cách biểu diễn lịch
+
+- `ngayTrongTuan`: 2 (Thứ Hai) đến 8 (Chủ nhật). `tietBatDau`, `tietKetThuc`: 1..12, tiết kết thúc không trước tiết bắt đầu.
+- `diaDiem` bắt buộc (tối đa 20 ký tự); `phongHoc` tùy chọn (tối đa 50). Cả hai chỉ gồm chữ, số, khoảng trắng và `. - _ / ( )`.
+- `tuanHoc`: mảng số tuần của học kỳ; mảng rỗng = học mọi tuần.
+- Học kỳ: `ngayBatDau` là Thứ Hai của tuần 1, `soTuan` từ 1 đến 30. Ngày giờ tính theo `Asia/Ho_Chi_Minh` (UTC+7).
+
+#### Trùng lịch (`409`)
+
+Hai buổi trùng khi cùng học kỳ, cùng thứ, giao nhau về tiết và về tuần. Hệ thống từ chối khi:
+
+- tạo/sửa buổi học (hoặc đổi học kỳ của lớp) làm trùng trong cùng lớp, trùng phòng, trùng giảng viên hoặc trùng sinh viên;
+- thêm sinh viên (kể cả tự đăng ký) hoặc giảng viên vào lớp có buổi trùng với lịch hiện có của họ;
+- giảm `soTuan` thấp hơn tuần đã có lịch.
+
+Buổi chưa xếp phòng hoặc học trực tuyến (`ONLINE`, `TEAMS`, `ZOOM`) không tính trùng phòng. Trợ giảng chưa được xét.
 
 ### 8. Module bài tập và chia nhóm
 

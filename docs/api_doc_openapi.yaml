@@ -525,7 +525,7 @@ paths:
                 $ref: '#/components/schemas/Grade'
     put:
       tags: [Grades]
-      summary: Cập nhật hoặc tạo mới điểm của sinh viên trong một lớp (tự động tính điểm tổng kết, chữ, thang 4 theo chuẩn HUST)
+      summary: Sinh viên tự ghi điểm QT/CK của lớp mình học
       x-roles: [SV]
       security:
         - bearerAuth: []
@@ -536,32 +536,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                diem_qt:
-                  type: number
-                  format: float
-                  example: 8.5
-                diem_thi:
-                  type: number
-                  format: float
-                  example: 8.0
-                attendanceScore:
-                  type: number
-                  format: float
-                  example: 10.0
-                midtermScore:
-                  type: number
-                  format: float
-                  example: 8.0
-                practicalScore:
-                  type: number
-                  format: float
-                  example: 8.5
-                finalExamScore:
-                  type: number
-                  format: float
-                  example: 8.0
+              $ref: '#/components/schemas/GradeUpdate'
       responses:
         '200':
           description: Cập nhật điểm thành công
@@ -570,9 +545,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/Grade'
         '400':
-          description: Dữ liệu điểm không hợp lệ
+          description: Điểm ngoài 0..10, không đúng bước 0.5, hoặc không gửi trường nào
         '401':
           description: Chưa đăng nhập
+        '403':
+          description: Sinh viên không thuộc lớp
+    post:
+      tags: [Grades]
+      summary: Tương đương PUT
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/malh'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GradeUpdate'
+      responses:
+        '200':
+          description: Cập nhật điểm thành công
+    delete:
+      tags: [Grades]
+      summary: Xóa điểm của bản thân
+      x-roles: [SV]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/malh'
+      responses:
+        '200':
+          description: Đã xóa
+        '404':
+          description: Không có điểm để xóa
 
   /students/{masv}/grades:
     get:
@@ -596,19 +603,34 @@ paths:
   /students/me/gpa:
     get:
       tags: [Grades]
-      summary: GPA theo học kỳ
+      summary: GPA một học kỳ và GPA từng kỳ
       x-roles: [SV]
       security:
         - bearerAuth: []
+      parameters:
+        - name: semester
+          in: query
+          required: false
+          description: Mã kỳ 5 chữ số; bỏ trống là kỳ gần nhất có điểm. Kỳ hè tính vào kỳ chính kế tiếp.
+          schema:
+            type: string
+            example: '20261'
       responses:
         '200':
-          description: GPA theo học kỳ
+          description: GPA
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/GpaItem'
+                allOf:
+                  - $ref: '#/components/schemas/GpaItem'
+                  - type: object
+                    properties:
+                      semesters:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/GpaItem'
+        '400':
+          description: Mã kỳ sai định dạng
 
   /students/me/cpa:
     get:
@@ -625,9 +647,23 @@ paths:
               schema:
                 type: object
                 properties:
+                  masv:
+                    type: integer
                   cpa:
                     type: number
                     format: double
+                  gpa10:
+                    type: number
+                    format: double
+                  totalCredits:
+                    type: integer
+                  totalAccumulatedCredits:
+                    type: integer
+                    description: Tín chỉ của các học phần đạt
+                  failedCredits:
+                    type: integer
+                  standing:
+                    type: string
                     nullable: true
 
   /students/me/stats:
@@ -687,7 +723,7 @@ paths:
     get:
       tags: [Schedule]
       summary: Thời khóa biểu của sinh viên
-      x-roles: [GV, AD]
+      x-roles: [AD]
       security:
         - bearerAuth: []
       parameters:
@@ -1283,8 +1319,10 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '204':
-          description: Xóa điểm
+        '200':
+          description: Đã xóa
+        '404':
+          description: Không có điểm để xóa
 
   # ============================================================
   # SCHEDULE
@@ -1330,14 +1368,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Schedule'
+        '409':
+          description: Trùng lịch
 
-  /schedule/{malichhoc}:
+  /schedules:
+    get:
+      tags: [Schedule]
+      summary: Lịch các lớp người gọi được thấy
+      x-roles: [SV, GV, AD]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: semester
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Schedule'
+
+  /semesters:
+    get:
+      tags: [Schedule]
+      summary: Danh sách học kỳ
+      x-roles: [SV, GV, AD]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Semester'
+
+  /semesters/{hocKy}:
+    parameters:
+      - name: hocKy
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^\d{5}$'
+
+    put:
+      tags: [Schedule]
+      summary: Tạo hoặc sửa học kỳ
+      x-roles: [AD]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Semester'
+      responses:
+        '200':
+          description: Đã lưu
+        '400':
+          description: Dữ liệu không hợp lệ
+        '409':
+          description: Đã có lịch ở tuần lớn hơn soTuan
+
+  /schedules/{malichhoc}:
     parameters:
       - name: malichhoc
         in: path
         required: true
         schema:
           type: integer
+
+    get:
+      tags: [Schedule]
+      summary: Chi tiết một buổi học
+      x-roles: [SV, GV, AD]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Thành công
+        '404':
+          description: Không có hoặc ngoài phạm vi
 
     put:
       tags: [Schedule]
@@ -1358,6 +1478,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Schedule'
+        '409':
+          description: Trùng lịch
 
     delete:
       tags: [Schedule]
@@ -1366,7 +1488,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '204':
+        '200':
           description: Xóa thành công
 
   # ============================================================
@@ -2447,6 +2569,7 @@ components:
 
     Grade:
       type: object
+      description: Dòng bảng diem kèm thông tin lớp; điểm học phần do server tính.
       properties:
         madiem:
           type: integer
@@ -2454,18 +2577,34 @@ components:
           type: integer
         malh:
           type: integer
-        diem_qt:
-          type: number
-          format: double
-          nullable: true
-        diem_ck:
-          type: number
-          format: double
-          nullable: true
-        diem_hp:
+        mahp:
           type: string
-          maxLength: 2
+        tenHocPhan:
+          type: string
+        tinChi:
+          type: integer
+        hocKy:
+          type: string
+        trongsoQt:
+          type: string
+          example: '0.40'
+        diemQt:
+          type: number
           nullable: true
+        diemCk:
+          type: number
+          nullable: true
+        diemHpSo:
+          type: number
+          nullable: true
+        diemHp4:
+          type: number
+          nullable: true
+        diemChu:
+          type: string
+          enum: [A+, A, B+, B, C+, C, D+, D, F, X]
+        dat:
+          type: boolean
 
     GradeCreate:
       type: object
@@ -2474,44 +2613,58 @@ components:
       properties:
         masv:
           type: integer
-        diem_qt:
+        diemQt:
           type: number
-          format: double
+          minimum: 0
+          maximum: 10
+          multipleOf: 0.5
           nullable: true
-        diem_ck:
+        diemCk:
           type: number
-          format: double
-          nullable: true
-        diem_hp:
-          type: string
-          maxLength: 2
+          minimum: 0
+          maximum: 10
+          multipleOf: 0.5
           nullable: true
 
     GradeUpdate:
       type: object
+      description: Gửi ít nhất một trường; null xóa trắng đầu điểm, trường không gửi được giữ nguyên.
       properties:
-        diem_qt:
+        diemQt:
           type: number
-          format: double
+          minimum: 0
+          maximum: 10
+          multipleOf: 0.5
           nullable: true
-        diem_ck:
+        diemCk:
           type: number
-          format: double
-          nullable: true
-        diem_hp:
-          type: string
-          maxLength: 2
+          minimum: 0
+          maximum: 10
+          multipleOf: 0.5
           nullable: true
 
     GpaItem:
       type: object
       properties:
-        hoc_ky:
+        semester:
           type: string
+          nullable: true
           example: "20261"
-        gpa:
+        gpa4:
           type: number
           format: double
+        gpa10:
+          type: number
+          format: double
+        totalCredits:
+          type: integer
+        passedCredits:
+          type: integer
+        failedCredits:
+          type: integer
+        standing:
+          type: string
+          nullable: true
 
     # ==========================================================
     # SCHEDULE
@@ -2524,58 +2677,128 @@ components:
           type: integer
         malh:
           type: integer
-        ngay_trong_tuan:
+        ngayTrongTuan:
           type: integer
           minimum: 2
           maximum: 8
-        tiet_bat_dau:
+        tietBatDau:
           type: integer
-        tiet_ket_thuc:
+          minimum: 1
+          maximum: 12
+        tietKetThuc:
           type: integer
-        dia_diem:
+          minimum: 1
+          maximum: 12
+        diaDiem:
           type: string
-          minLength: 4
-          maxLength: 4
-        phong_hoc:
+          maxLength: 20
+        phongHoc:
           type: string
-          maxLength: 10
+          maxLength: 50
           nullable: true
-        tuan_hoc:
+        tuanHoc:
           type: array
+          description: Rỗng = mọi tuần
           items:
             type: integer
+        malop:
+          type: string
+        mahp:
+          type: string
+        tenHocPhan:
+          type: string
+        loai:
+          type: string
+        hocKy:
+          type: string
+        gioBatDau:
+          type: string
+        gioKetThuc:
+          type: string
+        malhLt:
+          type: integer
+          nullable: true
+        giangVien:
+          type: array
+          items:
+            type: string
 
     ScheduleCreate:
       type: object
       required:
-        - ngay_trong_tuan
-        - tiet_bat_dau
-        - tiet_ket_thuc
-        - dia_diem
+        - ngayTrongTuan
+        - tietBatDau
+        - tietKetThuc
+        - diaDiem
       properties:
-        ngay_trong_tuan:
+        ngayTrongTuan:
           type: integer
           minimum: 2
           maximum: 8
-        tiet_bat_dau:
+        tietBatDau:
           type: integer
-        tiet_ket_thuc:
+          minimum: 1
+          maximum: 12
+        tietKetThuc:
           type: integer
-        dia_diem:
+          minimum: 1
+          maximum: 12
+        diaDiem:
           type: string
-          minLength: 4
-          maxLength: 4
-        phong_hoc:
+          maxLength: 20
+        phongHoc:
           type: string
-          maxLength: 10
-        tuan_hoc:
+          maxLength: 50
+          nullable: true
+        tuanHoc:
           type: array
+          description: Rỗng = mọi tuần
           items:
             type: integer
 
     ScheduleUpdate:
-      allOf:
-        - $ref: '#/components/schemas/ScheduleCreate'
+      type: object
+      description: Gửi một phần được; kiểm tra trên bản ghi sau khi gộp
+      properties:
+        ngayTrongTuan:
+          type: integer
+          minimum: 2
+          maximum: 8
+        tietBatDau:
+          type: integer
+          minimum: 1
+          maximum: 12
+        tietKetThuc:
+          type: integer
+          minimum: 1
+          maximum: 12
+        diaDiem:
+          type: string
+          maxLength: 20
+        phongHoc:
+          type: string
+          maxLength: 50
+          nullable: true
+        tuanHoc:
+          type: array
+          description: Rỗng = mọi tuần
+          items:
+            type: integer
+
+    Semester:
+      type: object
+      required: [ngayBatDau, soTuan]
+      properties:
+        hocKy:
+          type: string
+        ngayBatDau:
+          type: string
+          format: date
+          description: Thứ Hai của tuần 1 (UTC+7)
+        soTuan:
+          type: integer
+          minimum: 1
+          maximum: 30
 
     # ==========================================================
     # ASSIGNMENT

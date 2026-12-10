@@ -123,14 +123,21 @@ Table tiet_hoc {
   end_time time [not null]
 }
 
+// Mot dong moi hoc ky; lop_hoc.hoc_ky khop theo ma (khong rang buoc FK)
+Table hoc_ky {
+  hoc_ky char(5) [pk, note: "vd: 20261"]
+  ngay_bat_dau date [not null, note: "Thu Hai cua tuan 1, gio Viet Nam (UTC+7)"]
+  so_tuan integer [not null, default: 20, note: "1..30"]
+}
+
 Table lich_hoc {
   malichhoc integer [pk, increment]
   malh integer [not null]
   ngay_trong_tuan integer [not null, note: "vd: thu 2, 3, ..., 7, 8 (chu nhat)"]
   tiet_bat_dau integer [not null]
   tiet_ket_thuc integer [not null]
-  dia_diem char(4) [not null, note: "vd: D3-5, TC, SVD, ..."]
-  phong_hoc char(10)
+  dia_diem varchar(20) [not null, note: "vd: D3-5, TC, SVD, ..."]
+  phong_hoc varchar(50)
 }
 
 // Neu duoc dung array thi bo table nay, them field "tuan_hoc" (type: array) vao table "lich_hoc"
@@ -146,8 +153,9 @@ Table diem {
   madiem integer [pk]
   masv integer [not null]
   malh integer [not null]
-  diem_qt decimal(4, 2) [note: "nhieu nhat 4 chu so, 2 chu so sau dau phay"]
-  diem_ck decimal(4, 2)
+  diem_qt decimal(4, 2) [note: "0..10, buoc 0.5; null = chua co"]
+  diem_ck decimal(4, 2) [note: "0..10, buoc 0.5; null = chua co"]
+  // Diem hoc phan, diem chu, GPA/CPA khong luu: tinh tu backend/src/shared/grading.ts
 
   indexes {
     (masv, malh) [unique]

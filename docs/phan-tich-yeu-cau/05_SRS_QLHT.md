@@ -843,7 +843,7 @@ Binhdeptrai
 | Tác nhân       | Sinh viên, Giảng viên |
 | FR             | Ngoài FR              |
 | User story     | US27                  |
-| Trạng thái     | Một phần              |
+| Trạng thái     | Đã có                 |
 | Tiền điều kiện | Đã đăng nhập.         |
 | Hậu điều kiện  | Không đổi dữ liệu.    |
 
@@ -852,7 +852,7 @@ Binhdeptrai
 | STT | Thực hiện bởi | Hành động                                             |
 | --- | ------------- | ----------------------------------------------------- |
 | 1   | Người dùng    | mở Thời Khóa Biểu                                     |
-| 2   | Hệ thống      | dựng lịch từ học phần đang học, deadline và hoạt động |
+| 2   | Hệ thống      | lấy lịch từ `lich_hoc`, mở ở ngày hiện tại            |
 | 3   | Người dùng    | chọn tháng hoặc ngày                                  |
 | 4   | Hệ thống      | hiển thị chi tiết trong ngày                          |
 
@@ -860,8 +860,8 @@ Binhdeptrai
 
 | Bước | Thực hiện bởi | Hành động                                                       |
 | ---- | ------------- | --------------------------------------------------------------- |
-| 2a   | Người dùng    | gọi API lịch của mình (dữ liệu `lich_hoc`)                      |
-| 2b   | Hệ thống      | **[Đề xuất]** giao diện dùng API lịch học và mở ở ngày hiện tại |
+| 2a   | Hệ thống      | giảng viên thấy lịch các lớp phụ trách                          |
+| 2b   | Người dùng    | quản trị viên thêm, sửa buổi học; lịch trùng bị từ chối         |
 | 3a   | Hệ thống      | mục trợ giảng và giáo trình chỉ là trang trống                  |
 
 # 4. Các yêu cầu khác
