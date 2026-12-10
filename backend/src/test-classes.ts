@@ -55,8 +55,7 @@ async function run() {
     check(same(ids(taught.data), [1, 2, 4]), "GV chỉ thấy lớp phụ trách", ids(taught.data));
     check((await call("GET", "/classes", AD)).data.length === 4, "AD thấy tất cả lớp");
     check((await call("GET", "/classes/4", SV1)).status === 403, "SV không xem được lớp ngoài");
-    check((await call("GET", "/classes/3/grades", GV)).status === 403, "GV không xem điểm lớp không phụ trách");
-    check((await call("POST", "/classes/3/grades", GV, { masv: 20210001, diemQt: 5 })).status === 403, "GV không chấm lớp không phụ trách");
+    check((await call("GET", "/classes/3/grades", GV)).status === 404, "API bảng điểm lớp của GV/AD đã được gỡ bỏ");
     check((await call("GET", "/classes/1/students", GV)).status === 200, "GV xem được danh sách lớp mình dạy");
     check((await call("GET", "/classes/4/students", SV1)).status === 403, "SV ngoài lớp không xem được danh sách lớp");
 
@@ -88,9 +87,7 @@ async function run() {
     check((await call("DELETE", "/classes/1", AD)).status === 200, "AD xóa mềm lớp");
     check((await call("DELETE", "/classes/1", AD)).status === 404, "Xóa lần hai trả 404");
     check(!ids((await call("GET", "/students/me/classes", SV2)).data).includes(1), "Lớp đã xóa không còn trong lớp của tôi");
-    check((await call("GET", "/students/me/grades", SV2)).data.length === gradesBefore, "Điểm của sinh viên còn nguyên");
-    check((await call("GET", "/classes/1/grades", AD)).data.length > 0, "AD vẫn tra được điểm của lớp đã xóa");
-    check((await call("GET", "/classes/1/grades", GV)).status === 404, "GV không còn truy cập lớp đã xóa");
+    check((await call("GET", "/students/me/grades", SV2)).data.length === gradesBefore, "Điểm của sinh viên còn nguyên sau khi lớp bị xóa mềm");
     check((await call("DELETE", "/courses/IT3080", AD)).status === 200, "AD xóa mềm học phần");
     check((await call("GET", "/courses/IT3080", AD)).status === 404, "Học phần đã xóa bị ẩn khỏi danh mục");
     check((await call("GET", "/classes/2", AD)).status === 200, "Lớp đã mở của học phần đó vẫn còn");

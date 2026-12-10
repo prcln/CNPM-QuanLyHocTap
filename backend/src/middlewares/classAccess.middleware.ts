@@ -12,17 +12,15 @@ const rules = {
 
 /**
  * Kiểm tra quyền trên lớp `:malh`. Đặt sau `authenticateToken`.
- * `historyForAdmin`: quản trị viên vẫn ĐỌC được lịch sử của lớp đã xóa mềm.
  */
-export function requireClassAccess(action: keyof typeof rules, options: { historyForAdmin?: boolean } = {}) {
+export function requireClassAccess(action: keyof typeof rules) {
   return async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     const malh = Number(req.params.malh);
     if (!Number.isInteger(malh) || malh <= 0) {
       sendError(res, 400, "Mã lớp (malh) không hợp lệ");
       return;
     }
-    const includeDeleted = Boolean(options.historyForAdmin) && req.user!.role === "AD" && req.method === "GET";
-    if (!(await classRepository.findByMalh(malh, { includeDeleted }))) {
+    if (!(await classRepository.findByMalh(malh))) {
       sendError(res, 404, "Không tìm thấy lớp học");
       return;
     }

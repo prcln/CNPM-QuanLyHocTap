@@ -14,19 +14,21 @@ router.post("/me/grades/simulate", authenticateToken, requireRole("SV"), (req, r
 router.get("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.getMyGradeInClass(req, res));
 router.put("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.upsertMyGradeInClass(req, res));
 router.post("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.upsertMyGradeInClass(req, res));
+router.delete("/me/grades/:malh", authenticateToken, requireRole("SV"), (req, res) => gradeController.deleteMyGradeInClass(req, res));
 router.get("/me/gpa", authenticateToken, requireRole("SV"), (req, res) => studentController.getGpa(req, res));
 router.get("/me/cpa", authenticateToken, requireRole("SV"), (req, res) => studentController.getCpa(req, res));
 router.get("/me/stats", authenticateToken, requireRole("SV"), (req, res) => studentController.getStats(req, res));
 router.get("/me/schedule", authenticateToken, requireRole("SV"), (req, res) => scheduleController.getMySchedule(req, res));
 router.get("/me/classes", authenticateToken, requireRole("SV"), (req, res) => studentController.getMyClasses(req, res));
+router.post("/me/classes", authenticateToken, requireRole("SV"), (req, res) => studentController.createMyClass(req, res));
+router.put("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.updateMyClass(req, res));
 router.post("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.registerClass(req, res));
 router.delete("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.unregisterClass(req, res));
 
 // 2. Endpoints quản lý sinh viên (GV/AD)
 router.get("/", authenticateToken, requireRole("GV", "AD"), (req, res) => studentController.getStudents(req, res));
 router.get("/:masv", authenticateToken, requireRole("GV", "AD"), (req, res) => studentController.getStudentByMasv(req, res));
-router.get("/:masv/grades", authenticateToken, requireRole("GV", "AD"), (req, res) => gradeController.getStudentGrades(req, res));
-router.get("/:masv/schedule", authenticateToken, requireRole("GV", "AD"), (req, res) => scheduleController.getStudentSchedule(req, res));
+router.get("/:masv/schedule", authenticateToken, requireRole("AD"), (req, res) => scheduleController.getStudentSchedule(req, res));
 
 // 3. Quản trị viên (AD) CRUD
 router.post("/", authenticateToken, requireRole("AD"), (req, res) => studentController.createStudent(req, res));

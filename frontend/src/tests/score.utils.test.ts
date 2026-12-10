@@ -1,155 +1,157 @@
 import { describe, it, expect } from 'vitest'
 import {
-  calculateHustGrade,
-  calculateGradeDetail,
-  calculateRequiredFinalScore,
   buildSimulationRows,
   calculateSimulationImpact,
+  computeCourseGrade,
+  requiredFinalScore,
 } from '../lib/score.utils'
+import { adaptGradeRawToViewModel } from '../lib/adapters/gradeAdapter'
 import { INITIAL_COURSES, INITIAL_GRADES } from '../api/mock/mockData'
+import { mockDb } from '../api/mockDb'
+import {
+  COURSE_CASES,
+  TRANSCRIPT,
+  TRANSCRIPT_EXPECTED,
+} from '../../../backend/src/shared/grading.fixtures'
 
-describe('HUST Score & GPA Calculation Suite (Guardrail 3)', () => {
-  it('tính đúng điểm tổng kết hệ 10 theo trọng số quá trình và cuối kỳ', () => {
-    // diemQt = 8.0, diemCk = 9.0, trongso_qt = 0.4
-    // 8.0 * 0.4 + 9.0 * 0.6 = 3.2 + 5.4 = 8.6
-    const res = calculateHustGrade(8.0, 9.0, 0.4)
-    expect(res.diemHpSo).toBe(8.6)
-    expect(res.diemChu).toBe('A')
-    expect(res.diemHp4).toBe(3.7)
+// Cùng bộ dữ liệu với backend/src/test-grades.ts (NFR-03): UI phải ra đúng số của API
+const fixtureGrades = TRANSCRIPT.map((r, i) =>
+  adaptGradeRawToViewModel({
+    malh: 100 + i,
+    mahp: r.mahp,
+    hocKy: r.hocKy,
+    tinChi: r.credits,
+    diemQt: r.diemQt,
+    diemCk: r.diemCk,
+    trongsoQt: r.trongsoQt,
+  }),
+)
+const fixtureRows = () => buildSimulationRows([], fixtureGrades, {})
+
+describe('Quy tắc điểm dùng chung với server', () => {
+  it.each(COURSE_CASES)('QT %s, CK %s, trọng số %s -> %s %s', (qt, ck, weight, score10, letter, gpa4) => {
+    expect(computeCourseGrade(qt, ck, weight)).toMatchObject({ score10, letter, gpa4 })
   })
 
-  it('đạt A+ khi điểm tổng kết >= 9.0', () => {
-    const res = calculateHustGrade(9.5, 9.0, 0.3) // 9.5 * 0.3 + 9.0 * 0.7 = 2.85 + 6.3 = 9.15 -> 9.2
-    expect(res.diemHpSo).toBeGreaterThanOrEqual(9.0)
-    expect(res.diemChu).toBe('A+')
-    expect(res.diemHp4).toBe(4.0)
+  it('bảng điểm mô phỏng cho đúng CPA và GPA từng kỳ (học lại, kỳ hè, thiếu điểm)', () => {
+    const all = calculateSimulationImpact(fixtureRows())
+    const { cpa, gpa } = TRANSCRIPT_EXPECTED
+    expect(all.actualCpa4).toBe(cpa.gpa4)
+    expect(all.actualCpa10).toBe(cpa.gpa10)
+    expect(all.actualPassedCredits).toBe(cpa.passedCredits)
+    expect(all.actualTotalCredits).toBe(cpa.totalCredits)
+    expect(all.actualStanding).toBe(cpa.standing)
+    for (const [semester, expected] of Object.entries(gpa)) {
+      const impact = calculateSimulationImpact(fixtureRows(), semester)
+      expect(impact.actualGpa4).toBe(expected.gpa4)
+      expect(impact.actualSemesterCredits).toBe(expected.totalCredits)
+    }
   })
 
-  it('bị điểm F (liệt) khi điểm thi cuối kỳ < 3.0 dù điểm quá trình 10', () => {
-    // Điểm thi cuối kỳ dưới 3.0 bị liệt theo quy chế ĐHBK
-    const res = calculateHustGrade(10, 2.5, 0.5)
-    expect(res.diemChu).toBe('F')
-    expect(res.diemHp4).toBe(0.0)
+  it('adapter dùng kết quả server trả về, không tự tính lại', () => {
+    const vm = adaptGradeRawToViewModel({
+      malh: 1, diemQt: 8, diemCk: 8, diemHpSo: null, diemHp4: null, diemChu: 'X',
+    })
+    expect(vm).toMatchObject({ overallScore: null, gpaScore: null, letterGrade: 'X' })
   })
 
-  it('bị điểm F khi điểm tổng kết < 4.0', () => {
-    const res = calculateHustGrade(4.0, 3.5, 0.4) // 4*0.4 + 3.5*0.6 = 1.6 + 2.1 = 3.7
-    expect(res.diemHpSo).toBe(3.7)
-    expect(res.diemChu).toBe('F')
-    expect(res.diemHp4).toBe(0.0)
-  })
-
-  it('tính đúng các dải điểm B+, B, C+, C, D+, D', () => {
-    // B+ (8.0 - 8.4)
-    expect(calculateHustGrade(8.0, 8.2, 0.4).diemChu).toBe('B+')
-    // B (7.0 - 7.9)
-    expect(calculateHustGrade(7.0, 7.5, 0.4).diemChu).toBe('B')
-    // C+ (6.5 - 6.9)
-    expect(calculateHustGrade(6.5, 6.8, 0.4).diemChu).toBe('C+')
-    // C (5.5 - 6.4)
-    expect(calculateHustGrade(6.0, 6.0, 0.4).diemChu).toBe('C')
-    // D+ (5.0 - 5.4)
-    expect(calculateHustGrade(5.0, 5.2, 0.4).diemChu).toBe('D+')
-    // D (4.0 - 4.9)
-    expect(calculateHustGrade(4.5, 4.0, 0.4).diemChu).toBe('D')
-  })
-
-  it('xử lý an toàn khi đầu vào ngoài biên (âm hoặc vượt quá 10)', () => {
-    const under = calculateHustGrade(-5, -2, 0.4)
-    expect(under.diemHpSo).toBe(0)
-    expect(under.diemChu).toBe('F')
-
-    const over = calculateHustGrade(15, 12, 0.4)
-    expect(over.diemHpSo).toBe(10)
-    expect(over.diemChu).toBe('A+')
-  })
-
-  it('calculateGradeDetail chuyển đổi đúng 3 đầu điểm thành phần thành diemQt', () => {
-    // attendance = 10, midterm = 8, practical = 9
-    // 10*0.2 + 8*0.4 + 9*0.4 = 2.0 + 3.2 + 3.6 = 8.8
-    const detail = calculateGradeDetail(10, 8, 9, 8.5, 0.4)
-    expect(detail.diemQt).toBe(8.8)
-    expect(detail.diemCk).toBe(8.5)
-    expect(detail.overallScore).toBe(8.6)
+  it('tính điểm cuối kỳ tối thiểu theo bước 0.5', () => {
+    expect(requiredFinalScore(8, 'A', 0.4)).toBe(9)
+    expect(requiredFinalScore(2.5, 'D', 0.5)).toBeNull()
   })
 })
 
-describe('FR-06: What-If Grade Simulator & GPA/CPA Impact Suite', () => {
-  it('khi chưa nhập điểm giả định (overrides rỗng), GPA và CPA dự kiến khớp 100% điểm thật (delta = 0)', () => {
-    const rows = buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}, [])
-    const impact = calculateSimulationImpact(rows, 'HK2 2025-2026')
-
-    expect(impact.modifiedCount).toBe(0)
-    expect(impact.deltaGpa4).toBe(0)
-    expect(impact.deltaCpa4).toBe(0)
-    expect(impact.simulatedGpa4).toBe(impact.actualGpa4)
+describe('FR-06: mô phỏng không đụng điểm thật', () => {
+  it('chưa thử gì thì dự kiến khớp thực tế', () => {
+    const impact = calculateSimulationImpact(buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}))
     expect(impact.simulatedCpa4).toBe(impact.actualCpa4)
+    expect(impact.deltaCpa4).toBe(0)
+    expect(impact.modifiedCount).toBe(0)
   })
 
-  it('nhập điểm giả định theo kỳ/môn cập nhật đúng GPA kỳ và CPA tích lũy mà không làm biến đổi mảng điểm thật', () => {
-    const coursesSnapshot = JSON.stringify(INITIAL_COURSES)
-    const gradesSnapshot = JSON.stringify(INITIAL_GRADES)
-
-    // Thử hạ điểm môn SE104 (4 TC, HK2 2025-2026) xuống điểm liệt CK = 2.0 -> F (0.0)
-    const rowsDrop = buildSimulationRows(
-      INITIAL_COURSES,
-      INITIAL_GRADES,
-      { 'c-se104': { diemQt: 9.0, diemCk: 2.0 } },
-      [],
-    )
-    const impactHk2 = calculateSimulationImpact(rowsDrop, 'HK2 2025-2026')
-    const impactHk1 = calculateSimulationImpact(rowsDrop, 'HK1 2025-2026')
-
-    expect(impactHk2.deltaGpa4).toBeLessThan(0)
-    expect(impactHk2.deltaCpa4).toBeLessThan(0)
-    expect(impactHk2.failedSimulatedCount).toBe(1)
-    expect(impactHk2.simulatedPassedCredits).toBe(impactHk2.actualPassedCredits - 4)
-
-    // Kỳ HK1 không chứa SE104 nên GPA riêng của HK1 không đổi, nhưng CPA toàn khóa vẫn giảm
-    expect(impactHk1.deltaGpa4).toBe(0)
-    expect(impactHk1.deltaCpa4).toBeLessThan(0)
-
-    // Đảm bảo dữ liệu gốc hoàn toàn bất biến (không ghi vào điểm thật)
-    expect(JSON.stringify(INITIAL_COURSES)).toBe(coursesSnapshot)
-    expect(JSON.stringify(INITIAL_GRADES)).toBe(gradesSnapshot)
-
-    // Khi Reset (xóa overrides về {}), mọi chỉ số quay về đúng điểm thật
-    const resetRows = buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}, [])
-    const resetImpact = calculateSimulationImpact(resetRows, 'HK2 2025-2026')
-    expect(resetImpact.simulatedGpa4).toBe(impactHk2.actualGpa4)
-    expect(resetImpact.simulatedCpa4).toBe(impactHk2.actualCpa4)
-    expect(resetImpact.deltaGpa4).toBe(0)
-    expect(resetImpact.deltaCpa4).toBe(0)
+  it('thử điểm mới đổi số dự kiến, giữ nguyên số thực tế và dữ liệu gốc', () => {
+    const snapshot = JSON.stringify(fixtureGrades)
+    const rows = buildSimulationRows([], fixtureGrades, { '104': { diemCk: 9 } }) // IT3100 đang thiếu CK
+    const impact = calculateSimulationImpact(rows)
+    expect(impact.simulatedCpa4).toBe(2.71)
+    expect(impact.actualCpa4).toBe(TRANSCRIPT_EXPECTED.cpa.gpa4)
+    expect(JSON.stringify(fixtureGrades)).toBe(snapshot)
   })
 
-  it('hỗ trợ thêm môn học giả định mới và tính đúng điểm cuối kỳ mục tiêu (calculateRequiredFinalScore)', () => {
-    // Với QT = 8.0, trọng số 0.4: để đạt A (>= 8.5, làm tròn từ 8.45): 8.0*0.4 + ck*0.6 >= 8.45 -> ck >= 8.75 -> 8.8
-    const reqA = calculateRequiredFinalScore(8.0, 'A', 0.4)
-    expect(reqA.achievable).toBe(true)
-    expect(reqA.requiredCk).toBe(8.8)
+  it('xóa trống một ô điểm thì môn đó không còn được tính', () => {
+    const rows = buildSimulationRows([], fixtureGrades, { '106': { diemCk: null } }) // IT4015 (F, 3 TC)
+    expect(calculateSimulationImpact(rows).simulatedTotalCredits).toBe(5)
+  })
 
-    // Với QT = 2.0, trọng số 0.5: tối đa 2.0*0.5 + 10*0.5 = 6.0 -> không thể đạt A+
-    const reqImpossible = calculateRequiredFinalScore(2.0, 'A+', 0.5)
-    expect(reqImpossible.achievable).toBe(false)
-    expect(reqImpossible.requiredCk).toBeNull()
-
-    // Thêm môn giả định 4 tín chỉ đạt A+ (4.0) giúp tăng tín chỉ tích lũy dự kiến
-    const rowsWithCustom = buildSimulationRows(INITIAL_COURSES, INITIAL_GRADES, {}, [
+  it('môn giả định trùng mã là học cải thiện: lấy điểm cao nhất, không cộng đôi tín chỉ', () => {
+    const rows = buildSimulationRows([], fixtureGrades, {}, [
       {
-        id: 'custom-1',
-        code: 'IT4060',
-        name: 'Trí tuệ nhân tạo',
-        semester: 'HK1 2026-2027',
-        credits: 4,
-        trongSoQt: 0.4,
-        diemQt: 9.5,
-        diemCk: 9.5,
-        included: true,
+        id: 'custom-1', code: 'IT4015', name: 'Học lại', semester: '20262',
+        credits: 3, trongSoQt: 0.4, diemQt: 9.5, diemCk: 9.5, included: true,
       },
     ])
-    const impact = calculateSimulationImpact(rowsWithCustom, 'HK1 2026-2027')
-    expect(impact.simulatedGpa4).toBe(4.0)
-    expect(impact.simulatedPassedCredits).toBe(impact.actualPassedCredits + 4)
+    const impact = calculateSimulationImpact(rows, '20262')
+    expect(impact.simulatedGpa4).toBe(4)
+    expect(impact.simulatedTotalCredits).toBe(TRANSCRIPT_EXPECTED.cpa.totalCredits)
+    expect(impact.simulatedPassedCredits).toBe(8)
   })
 })
 
+describe('MockDb đồng nhất công thức với API Backend (NFR-03)', () => {
+  it('tạo/sửa môn với trongSoQt tùy chỉnh và tính GPA/CPA khớp đúng bộ dữ liệu chuẩn', () => {
+    mockDb.resetAll()
+    for (const c of [...mockDb.getCourses()]) mockDb.deleteCourse(c.id)
+    for (const g of [...mockDb.getGrades()]) mockDb.deleteGrade(g.classId)
+
+    for (const r of TRANSCRIPT) {
+      const created = mockDb.createCourse({
+        code: r.mahp,
+        name: `Môn ${r.mahp}`,
+        instructor: 'Bộ môn',
+        credits: r.credits,
+        trongSoQt: r.trongsoQt,
+        semester: r.hocKy,
+        status: 'active',
+        schedule: { dayOfWeek: 'Monday', timeSlot: '07:30 - 09:50', room: 'D3-201' },
+      })
+      const saved = mockDb.updateGrade(created.id, { diemQt: r.diemQt, diemCk: r.diemCk })
+      expect(saved.trongSoQt).toBe(r.trongsoQt)
+      expect(saved.updatedAt).toBeTruthy()
+    }
+
+    const cpa = mockDb.getCpa()
+    expect(cpa).toMatchObject({
+      cpa: TRANSCRIPT_EXPECTED.cpa.gpa4,
+      gpa10: TRANSCRIPT_EXPECTED.cpa.gpa10,
+      totalCredits: TRANSCRIPT_EXPECTED.cpa.totalCredits,
+      totalAccumulatedCredits: TRANSCRIPT_EXPECTED.cpa.passedCredits,
+      failedCredits: TRANSCRIPT_EXPECTED.cpa.failedCredits,
+      standing: TRANSCRIPT_EXPECTED.cpa.standing,
+    })
+
+    for (const [sem, expected] of Object.entries(TRANSCRIPT_EXPECTED.gpa)) {
+      const gpa = mockDb.getGpa(sem)
+      expect(gpa.gpa4).toBe(expected.gpa4)
+      expect(gpa.totalCredits).toBe(expected.totalCredits)
+    }
+
+    // Đổi trongSoQt trên môn học phải tự tính lại điểm tổng kết của dòng điểm
+    const custom = mockDb.createCourse({
+      code: 'IT4999',
+      name: 'Chuyên đề',
+      instructor: 'Bộ môn',
+      credits: 3,
+      trongSoQt: 0.25,
+      semester: '20262',
+      status: 'active',
+      schedule: { dayOfWeek: 'Tuesday', timeSlot: '07:30 - 09:50', room: 'D3-202' },
+    })
+    expect(mockDb.updateGrade(custom.id, { diemQt: 10, diemCk: 6 }).overallScore).toBe(7)
+    mockDb.updateCourse(custom.id, { trongSoQt: 0.5 })
+    const updatedGrade = mockDb.getGrades().find((g) => g.classId === custom.id)
+    expect(updatedGrade?.overallScore).toBe(8)
+    expect(updatedGrade?.letterGrade).toBe('B+')
+
+    mockDb.resetAll()
+  })
+})

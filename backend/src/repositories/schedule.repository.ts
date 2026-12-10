@@ -1,203 +1,247 @@
-import { eq, and, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { lichHoc, lopHoc, hocPhan, svLh, gvLh, tietHoc } from "../db/schema.js";
+import { lichHoc, lopHoc, hocPhan, svLh, gvLh, giangVien, tietHoc, tuanHoc, kyHoc } from "../db/schema.js";
 import { academicMemory } from "./academic.memory.js";
+import { lecturerRepository } from "./lecturer.repository.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
+import { DEFAULT_PERIODS, SessionInput } from "../utils/schedule.utils.js";
 
-export interface ScheduleItem {
+export interface ScheduleItem extends SessionInput {
   malichhoc: number;
   malh: number;
-  ngayTrongTuan: number;
-  tietBatDau: number;
-  tietKetThuc: number;
-  diaDiem: string;
-  phongHoc: string | null;
-  malop?: string;
-  mahp?: string;
-  tenHocPhan?: string;
+  malop: string;
+  mahp: string;
+  tenHocPhan: string;
+  loai: string | null;
+  hocKy: string;
+  malhLt: number | null;
+  giangVien: string[];
+  gioBatDau: string;
+  gioKetThuc: string;
 }
 
-let memorySchedules: ScheduleItem[] = [
-  { malichhoc: 1, malh: 1, ngayTrongTuan: 2, tietBatDau: 1, tietKetThuc: 3, diaDiem: "D3-5", phongHoc: "D3-5-201", malop: "145678", mahp: "IT3040", tenHocPhan: "Kỹ thuật phần mềm" },
-  { malichhoc: 2, malh: 2, ngayTrongTuan: 3, tietBatDau: 7, tietKetThuc: 9, diaDiem: "B1", phongHoc: "B1-302", malop: "145679", mahp: "IT3080", tenHocPhan: "Mạng máy tính" },
-  { malichhoc: 3, malh: 3, ngayTrongTuan: 4, tietBatDau: 4, tietKetThuc: 6, diaDiem: "D9", phongHoc: "D9-401", malop: "145680", mahp: "IT3100", tenHocPhan: "Cơ sở dữ liệu" },
-  { malichhoc: 4, malh: 4, ngayTrongTuan: 5, tietBatDau: 1, tietKetThuc: 3, diaDiem: "TC", phongHoc: "TC-101", malop: "145681", mahp: "IT4015", tenHocPhan: "Kiến trúc hệ thống phần mềm" },
+export interface Semester {
+  hocKy: string;
+  ngayBatDau: string;
+  soTuan: number;
+}
+
+export interface ScheduleFilter {
+  /** Mảng rỗng = không được thấy lớp nào */
+  malhIn?: number[];
+  semester?: string;
+  malichhoc?: number;
+}
+
+type MemorySession = SessionInput & { malichhoc: number; malh: number };
+
+const seed = (malichhoc: number, ngayTrongTuan: number, tietBatDau: number, diaDiem: string, phongHoc: string): MemorySession => ({
+  malichhoc, malh: malichhoc, ngayTrongTuan, tietBatDau, tietKetThuc: tietBatDau + 2, diaDiem, phongHoc, tuanHoc: [],
+});
+
+let memorySessions: MemorySession[] = [
+  seed(1, 2, 1, "D3-5", "D3-5-201"),
+  seed(2, 3, 7, "B1", "B1-302"),
+  seed(3, 4, 4, "D9", "D9-401"),
+  seed(4, 5, 1, "TC", "TC-101"),
 ];
+let lastSessionId = 4;
+const memorySemesters: Semester[] = [{ hocKy: "20261", ngayBatDau: "2026-09-07", soTuan: 20 }];
+
+type Periods = typeof DEFAULT_PERIODS;
+
+const withTimes = <T extends SessionInput>(session: T, periods: Periods) => ({
+  ...session,
+  gioBatDau: periods.find((p) => p.tietHocSo === session.tietBatDau)?.startTime.slice(0, 5) ?? "",
+  gioKetThuc: periods.find((p) => p.tietHocSo === session.tietKetThuc)?.endTime.slice(0, 5) ?? "",
+});
+
+const bySlot = (a: ScheduleItem, b: ScheduleItem) =>
+  a.ngayTrongTuan - b.ngayTrongTuan || a.tietBatDau - b.tietBatDau || a.malh - b.malh;
 
 export class ScheduleRepository {
-  async getScheduleByStudent(masv: number, semester?: string) {
+  async find(filter: ScheduleFilter = {}): Promise<ScheduleItem[]> {
+    if (filter.malhIn && filter.malhIn.length === 0) return [];
     try {
       const rows = await db
         .select({
           malichhoc: lichHoc.malichhoc,
           malh: lopHoc.malh,
-          malop: lopHoc.malop,
-          mahp: lopHoc.mahp,
-          tenHocPhan: hocPhan.ten,
           ngayTrongTuan: lichHoc.ngayTrongTuan,
           tietBatDau: lichHoc.tietBatDau,
           tietKetThuc: lichHoc.tietKetThuc,
           diaDiem: lichHoc.diaDiem,
           phongHoc: lichHoc.phongHoc,
-        })
-        .from(svLh)
-        .innerJoin(lopHoc, eq(svLh.malh, lopHoc.malh))
-        .innerJoin(lichHoc, eq(lopHoc.malh, lichHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(svLh.masv, masv), isNull(lopHoc.deletedAt), semester ? eq(lopHoc.hocKy, semester) : undefined));
-
-      return rows;
-    } catch {
-      // Fallback
-    }
-
-    const mine = academicMemory.svLh.filter((x) => x.masv === masv).map((x) => x.malh);
-    return memorySchedules.filter((s) => mine.includes(s.malh));
-  }
-
-  async getScheduleByLecturer(magv: number, semester?: string) {
-    try {
-      const rows = await db
-        .select({
-          malichhoc: lichHoc.malichhoc,
-          malh: lopHoc.malh,
           malop: lopHoc.malop,
           mahp: lopHoc.mahp,
           tenHocPhan: hocPhan.ten,
-          ngayTrongTuan: lichHoc.ngayTrongTuan,
-          tietBatDau: lichHoc.tietBatDau,
-          tietKetThuc: lichHoc.tietKetThuc,
-          diaDiem: lichHoc.diaDiem,
-          phongHoc: lichHoc.phongHoc,
-        })
-        .from(gvLh)
-        .innerJoin(lopHoc, eq(gvLh.malh, lopHoc.malh))
-        .innerJoin(lichHoc, eq(lopHoc.malh, lichHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(gvLh.magv, magv), isNull(lopHoc.deletedAt), semester ? eq(lopHoc.hocKy, semester) : undefined));
-
-      return rows;
-    } catch {
-      // Fallback
-    }
-
-    const taught = academicMemory.gvLh.filter((x) => x.magv === magv).map((x) => x.malh);
-    return memorySchedules.filter((s) => taught.includes(s.malh));
-  }
-
-  async getScheduleByClass(malh: number) {
-    try {
-      const rows = await db
-        .select({
-          malichhoc: lichHoc.malichhoc,
-          malh: lopHoc.malh,
-          malop: lopHoc.malop,
-          mahp: lopHoc.mahp,
-          tenHocPhan: hocPhan.ten,
-          ngayTrongTuan: lichHoc.ngayTrongTuan,
-          tietBatDau: lichHoc.tietBatDau,
-          tietKetThuc: lichHoc.tietKetThuc,
-          diaDiem: lichHoc.diaDiem,
-          phongHoc: lichHoc.phongHoc,
+          loai: lopHoc.loai,
+          hocKy: lopHoc.hocKy,
+          malhLt: lopHoc.malhLt,
         })
         .from(lichHoc)
         .innerJoin(lopHoc, eq(lichHoc.malh, lopHoc.malh))
         .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(eq(lichHoc.malh, malh));
+        .where(
+          and(
+            isNull(lopHoc.deletedAt),
+            filter.malhIn ? inArray(lopHoc.malh, filter.malhIn) : undefined,
+            filter.semester ? eq(lopHoc.hocKy, filter.semester) : undefined,
+            filter.malichhoc ? eq(lichHoc.malichhoc, filter.malichhoc) : undefined
+          )
+        );
+      if (rows.length === 0) return [];
 
-      return rows;
+      const [weeks, lecturers, periods] = await Promise.all([
+        db
+          .select({ malichhoc: tuanHoc.malichhoc, tuanSo: tuanHoc.tuanSo })
+          .from(tuanHoc)
+          .where(inArray(tuanHoc.malichhoc, rows.map((r) => r.malichhoc)))
+          .orderBy(asc(tuanHoc.tuanSo)),
+        db
+          .select({ malh: gvLh.malh, hoten: giangVien.hoten })
+          .from(gvLh)
+          .innerJoin(giangVien, eq(gvLh.magv, giangVien.magv))
+          .where(inArray(gvLh.malh, rows.map((r) => r.malh))),
+        db.select().from(tietHoc),
+      ]);
+
+      return rows
+        .map((r) =>
+          withTimes(
+            {
+              ...r,
+              // Cột CHAR(n) được đệm khoảng trắng
+              malop: r.malop.trim(),
+              mahp: r.mahp.trim(),
+              loai: r.loai?.trim() ?? null,
+              hocKy: r.hocKy.trim(),
+              diaDiem: r.diaDiem.trim(),
+              phongHoc: r.phongHoc?.trim() || null,
+              tuanHoc: weeks.filter((w) => w.malichhoc === r.malichhoc).map((w) => w.tuanSo),
+              giangVien: lecturers.filter((l) => l.malh === r.malh).map((l) => l.hoten),
+            },
+            periods.length ? periods : DEFAULT_PERIODS
+          )
+        )
+        .sort(bySlot);
     } catch {
-      // Fallback
+      // CSDL không khả dụng
     }
 
-    return memorySchedules.filter((s) => s.malh === malh);
+    const items = await Promise.all(
+      memorySessions.map(async (s) => {
+        const cls = academicMemory.classes.find((c) => c.malh === s.malh && !c.deletedAt);
+        if (
+          !cls ||
+          (filter.malhIn && !filter.malhIn.includes(s.malh)) ||
+          (filter.semester && cls.hocKy !== filter.semester) ||
+          (filter.malichhoc && s.malichhoc !== filter.malichhoc)
+        ) {
+          return null;
+        }
+        const lecturers = await Promise.all(
+          academicMemory.gvLh.filter((x) => x.malh === s.malh).map((x) => lecturerRepository.findByMagv(x.magv))
+        );
+        return withTimes(
+          {
+            ...s,
+            tuanHoc: [...s.tuanHoc],
+            malop: cls.malop,
+            mahp: cls.mahp,
+            tenHocPhan: cls.tenHocPhan ?? cls.mahp,
+            loai: cls.loai ?? null,
+            hocKy: cls.hocKy,
+            malhLt: cls.malhLt ?? null,
+            giangVien: lecturers.flatMap((l) => (l ? [l.hoten] : [])),
+          },
+          DEFAULT_PERIODS
+        );
+      })
+    );
+    return items.filter((s): s is NonNullable<typeof s> => s !== null).sort(bySlot);
   }
 
-  async findAll() {
+  /** Ai đang ở trong các lớp này, để phát hiện trùng lịch của sinh viên và giảng viên. */
+  async members(malhIn: number[]) {
+    if (malhIn.length === 0) return { students: [], lecturers: [] };
     try {
-      const rows = await db
-        .select({
-          malichhoc: lichHoc.malichhoc,
-          malh: lopHoc.malh,
-          malop: lopHoc.malop,
-          mahp: lopHoc.mahp,
-          tenHocPhan: hocPhan.ten,
-          ngayTrongTuan: lichHoc.ngayTrongTuan,
-          tietBatDau: lichHoc.tietBatDau,
-          tietKetThuc: lichHoc.tietKetThuc,
-          diaDiem: lichHoc.diaDiem,
-          phongHoc: lichHoc.phongHoc,
-        })
-        .from(lichHoc)
-        .innerJoin(lopHoc, eq(lichHoc.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp));
-
-      if (rows.length > 0) return rows;
+      const [students, lecturers] = await Promise.all([
+        db.select().from(svLh).where(inArray(svLh.malh, malhIn)),
+        db.select().from(gvLh).where(inArray(gvLh.malh, malhIn)),
+      ]);
+      return { students, lecturers };
     } catch {
-      // Fallback
+      return {
+        students: academicMemory.svLh.filter((x) => malhIn.includes(x.malh)),
+        lecturers: academicMemory.gvLh.filter((x) => malhIn.includes(x.malh)),
+      };
     }
-
-    return memorySchedules;
   }
 
-  async findById(malichhoc: number) {
+  async create(malh: number, { tuanHoc: weeks, ...data }: SessionInput): Promise<number> {
     try {
-      const [row] = await db
-        .select()
-        .from(lichHoc)
-        .where(eq(lichHoc.malichhoc, malichhoc));
-      if (row) return row;
-    } catch {
-      // Fallback
+      return await db.transaction(async (tx) => {
+        const [row] = await tx.insert(lichHoc).values({ malh, ...data }).returning();
+        if (weeks.length) {
+          await tx.insert(tuanHoc).values(weeks.map((tuanSo) => ({ malichhoc: row.malichhoc, tuanSo })));
+        }
+        return row.malichhoc;
+      });
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    return memorySchedules.find((s) => s.malichhoc === malichhoc) || null;
+    memorySessions.push({ malichhoc: ++lastSessionId, malh, ...data, tuanHoc: weeks });
+    return lastSessionId;
   }
 
-  async create(data: { malh: number; ngayTrongTuan: number; tietBatDau: number; tietKetThuc: number; diaDiem: string; phongHoc?: string }) {
+  async update(malichhoc: number, { tuanHoc: weeks, ...data }: SessionInput): Promise<void> {
     try {
-      const [res] = await db.insert(lichHoc).values(data).returning();
-      if (res) return res;
-    } catch {
-      // Fallback
+      await db.transaction(async (tx) => {
+        await tx.update(lichHoc).set(data).where(eq(lichHoc.malichhoc, malichhoc));
+        await tx.delete(tuanHoc).where(eq(tuanHoc.malichhoc, malichhoc));
+        if (weeks.length) await tx.insert(tuanHoc).values(weeks.map((tuanSo) => ({ malichhoc, tuanSo })));
+      });
+      return;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    const newSchedule: ScheduleItem = {
-      malichhoc: memorySchedules.length + 1,
-      ...data,
-      phongHoc: data.phongHoc || null,
-    };
-    memorySchedules.push(newSchedule);
-    return newSchedule;
+    memorySessions = memorySessions.map((s) => (s.malichhoc === malichhoc ? { ...s, ...data, tuanHoc: weeks } : s));
   }
 
-  async update(malichhoc: number, data: Partial<ScheduleItem>) {
+  async delete(malichhoc: number): Promise<void> {
     try {
-      const [res] = await db.update(lichHoc).set(data as any).where(eq(lichHoc.malichhoc, malichhoc)).returning();
-      if (res) return res;
-    } catch {
-      // Fallback
+      await db.transaction(async (tx) => {
+        await tx.delete(tuanHoc).where(eq(tuanHoc.malichhoc, malichhoc));
+        await tx.delete(lichHoc).where(eq(lichHoc.malichhoc, malichhoc));
+      });
+      return;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    const idx = memorySchedules.findIndex((s) => s.malichhoc === malichhoc);
-    if (idx !== -1) {
-      memorySchedules[idx] = { ...memorySchedules[idx], ...data };
-      return memorySchedules[idx];
-    }
-    return null;
+    memorySessions = memorySessions.filter((s) => s.malichhoc !== malichhoc);
   }
 
-  async delete(malichhoc: number) {
+  async semesters(): Promise<Semester[]> {
     try {
-      await db.delete(lichHoc).where(eq(lichHoc.malichhoc, malichhoc));
-      return true;
+      const rows = await db.select().from(kyHoc).orderBy(asc(kyHoc.hocKy));
+      return rows.map((r) => ({ ...r, hocKy: r.hocKy.trim() }));
     } catch {
-      // Fallback
+      return memorySemesters.map((s) => ({ ...s }));
     }
-    const idx = memorySchedules.findIndex((s) => s.malichhoc === malichhoc);
-    if (idx !== -1) {
-      memorySchedules.splice(idx, 1);
-      return true;
+  }
+
+  async saveSemester(semester: Semester): Promise<void> {
+    try {
+      await db.insert(kyHoc).values(semester).onConflictDoUpdate({ target: kyHoc.hocKy, set: semester });
+      return;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    return false;
+    const found = memorySemesters.find((s) => s.hocKy === semester.hocKy);
+    if (found) Object.assign(found, semester);
+    else memorySemesters.push(semester);
   }
 }
 
 export const scheduleRepository = new ScheduleRepository();
-

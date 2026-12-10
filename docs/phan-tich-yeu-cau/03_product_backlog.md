@@ -30,7 +30,7 @@ MoSCoW, story point và release là **đề xuất của người soạn tài li
 | 22 | US24 | EP06 | F11 | Trạng thái và thông báo hoạt động | Should | 8 | R2 – Bổ sung chức năng | US23 | FR-10 | 0/2 | Thiếu |
 | 23 | US26 | EP07 | F12 | Quản lý lớp học và đăng ký lớp | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 2/3 | Một phần |
 | 24 | US10 | EP03 | F04 | Giảng viên và quản trị viên quản lý điểm lớp | Should | 5 | R2 – Bổ sung chức năng | US02, US26 | FR-03 | 2/4 | Một phần |
-| 25 | US27 | EP07 | F13 | Xem thời khóa biểu | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 2/4 | Một phần |
+| 25 | US27 | EP07 | F13 | Xem thời khóa biểu | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 4/4 | Đã có |
 | 26 | US21 | EP05 | F10 | Quản lý nhóm bài tập | Could | 5 | R2 – Bổ sung chức năng | US16 | Ngoài FR | 2/4 | Một phần |
 | 27 | US15 | EP04 | F07 | Xếp hạng theo GPA/CPA | Won't | 8 | R3 – Giai đoạn sau | US12 | FR-07 | 0/2 | Thiếu |
 
@@ -59,6 +59,5 @@ MoSCoW, story point và release là **đề xuất của người soạn tài li
 | 22 | US24 | AC-US24-01: trạng thái chuyển sang đã tham gia<br>AC-US24-02: sinh viên nhận được thông báo |
 | 23 | US26 | AC-US26-03: có giao diện tương ứng |
 | 24 | US10 | AC-US10-03: hệ thống từ chối (hiện chỉ kiểm tra vai trò)<br>AC-US10-04: có màn hình nhập điểm |
-| 25 | US27 | AC-US27-03: lịch hiển thị đúng dữ liệu `lich_hoc`<br>AC-US27-04: lịch mở ở ngày hiện tại (hiện cố định tháng 9/2026) |
 | 26 | US21 | AC-US21-03: hệ thống từ chối<br>AC-US21-04: máy chủ từ chối |
 | 27 | US15 | AC-US15-01: thấy thứ hạng trong phạm vi được thống nhất<br>AC-US15-02: danh tính và điểm của sinh viên được bảo vệ |

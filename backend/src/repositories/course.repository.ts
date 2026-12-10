@@ -1,6 +1,7 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { hocPhan } from "../db/schema.js";
+import { academicMemory } from "./academic.memory.js";
 import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { AppError } from "../utils/response.utils.js";
 
@@ -92,12 +93,12 @@ export class CourseRepository {
     return { items: mapped.slice(offset, offset + limit), total: list.length };
   }
 
-  async findByMahp(mahp: string): Promise<CourseData | null> {
+  async findByMahp(mahp: string, options: { includeDeleted?: boolean } = {}): Promise<CourseData | null> {
     try {
       const [res] = await db
         .select()
         .from(hocPhan)
-        .where(and(eq(hocPhan.mahp, mahp), isNull(hocPhan.deletedAt)));
+        .where(and(eq(hocPhan.mahp, mahp), options.includeDeleted ? undefined : isNull(hocPhan.deletedAt)));
       if (!res) return null;
       {
         return {
@@ -114,7 +115,9 @@ export class CourseRepository {
     } catch {
       // Fallback
     }
-    const found = memoryCourses.find((c) => c.mahp.toUpperCase() === mahp.toUpperCase() && !c.deletedAt);
+    const found = memoryCourses.find(
+      (c) => c.mahp.toUpperCase() === mahp.toUpperCase() && (options.includeDeleted || !c.deletedAt)
+    );
     if (!found) return null;
     return {
       ...found,
@@ -152,9 +155,15 @@ export class CourseRepository {
     } catch (err) {
       throwIfRejectedByDb(err);
     }
-    const idx = memoryCourses.findIndex((c) => c.mahp.toUpperCase() === mahp.toUpperCase() && !c.deletedAt);
+    const idx = memoryCourses.findIndex((c) => c.mahp.toUpperCase() === mahp.toUpperCase());
     if (idx !== -1) {
       memoryCourses[idx] = { ...memoryCourses[idx], ...data };
+      for (const cls of academicMemory.classes) {
+        if (cls.mahp.toUpperCase() === mahp.toUpperCase()) {
+          if (data.ten !== undefined) cls.tenHocPhan = data.ten;
+          if (data.tinChiDaoTao !== undefined) cls.tinChi = data.tinChiDaoTao;
+        }
+      }
       return memoryCourses[idx];
     }
     return null;

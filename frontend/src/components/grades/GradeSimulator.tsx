@@ -31,9 +31,12 @@ import { useCourses } from '@/hooks/useCourses'
 import {
   buildSimulationRows,
   calculateSimulationImpact,
-  calculateRequiredFinalScore,
+  requiredFinalScore,
   getAcademicStanding,
-  HUST_LETTER_TARGETS,
+  evaluationSemester,
+  FAIL_COMPONENT_BELOW,
+  GRADE_SCALE,
+  SCORE_STEP,
 } from '@/lib/score.utils'
 import type {
   GradeOverride,
@@ -50,13 +53,13 @@ const WEIGHT_OPTIONS = [
   { value: 0.3, label: '30% - 70%' },
   { value: 0.4, label: '40% - 60%' },
   { value: 0.5, label: '50% - 50%' },
-  { value: 0.6, label: '60% - 40%' },
 ]
 
-const clampScore = (raw: string): number => {
+/** Ô trống = chưa có điểm (không phải 0). */
+const clampScore = (raw: string): number | null => {
   const parsed = parseFloat(raw)
-  if (Number.isNaN(parsed)) return 0
-  return Math.round(Math.max(0, Math.min(10, parsed)) * 10) / 10
+  if (Number.isNaN(parsed)) return null
+  return Math.max(0, Math.min(10, parsed))
 }
 
 export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
@@ -78,8 +81,8 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
     semester: '',
     credits: 3,
     trongSoQt: 0.4,
-    diemQt: 8.0,
-    diemCk: 8.0,
+    diemQt: 8.0 as number | null,
+    diemCk: 8.0 as number | null,
   })
 
   // Target Final Score Helper state
@@ -96,7 +99,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
   const semesters = useMemo(() => {
     const set = new Set<string>()
     for (const row of allSimulationRows) {
-      if (row.semester) set.add(row.semester)
+      if (row.semester) set.add(evaluationSemester(row.semester))
     }
     return Array.from(set)
   }, [allSimulationRows])
@@ -104,7 +107,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
   // Courses belonging to the selected semester (for the course dropdown)
   const semesterCourses = useMemo(() => {
     if (selectedSemester === 'all') return allSimulationRows
-    return allSimulationRows.filter((r) => r.semester === selectedSemester)
+    return allSimulationRows.filter((r) => evaluationSemester(r.semester) === selectedSemester)
   }, [allSimulationRows, selectedSemester])
 
   // Visible rows in the table after applying semester + course filter
@@ -135,13 +138,9 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
     return visibleRows[0] || allSimulationRows[0] || null
   }, [targetHelperCourseKey, selectedCourseKey, visibleRows, allSimulationRows])
 
-  const requiredFinalCalc = useMemo(() => {
-    if (!activeHelperRow) return null
-    return calculateRequiredFinalScore(
-      activeHelperRow.simDiemQt,
-      targetHelperLetter,
-      activeHelperRow.simTrongSoQt,
-    )
+  const requiredCk = useMemo(() => {
+    if (!activeHelperRow || activeHelperRow.simDiemQt === null) return null
+    return requiredFinalScore(activeHelperRow.simDiemQt, targetHelperLetter, activeHelperRow.simTrongSoQt)
   }, [activeHelperRow, targetHelperLetter])
 
   // Handlers for updating ephemeral hypothetical values
@@ -178,14 +177,18 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
   const handleApplyTargetToRow = useCallback(
     (row: SimulationRow, targetLetter: string) => {
       if (!targetLetter) return
-      const res = calculateRequiredFinalScore(row.simDiemQt, targetLetter, row.simTrongSoQt)
-      if (!res.achievable || res.requiredCk === null) {
+      if (row.simDiemQt === null) {
+        toast.warning('Hãy nhập điểm quá trình giả định trước.')
+        return
+      }
+      const needed = requiredFinalScore(row.simDiemQt, targetLetter, row.simTrongSoQt)
+      if (needed === null) {
         toast.warning(
-          `Với điểm QT ${row.simDiemQt.toFixed(1)}, không thể đạt mức ${targetLetter} (cần CK > 10.0). Hãy tăng điểm QT giả định trước!`,
+          `Với điểm QT ${row.simDiemQt.toFixed(1)}, không thể đạt mức ${targetLetter}. Hãy tăng điểm QT giả định trước!`,
         )
         return
       }
-      handleUpdateRowOverride(row, { diemCk: res.requiredCk, included: true })
+      handleUpdateRowOverride(row, { diemCk: needed, included: true })
     },
     [handleUpdateRowOverride, toast],
   )
@@ -227,8 +230,8 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
       semester: targetSem,
       credits: Math.max(1, Math.min(12, Math.round(Number(newCourseForm.credits) || 3))),
       trongSoQt: newCourseForm.trongSoQt,
-      diemQt: clampScore(String(newCourseForm.diemQt)),
-      diemCk: clampScore(String(newCourseForm.diemCk)),
+      diemQt: newCourseForm.diemQt,
+      diemCk: newCourseForm.diemCk,
       included: true,
     }
 
@@ -382,6 +385,11 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
                 aria-label={`Trọng số quá trình môn ${item.name}`}
                 className="h-8 rounded-md border bg-background px-2 text-xs font-medium disabled:opacity-50"
               >
+                {!WEIGHT_OPTIONS.some((opt) => opt.value === item.simTrongSoQt) && (
+                  <option value={item.simTrongSoQt}>
+                    {Math.round(item.simTrongSoQt * 100)}% - {Math.round((1 - item.simTrongSoQt) * 100)}%
+                  </option>
+                )}
                 {WEIGHT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -402,11 +410,11 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
             <div className="flex flex-col items-center gap-0.5">
               <Input
                 type="number"
-                step="0.1"
+                step={SCORE_STEP}
                 min="0"
                 max="10"
                 disabled={!item.included}
-                value={item.simDiemQt}
+                value={item.simDiemQt ?? ''}
                 onChange={(e) =>
                   handleUpdateRowOverride(item, { diemQt: clampScore(e.target.value) })
                 }
@@ -417,7 +425,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
               />
               {changed && (
                 <span className="text-[10px] text-muted-foreground">
-                  Gốc: {item.originalDiemQt.toFixed(1)}
+                  Gốc: {item.originalDiemQt?.toFixed(1) ?? '-'}
                 </span>
               )}
             </div>
@@ -430,16 +438,16 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
         cell: ({ row }) => {
           const item = row.original
           const changed = !item.isCustom && item.simDiemCk !== item.originalDiemCk
-          const isFailingCk = item.included && (item.hasRealGrade || item.isModified) && item.simDiemCk < 3.0
+          const isFailingCk = item.included && item.simDiemCk !== null && item.simDiemCk < FAIL_COMPONENT_BELOW
           return (
             <div className="flex flex-col items-center gap-0.5">
               <Input
                 type="number"
-                step="0.1"
+                step={SCORE_STEP}
                 min="0"
                 max="10"
                 disabled={!item.included}
-                value={item.simDiemCk}
+                value={item.simDiemCk ?? ''}
                 onChange={(e) =>
                   handleUpdateRowOverride(item, { diemCk: clampScore(e.target.value) })
                 }
@@ -454,11 +462,11 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
               />
               {isFailingCk ? (
                 <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                  Liệt CK (&lt;3.0)
+                  Liệt CK (&lt;{FAIL_COMPONENT_BELOW})
                 </span>
               ) : changed ? (
                 <span className="text-[10px] text-muted-foreground">
-                  Gốc: {item.originalDiemCk.toFixed(1)}
+                  Gốc: {item.originalDiemCk?.toFixed(1) ?? '-'}
                 </span>
               ) : null}
             </div>
@@ -484,7 +492,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
                 className="h-8 rounded-md border bg-background px-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
               >
                 <option value="">Đặt mức chữ...</option>
-                {HUST_LETTER_TARGETS.map((t) => (
+                {GRADE_SCALE.map((t) => (
                   <option key={t.letter} value={t.letter}>
                     Đạt {t.letter} ({t.gpa4.toFixed(1)})
                   </option>
@@ -508,14 +516,14 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
           }
 
           const scoreDiff = !item.isCustom && item.hasRealGrade
-            ? Math.round((item.simGpa4 - item.originalGpa4) * 100) / 100
+            ? Math.round(((item.simGpa4 ?? 0) - (item.originalGpa4 ?? 0)) * 100) / 100
             : 0
 
           return (
             <div className="flex flex-col items-center gap-1 min-w-[120px]">
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-primary font-mono">
-                  {item.simOverall10.toFixed(1)}
+                  {item.simOverall10?.toFixed(1) ?? '-'}
                 </span>
                 <Badge
                   variant="outline"
@@ -524,13 +532,13 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
                   {item.simLetter}
                 </Badge>
                 <span className="text-xs font-semibold text-foreground font-mono">
-                  ({item.simGpa4.toFixed(1)})
+                  ({item.simGpa4?.toFixed(1) ?? '-'})
                 </span>
               </div>
               {!item.isCustom && item.isModified && item.hasRealGrade && (
                 <div className="text-[10px] text-muted-foreground flex items-center gap-1">
                   <span>
-                    Thực tế: {item.originalOverall10.toFixed(1)} ({item.originalLetter})
+                    Thực tế: {item.originalOverall10?.toFixed(1) ?? '-'} ({item.originalLetter})
                   </span>
                   {scoreDiff !== 0 && (
                     <span
@@ -738,10 +746,10 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
                 <label className="text-xs font-medium text-muted-foreground">Điểm QT dự kiến</label>
                 <Input
                   type="number"
-                  step="0.1"
+                  step={SCORE_STEP}
                   min="0"
                   max="10"
-                  value={newCourseForm.diemQt}
+                  value={newCourseForm.diemQt ?? ''}
                   onChange={(e) =>
                     setNewCourseForm({ ...newCourseForm, diemQt: clampScore(e.target.value) })
                   }
@@ -752,10 +760,10 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
                 <label className="text-xs font-medium text-muted-foreground">Điểm CK dự kiến</label>
                 <Input
                   type="number"
-                  step="0.1"
+                  step={SCORE_STEP}
                   min="0"
                   max="10"
-                  value={newCourseForm.diemCk}
+                  value={newCourseForm.diemCk ?? ''}
                   onChange={(e) =>
                     setNewCourseForm({ ...newCourseForm, diemCk: clampScore(e.target.value) })
                   }
@@ -961,20 +969,20 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
               <Target className="h-3.5 w-3.5 text-primary" />
               <span>Tính Điểm Thi Cuối Kỳ Cần Đạt</span>
             </div>
-            {activeHelperRow && requiredFinalCalc?.achievable && requiredFinalCalc.requiredCk !== null && (
+            {activeHelperRow && requiredCk !== null && (
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
                 onClick={() =>
                   handleUpdateRowOverride(activeHelperRow, {
-                    diemCk: requiredFinalCalc.requiredCk!,
+                    diemCk: requiredCk,
                     included: true,
                   })
                 }
                 className="h-7 text-xs px-2.5"
               >
-                Áp dụng CK = {requiredFinalCalc.requiredCk.toFixed(1)}
+                Áp dụng CK = {requiredCk.toFixed(1)}
               </Button>
             )}
           </div>
@@ -989,7 +997,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
               >
                 {allSimulationRows.map((r) => (
                   <option key={r.key} value={r.key}>
-                    {r.code} (QT: {r.simDiemQt.toFixed(1)})
+                    {r.code} (QT: {r.simDiemQt?.toFixed(1) ?? '-'})
                   </option>
                 ))}
               </select>
@@ -1002,7 +1010,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
                 aria-label="Mức điểm chữ mong muốn"
                 className="h-9 w-full rounded-lg border bg-background px-2.5 text-xs font-bold text-primary"
               >
-                {HUST_LETTER_TARGETS.map((t) => (
+                {GRADE_SCALE.map((t) => (
                   <option key={t.letter} value={t.letter}>
                     Mục tiêu {t.letter}
                   </option>
@@ -1013,16 +1021,16 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
             <div className="sm:col-span-4 rounded-lg bg-muted/50 px-3 py-2 text-xs">
               {!activeHelperRow ? (
                 <span className="text-muted-foreground">Chưa có môn học</span>
-              ) : requiredFinalCalc?.achievable && requiredFinalCalc.requiredCk !== null ? (
+              ) : requiredCk !== null ? (
                 <div>
                   <span className="text-muted-foreground">Cần CK tối thiểu: </span>
                   <strong className="font-mono text-sm text-emerald-600 dark:text-emerald-400">
-                    {requiredFinalCalc.requiredCk.toFixed(1)}
+                    {requiredCk.toFixed(1)}
                   </strong>
                 </div>
               ) : (
                 <span className="font-medium text-rose-600 dark:text-rose-400">
-                  Không khả thi (CK &gt; 10)
+                  {activeHelperRow.simDiemQt === null ? 'Chưa có điểm QT' : 'Không khả thi'}
                 </span>
               )}
             </div>

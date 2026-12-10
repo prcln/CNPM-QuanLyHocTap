@@ -144,11 +144,21 @@ class ApiClient {
       ...(options.headers as Record<string, string> || {}),
     }
 
-    const response = await fetch(url, {
-      credentials: 'include',
-      ...options,
-      headers,
-    })
+    let response: Response
+    try {
+      response = await fetch(url, {
+        credentials: 'include',
+        ...options,
+        headers,
+      })
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err
+      const netErr = new Error(
+        'Không thể kết nối đến máy chủ Backend. Vui lòng kiểm tra server API hoặc chuyển sang chế độ Mock.',
+      )
+      ;(netErr as any).status = 0
+      throw netErr
+    }
 
     if (!response.ok) {
       const isCredentialCall = ['/auth/login', '/auth/register', '/auth/logout'].some((p) => endpoint.includes(p))

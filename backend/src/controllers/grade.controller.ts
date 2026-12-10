@@ -1,161 +1,66 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import { gradeService } from "../services/grade.service.js";
 import { studentService } from "../services/student.service.js";
 import { AuthenticatedRequest } from "../types/auth.types.js";
-import { sendSuccess, sendError } from "../utils/response.utils.js";
+import { sendSuccess, sendError, AppError } from "../utils/response.utils.js";
+
+type Handler = (req: AuthenticatedRequest, res: Response) => Promise<void>;
+
+/** Gom xử lý lỗi: AppError giữ nguyên mã trạng thái, còn lại là 500. */
+const handle = (fn: Handler): Handler => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (err: any) {
+    sendError(res, err.statusCode || 500, err.message, err.details);
+  }
+};
+
+async function requireStudent(req: AuthenticatedRequest) {
+  const profile = await studentService.getMe(req.user!.matk);
+  if (!profile) throw new AppError("Không tìm thấy hồ sơ sinh viên", 404);
+  return profile.masv;
+}
+
+/** Chấp nhận cả diemQt lẫn diem_qt; giữ nguyên null (xóa trắng đầu điểm). */
+const readScores = (body: any = {}) => ({
+  diemQt: body.diemQt !== undefined ? body.diemQt : body.diem_qt,
+  diemCk: body.diemCk !== undefined ? body.diemCk : body.diem_ck,
+});
 
 export class GradeController {
-  async getMyGrades(req: AuthenticatedRequest, res: Response): Promise<void> {
-    try {
-      const profile = await studentService.getMe(req.user!.matk);
-      if (!profile) {
-        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
-        return;
-      }
-      const data = await gradeService.getStudentGrades(profile.masv);
-      sendSuccess(res, data, "Lấy bảng điểm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getMyGrades = handle(async (req, res) => {
+    const data = await gradeService.getStudentGrades(await requireStudent(req));
+    sendSuccess(res, data, "Lấy bảng điểm thành công");
+  });
 
-  async simulateMyGrades(req: AuthenticatedRequest, res: Response): Promise<void> {
-    try {
-      const profile = await studentService.getMe(req.user!.matk);
-      if (!profile) {
-        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
-        return;
-      }
-      const { semester, hypotheticalGrades } = req.body || {};
-      const data = await gradeService.simulateStudentGrades(profile.masv, {
-        semester,
-        hypotheticalGrades: Array.isArray(hypotheticalGrades) ? hypotheticalGrades : [],
-      });
-      sendSuccess(res, data, "Tính toán điểm giả định thành công (không lưu vào bảng điểm thật)");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  simulateMyGrades = handle(async (req, res) => {
+    const { semester, hypotheticalGrades } = req.body || {};
+    const data = await gradeService.simulateStudentGrades(await requireStudent(req), {
+      semester,
+      hypotheticalGrades: Array.isArray(hypotheticalGrades) ? hypotheticalGrades : [],
+    });
+    sendSuccess(res, data, "Tính toán điểm giả định thành công (không lưu vào bảng điểm thật)");
+  });
 
-  async getMyGradeInClass(req: AuthenticatedRequest, res: Response): Promise<void> {
-    try {
-      const profile = await studentService.getMe(req.user!.matk);
-      if (!profile) {
-        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
-        return;
-      }
-      const malh = Number(req.params.malh);
-      const data = await gradeService.getStudentGradeInClass(malh, profile.masv);
-      if (!data) {
-        sendError(res, 404, "Chưa có điểm cho lớp học này");
-        return;
-      }
-      sendSuccess(res, data, "Lấy điểm lớp học thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getMyGradeInClass = handle(async (req, res) => {
+    const data = await gradeService.getStudentGradeInClass(Number(req.params.malh), await requireStudent(req));
+    if (!data) throw new AppError("Chưa có điểm cho lớp học này", 404);
+    sendSuccess(res, data, "Lấy điểm lớp học thành công");
+  });
 
-  async upsertMyGradeInClass(req: AuthenticatedRequest, res: Response): Promise<void> {
-    try {
-      const profile = await studentService.getMe(req.user!.matk);
-      if (!profile) {
-        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
-        return;
-      }
-      const malh = Number(req.params.malh);
-      const { diem_qt, diem_ck, diemQt, diemCk, attendanceScore, midtermScore, practicalScore, finalExamScore } = req.body;
+  // Sinh viên tự ghi điểm: masv luôn lấy từ token, không nhận từ client
+  upsertMyGradeInClass = handle(async (req, res) => {
+    const masv = await requireStudent(req);
+    const data = await gradeService.upsertGrade({ malh: Number(req.params.malh), masv, ...readScores(req.body) });
+    sendSuccess(res, data, "Cập nhật điểm thành công");
+  });
 
-      let finalQt = diemQt !== undefined ? diemQt : diem_qt;
-      let finalCk = diemCk !== undefined ? diemCk : diem_ck;
-
-      if (finalQt === undefined && (attendanceScore !== undefined || midtermScore !== undefined || practicalScore !== undefined)) {
-        const att = Number(attendanceScore) || 0;
-        const mid = Number(midtermScore) || 0;
-        const prac = Number(practicalScore) || 0;
-        finalQt = Math.round((att * 0.2 + mid * 0.4 + prac * 0.4) * 10) / 10;
-      }
-      if (finalCk === undefined && finalExamScore !== undefined) {
-        finalCk = Number(finalExamScore);
-      }
-
-      const data = await gradeService.upsertGrade({
-        malh,
-        masv: profile.masv,
-        diemQt: finalQt,
-        diemCk: finalCk,
-      });
-
-      sendSuccess(res, data, "Cập nhật điểm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
-
-  async getStudentGrades(req: Request, res: Response): Promise<void> {
-    try {
-      const masv = Number(req.params.masv);
-      const data = await gradeService.getStudentGrades(masv);
-      sendSuccess(res, data, "Lấy bảng điểm sinh viên thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
-
-  async getClassGrades(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const data = await gradeService.getClassGrades(malh);
-      sendSuccess(res, data, "Lấy bảng điểm lớp học thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
-
-  async getStudentGradeInClass(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const masv = Number(req.params.masv);
-      const data = await gradeService.getStudentGradeInClass(malh, masv);
-      if (!data) {
-        sendError(res, 404, "Không tìm thấy điểm của sinh viên trong lớp này");
-        return;
-      }
-      sendSuccess(res, data, "Lấy điểm sinh viên trong lớp thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
-
-  async upsertGrade(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const masv = Number(req.params.masv || req.body.masv);
-      const { diem_qt, diem_ck, diemQt, diemCk } = req.body;
-
-      const data = await gradeService.upsertGrade({
-        malh,
-        masv,
-        diemQt: diemQt !== undefined ? diemQt : diem_qt,
-        diemCk: diemCk !== undefined ? diemCk : diem_ck,
-      });
-
-      sendSuccess(res, data, "Cập nhật điểm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
-
-  async deleteGrade(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const masv = Number(req.params.masv);
-      await gradeService.deleteGrade(malh, masv);
-      sendSuccess(res, { malh, masv }, "Xóa điểm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  deleteMyGradeInClass = handle(async (req, res) => {
+    const masv = await requireStudent(req);
+    const malh = Number(req.params.malh);
+    await gradeService.deleteGrade(malh, masv);
+    sendSuccess(res, { malh, masv }, "Xóa điểm thành công");
+  });
 }
 
 export const gradeController = new GradeController();

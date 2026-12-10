@@ -2,6 +2,7 @@ import { apiClient } from './client'
 import { getMockDb, sleep } from './mockProvider'
 import { periodRange, type ClassSession, type EnrolledClass } from '@/lib/dashboard'
 import type { DayOfWeek } from '@/types/student'
+import type { Semester } from '@/lib/schedule'
 
 interface RawClass {
   malh: number
@@ -19,6 +20,8 @@ interface RawSession {
   tietKetThuc: number
   diaDiem?: string | null
   phongHoc?: string | null
+  hocKy: string
+  tuanHoc: number[]
 }
 
 const MOCK_DAY: Record<DayOfWeek, number> = {
@@ -53,7 +56,10 @@ export const enrollmentApi = {
 
   getMySchedule: async (): Promise<ClassSession[]> => {
     if (apiClient.getMode() === 'backend') {
-      const { data } = await apiClient.request<{ data: RawSession[] }>('/students/me/schedule')
+      const [{ data }, semesters] = await Promise.all([
+        apiClient.request<{ data: RawSession[] }>('/students/me/schedule'),
+        apiClient.request<{ data: Semester[] }>('/semesters'),
+      ])
       return data.map((s) => ({
         id: String(s.malichhoc),
         code: s.mahp.trim(),
@@ -61,6 +67,8 @@ export const enrollmentApi = {
         day: s.ngayTrongTuan,
         time: periodRange(s.tietBatDau, s.tietKetThuc),
         room: (s.phongHoc || s.diaDiem || '').trim() || 'Chưa xếp phòng',
+        semester: semesters.data.find((k) => k.hocKy === s.hocKy),
+        weeks: s.tuanHoc,
       }))
     }
     return (await mockCourses()).map((c) => ({

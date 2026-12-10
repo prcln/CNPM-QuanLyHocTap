@@ -84,17 +84,22 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 
 | Method | Endpoint                     | Role  | Description                      |
 | ------ | ---------------------------- | ----- | -------------------------------- |
-| GET    | `/students/me`               | SV    | Thông tin sinh viên hiện tại     |
-| PUT    | `/students/me`               | SV    | Cập nhật thông tin được phép sửa |
+| GET    | `/students/me`               | SV    | Hồ sơ sinh viên hiện tại kèm CPA, điểm TB hệ 10, tín chỉ tích lũy, xếp loại |
+| PUT    | `/students/me`               | SV    | Cập nhật hồ sơ cá nhân (`hoten`, `ngay_sinh`, `gioi_tinh`, `email`, `khoa`, `lop`, `chuong_trinh`, `truong`, `trang_thai`; giữ cố định `masv`, `username`, `cpa`) |
 | GET    | `/students/me/grades`        | SV    | Xem toàn bộ điểm                 |
 | POST   | `/students/me/grades/simulate` | SV  | Dự đoán điểm giả định & tác động GPA/CPA (FR-06, không lưu DB) |
 | GET    | `/students/me/grades/{malh}` | SV    | Xem điểm một lớp                 |
-| PUT    | `/students/me/grades/{malh}` | SV    | Cập nhật điểm một lớp (tự tính tổng kết, chữ, hệ 4) |
+| PUT    | `/students/me/grades/{malh}` | SV    | Tự ghi điểm QT/CK của lớp mình học |
+| DELETE | `/students/me/grades/{malh}` | SV    | Xóa điểm của bản thân            |
 | GET    | `/students/me/gpa`           | SV    | GPA theo học kỳ                  |
 | GET    | `/students/me/cpa`           | SV    | CPA hiện tại                     |
 | GET    | `/students/me/stats`         | SV    | Thống kê tổng quan học tập sinh viên |
 | GET    | `/students/me/schedule`      | SV    | Thời khóa biểu                   |
 | GET    | `/students/me/classes`       | SV    | Các lớp đang tham gia            |
+| POST   | `/students/me/classes`       | SV    | Tự tạo và ghi danh lớp học phần (kèm `trongso_qt`, tín chỉ, học kỳ) |
+| POST   | `/students/me/classes/{malh}` | SV   | Đăng ký lớp đang mở từ danh mục  |
+| PUT    | `/students/me/classes/{malh}` | SV   | Cập nhật lớp mình đang học (`trongso_qt`, học kỳ, tín chỉ, tên môn) |
+| DELETE | `/students/me/classes/{malh}` | SV   | Hủy đăng ký lớp                  |
 | GET    | `/students`                  | GV/AD | Danh sách sinh viên              |
 | GET    | `/students/{masv}`           | GV/AD | Chi tiết sinh viên               |
 | POST   | `/students`                  | AD    | Tạo sinh viên                    |
@@ -158,66 +163,132 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 - Danh sách sinh viên, trợ giảng: AD và GV phụ trách lớp (quy tắc trong `canViewRoster`).
 - Điểm và bài tập của lớp: GV chỉ thao tác trên lớp mình phụ trách.
 
-#### Đăng ký / hủy lớp (MVP)
+#### Đăng ký, tự mở / cập nhật và hủy lớp (FR-03)
 
-Sinh viên tự đăng ký bằng `POST /students/me/classes/{malh}`, hủy bằng `DELETE`. AD cũng thêm/bớt được qua `/classes/{malh}/students/{masv}`. `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
+- Sinh viên vừa có thể chọn đăng ký từ danh mục lớp mở bằng `POST /students/me/classes/{malh}` (hủy bằng `DELETE`), vừa có thể tự tạo lớp học phần cá nhân bằng `POST /students/me/classes` (tự tạo `hoc_phan` nếu mã chưa có, mở `lop_hoc` với `trongso_qt` 0..1, học kỳ, số tín chỉ và ghi danh ngay).
+- Sinh viên đang học lớp `:malh` có thể cập nhật `trongso_qt`, học kỳ, loại lớp và thông tin môn qua `PUT /students/me/classes/{malh}` (không đổi `mahp` của lớp đã tạo).
+- `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `403` sửa lớp mình không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
 
 #### Ràng buộc và soft delete
 
 - `UNIQUE(malop, hoc_ky)`, tính cả lớp đã xóa mềm (`409`).
 - `malhLt` phải là lớp khác, cùng học phần và học kỳ; `trongsoQt` trong khoảng 0..1 (`400`).
 - Không đổi được `mahp` của lớp đã tạo.
-- Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên; AD vẫn đọc được `/classes/{malh}/grades` của lớp đã xóa.
+- Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên.
 
 ### 6. Module điểm
+
+> **Quyết định phạm vi**: Hệ thống quản lý điểm học tập cá nhân cho sinh viên (`SV`). Đã loại bỏ các API chấm/xem/xóa điểm của vai trò `GV` và `AD`; chỉ chính sinh viên sở hữu tài khoản (`req.user.matk`) được đọc, ghi, xóa và mô phỏng điểm của mình.
 
 | Method | Endpoint                        | Role  | Description               |
 | ------ | ------------------------------- | ----- | ------------------------- |
 | GET    | `/students/me/grades`           | SV    | Điểm của bản thân         |
 | POST   | `/students/me/grades/simulate`  | SV    | Tính thử điểm giả định GPA/CPA (không ghi vào điểm thật) |
-| PUT    | `/students/me/grades/{malh}`    | SV    | Cập nhật điểm của bản thân theo lớp (HUST) |
-| GET    | `/students/{masv}/grades`       | GV/AD | Điểm của sinh viên        |
-| GET    | `/classes/{malh}/grades`        | GV/AD | Bảng điểm của lớp         |
-| GET    | `/classes/{malh}/grades/{masv}` | GV/AD | Điểm của một SV trong lớp |
-| POST   | `/classes/{malh}/grades`        | GV/AD | Nhập điểm                 |
-| PUT    | `/classes/{malh}/grades/{masv}` | GV/AD | Cập nhật điểm             |
-| DELETE | `/classes/{malh}/grades/{masv}` | AD    | Xóa điểm                  |
+| GET    | `/students/me/grades/{malh}`    | SV    | Điểm của bản thân ở một lớp |
+| PUT    | `/students/me/grades/{malh}`    | SV    | Tự ghi điểm QT/CK (`POST` tương đương) |
+| DELETE | `/students/me/grades/{malh}`    | SV    | Xóa điểm của bản thân     |
+| GET    | `/students/me/gpa?semester=`    | SV    | GPA một kỳ và GPA từng kỳ |
+| GET    | `/students/me/cpa`              | SV    | CPA tích lũy              |
+
+#### Quy tắc tính điểm
+
+Theo Quy chế đào tạo ĐHBK Hà Nội, QĐ 4600/QĐ-ĐHBK (2023), Điều 5, 7, 12. Mã nguồn duy nhất: `backend/src/shared/grading.ts`, dùng chung cho server và web.
+
+- Điểm HP = QT × `trongso_qt` + CK × (1 − `trongso_qt`), làm tròn nửa lên 1 chữ số.
+- Một đầu điểm dưới 3 (điểm liệt) thì điểm HP là F. Đạt từ D trở lên.
+- Thiếu đầu điểm có trọng số lớn hơn 0: điểm chữ `X`, `diemHpSo`/`diemHp4` là `null`, không tính GPA/CPA.
+
+| Thang 10 | 9,5–10 | 8,5–9,4 | 8,0–8,4 | 7,0–7,9 | 6,5–6,9 | 5,5–6,4 | 5,0–5,4 | 4,0–4,9 | < 4,0 |
+| -------- | ------ | ------- | ------- | ------- | ------- | ------- | ------- | ------- | ----- |
+| Chữ      | A+     | A       | B+      | B       | C+      | C       | D+      | D       | F     |
+| Thang 4  | 4      | 4       | 3,5     | 3       | 2,5     | 2       | 1,5     | 1       | 0     |
+
+- GPA/CPA = trung bình thang 4 theo tín chỉ, làm tròn 2 chữ số. Học phần F tính 0 điểm.
+- Học lại / học cải thiện: chỉ tính lần cao nhất của mỗi mã học phần.
+- Kỳ hè (mã kết thúc bằng `3`) được tính vào kỳ chính kế tiếp (`20253` → `20261`).
+- Không tính: mã học phần bắt đầu bằng `PE`, `MIL`, `FL1` (thể chất, quốc phòng, ngoại ngữ cơ bản).
+- `gpa10` chỉ để tham khảo. Xếp loại theo thang 4: Kém < 1,0 ≤ Yếu < 2,0 ≤ Trung bình < 2,5 ≤ Khá < 3,2 ≤ Giỏi < 3,6 ≤ Xuất sắc.
+- Chưa hỗ trợ: các điểm I, R, P, W, K; ngưỡng riêng của học phần tốt nghiệp (liệt < 5, đạt từ C); phân biệt học phần ngoài chương trình đào tạo.
+
+#### Ghi điểm, audit và phân quyền
+
+- Body: `{ "diemQt": 8.5, "diemCk": null }` (chấp nhận `diem_qt`/`diem_ck`). Số từ 0 đến 10, bước 0,5; `null` xóa trắng đầu điểm; trường không gửi được giữ nguyên; phải có ít nhất một trường (`400`).
+- Chỉ ghi được cho lớp mà sinh viên đang tham gia, hoặc sửa dòng điểm đã có (`403`). Xóa dòng không tồn tại trả `404`.
+- Mọi endpoint điểm yêu cầu role `SV` và luôn định danh `masv` từ `req.user.matk` trong Access Token (không nhận `masv` từ client, không có API GV/AD truy cập bảng điểm).
+- Audit thời gian trên bảng `diem`: lưu `created_at` khi tạo dòng điểm lần đầu và tự động cập nhật `updated_at` mỗi lần sửa điểm; trả về dưới dạng ISO 8601 (`createdAt`, `updatedAt`). Không lưu `updated_by` vì chỉ chính SV sở hữu mới được thao tác.
+
+#### GPA, CPA và mô phỏng
+
+- `GET /students/me/gpa`: `semester` là mã 5 chữ số; bỏ trống = kỳ gần nhất có điểm. Trả `{ semester, gpa4, gpa10, totalCredits, passedCredits, failedCredits, standing, semesters[] }`.
+- `GET /students/me/cpa`: `{ masv, cpa, gpa10, totalCredits, totalAccumulatedCredits, failedCredits, standing }`; tính trực tiếp từ bảng `diem`, không dùng cột `sinh_vien.cpa`.
+- `POST /students/me/grades/simulate`: chỉ đọc, không ghi; điểm giả định 0..10 (không bắt buộc bước 0,5).
 
 
 ### 7. Module lịch học
 
-| Method | Endpoint                     | Role     | Description     |
-| ------ | ---------------------------- | -------- | --------------- |
-| GET    | `/students/me/schedule`      | SV       | Lịch học        |
-| GET    | `/students/{masv}/schedule`  | GV/AD    | Lịch học của SV |
-| GET    | `/lecturers/me/schedule`     | GV       | Lịch giảng dạy  |
-| GET    | `/lecturers/{magv}/schedule` | AD       | Lịch giảng dạy  |
-| GET    | `/classes/{malh}/schedule`   | SV/GV/AD | Lịch của lớp    |
-| POST   | `/classes/{malh}/schedule`   | AD       | Tạo lịch        |
-| PUT    | `/schedule/{malichhoc}`      | AD       | Cập nhật lịch   |
-| DELETE | `/schedule/{malichhoc}`      | AD       | Xóa lịch        |
+| Method | Endpoint                     | Role     | Description                         |
+| ------ | ---------------------------- | -------- | ----------------------------------- |
+| GET    | `/students/me/schedule`      | SV       | Lịch học                            |
+| GET    | `/students/{masv}/schedule`  | AD       | Lịch học của SV                     |
+| GET    | `/lecturers/me/schedule`     | GV       | Lịch giảng dạy                      |
+| GET    | `/lecturers/{magv}/schedule` | AD       | Lịch giảng dạy                      |
+| GET    | `/classes/{malh}/schedule`   | Theo lớp | Lịch của lớp                        |
+| POST   | `/classes/{malh}/schedule`   | AD       | Tạo lịch                            |
+| GET    | `/schedules`                 | SV/GV/AD | Lịch các lớp người gọi được thấy    |
+| GET    | `/schedules/{malichhoc}`     | SV/GV/AD | Một buổi học (ngoài phạm vi: `404`) |
+| PUT    | `/schedules/{malichhoc}`     | AD       | Cập nhật lịch (gửi một phần được)   |
+| DELETE | `/schedules/{malichhoc}`     | AD       | Xóa lịch                            |
+| GET    | `/semesters`                 | SV/GV/AD | Ngày bắt đầu và số tuần mỗi học kỳ  |
+| PUT    | `/semesters/{hocKy}`         | AD       | Tạo/sửa học kỳ                      |
 
+`/schedule` là bí danh của `/schedules`. Mọi endpoint yêu cầu Access Token. Giảng viên không xem được thời khóa biểu của sinh viên. Các API danh sách nhận `?semester=20261`.
 
-### 8. Module bài tập và chia nhóm
+#### Cách biểu diễn lịch
 
-| Method | Endpoint                          | Role     | Description                                           |
-| ------ | --------------------------------- | -------- | ----------------------------------------------------- |
-| GET    | `/assignments`                    | SV/GV/AD | Danh sách tất cả bài tập (hỗ trợ filter malh, search) |
-| POST   | `/assignments`                    | SV/GV/AD | Tạo bài tập trực tiếp (kèm malh trong body)           |
-| GET    | `/classes/{malh}/assignments`     | SV/GV/AD | Danh sách bài tập theo lớp                            |
-| GET    | `/assignments/{mabt}`             | SV/GV/AD | Chi tiết bài tập                                      |
-| POST   | `/classes/{malh}/assignments`     | GV/AD    | Tạo bài tập theo lớp                                  |
-| PUT    | `/assignments/{mabt}`             | SV/GV/AD | Cập nhật bài tập                                      |
-| PATCH  | `/assignments/{mabt}/toggle-status` | SV/GV/AD | Đảo trạng thái hoàn thành bài tập (completed / pending) |
-| DELETE | `/assignments/{mabt}`             | SV/GV/AD | Xóa bài tập                                           |
-| GET    | `/assignments/{mabt}/groups`      | SV/GV/AD | Danh sách nhóm                                        |
-| GET    | `/groups/{manhom}`                | SV/GV/AD | Chi tiết nhóm     |
-| POST   | `/assignments/{mabt}/groups`      | SV/GV/AD | Tạo nhóm          |
-| PUT    | `/groups/{manhom}`                | SV/GV/AD | Cập nhật nhóm     |
-| DELETE | `/groups/{manhom}`                | GV/AD    | Xóa nhóm          |
-| GET    | `/groups/{manhom}/members`        | SV/GV/AD | Thành viên nhóm   |
-| POST   | `/groups/{manhom}/members/{masv}` | SV/GV/AD | Thêm SV vào nhóm  |
-| DELETE | `/groups/{manhom}/members/{masv}` | SV/GV/AD | Xóa SV khỏi nhóm  |
+- `ngayTrongTuan`: 2 (Thứ Hai) đến 8 (Chủ nhật). `tietBatDau`, `tietKetThuc`: 1..12, tiết kết thúc không trước tiết bắt đầu.
+- `diaDiem` bắt buộc (tối đa 20 ký tự); `phongHoc` tùy chọn (tối đa 50). Cả hai chỉ gồm chữ, số, khoảng trắng và `. - _ / ( )`.
+- `tuanHoc`: mảng số tuần của học kỳ; mảng rỗng = học mọi tuần.
+- Học kỳ: `ngayBatDau` là Thứ Hai của tuần 1, `soTuan` từ 1 đến 30. Ngày giờ tính theo `Asia/Ho_Chi_Minh` (UTC+7).
+
+#### Trùng lịch (`409`)
+
+Hai buổi trùng khi cùng học kỳ, cùng thứ, giao nhau về tiết và về tuần. Hệ thống từ chối khi:
+
+- tạo/sửa buổi học (hoặc đổi học kỳ của lớp) làm trùng trong cùng lớp, trùng phòng, trùng giảng viên hoặc trùng sinh viên;
+- thêm sinh viên (kể cả tự đăng ký) hoặc giảng viên vào lớp có buổi trùng với lịch hiện có của họ;
+- giảm `soTuan` thấp hơn tuần đã có lịch.
+
+Buổi chưa xếp phòng hoặc học trực tuyến (`ONLINE`, `TEAMS`, `ZOOM`) không tính trùng phòng. Trợ giảng chưa được xét.
+
+### 8. Module bài tập và chia nhóm (FR-08)
+
+> **Quyết định phạm vi**: Gỡ quyền `GV`/`AD` ở module này; mọi endpoint yêu cầu Access Token role `SV` và giới hạn chặt trong các lớp sinh viên đang học (`sv_lh`).
+
+| Method | Endpoint                            | Role | Description                                                             |
+| ------ | ----------------------------------- | ---- | ----------------------------------------------------------------------- |
+| GET    | `/assignments`                      | SV   | Danh sách bài tập thuộc các lớp SV đang học (`malh`, `status`, `priority`, `overdue`, `search`) |
+| POST   | `/assignments`                      | SV   | Tạo bài tập gắn theo `malh` bắt buộc (lưu `nguoi_tao = matk`)           |
+| GET    | `/classes/{malh}/assignments`       | SV   | Danh sách bài tập của một lớp SV đang học (`403` nếu ngoài lớp)         |
+| POST   | `/classes/{malh}/assignments`       | SV   | Tạo bài tập trực tiếp trên lớp `:malh` SV đang học                      |
+| GET    | `/assignments/{mabt}`               | SV   | Chi tiết bài tập kèm tiến độ cá nhân                                    |
+| PUT    | `/assignments/{mabt}`               | SV   | Cập nhật nội dung & hạn nộp (chỉ `nguoi_tao === matk`, ngược lại `403`) |
+| PATCH  | `/assignments/{mabt}/status`        | SV   | Cập nhật tiến độ cá nhân (`status`: `pending`/`in_progress`/`completed`, `priority`, `estimatedHours`) |
+| PATCH  | `/assignments/{mabt}/toggle-status` | SV   | Đảo nhanh trạng thái cá nhân `completed` ↔ `pending`                    |
+| DELETE | `/assignments/{mabt}`               | SV   | Xóa mềm bài tập (chỉ `nguoi_tao === matk`, ngược lại `403`)             |
+| GET    | `/assignments/{mabt}/groups`        | SV   | Danh sách nhóm của bài tập (`403` nếu ngoài lớp)                        |
+| POST   | `/assignments/{mabt}/groups`        | SV   | Tạo nhóm mới kèm `deTai`, tự động thêm người gọi làm thành viên đầu tiên |
+| GET    | `/groups/{manhom}`                  | SV   | Chi tiết nhóm và danh sách thành viên                                   |
+| PUT    | `/groups/{manhom}`                  | SV   | Sửa đề tài nhóm (chỉ thành viên hiện tại của nhóm, ngược lại `403`)     |
+| DELETE | `/groups/{manhom}`                  | SV   | Xóa mềm nhóm khi người gọi là thành viên duy nhất còn lại (`409` nếu còn TV khác) |
+| GET    | `/groups/{manhom}/members`          | SV   | Danh sách thành viên nhóm                                               |
+| POST   | `/groups/{manhom}/members/{masv}`   | SV   | Tự tham gia nhóm (`:masv` bắt buộc khớp token, chặn thêm SV khác `403`, chặn 2 nhóm/bài tập `409`) |
+| DELETE | `/groups/{manhom}/members/{masv}`   | SV   | Tự rời nhóm (`:masv` khớp token; nếu nhóm trống thành viên sẽ tự xóa mềm) |
+
+#### Quy ước Deadline, Timezone & Tiến độ cá nhân
+
+- `bai_tap.deadline` lưu chuẩn `TIMESTAMPTZ` (UTC, trả về dạng ISO 8601). Nếu client gửi chuỗi cục bộ `YYYY-MM-DDTHH:mm` không kèm offset, server diễn giải theo `cau_hinh_nhac_nho.timezone` của tài khoản (mặc định `Asia/Ho_Chi_Minh`).
+- Tiến độ `trang_thai` (`pending`, `in_progress`, `completed`), `muc_do_uu_tien` (`low`, `medium`, `high`) và `so_gio_du_kien` lưu riêng từng sinh viên ở bảng `bai_tap_sinh_vien`: hai sinh viên cùng lớp đánh dấu hoàn thành hoàn toàn độc lập.
+- Bài tập có `now > deadline` và `status !== 'completed'` được gắn cờ `isOverdue: true` mà vẫn giữ nguyên `pending` / `in_progress`.
 
 
 ### 9. Module hoạt động ngoại khóa & điểm rèn luyện (DRL)
@@ -259,3 +330,19 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
 - File lưu ở Supabase Storage (bucket private, biến `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`); bảng `thu_muc`, `tai_lieu`, `tai_lieu_phien_ban` chỉ giữ metadata (cài đặt: `npm run db:migrate`).
 - Thư mục chỉ có một cấp. Giao diện xem trước PDF, ảnh, txt, md qua `/download`; file Office chỉ tải xuống.
 - Thiếu CSDL hoặc chưa cấu hình kho file thì trả 503, không lưu tạm vào bộ nhớ.
+
+### 11. Module thông báo, nhắc hạn & cấu hình múi giờ (FR-09, một phần FR-10)
+
+| Method | Endpoint                  | Role | Description                                                                 |
+| ------ | ------------------------- | ---- | --------------------------------------------------------------------------- |
+| GET    | `/notifications`          | SV   | Danh sách thông báo kèm `unreadCount` (`?unreadOnly=true&limit=50`)         |
+| PATCH  | `/notifications/read-all` | SV   | Đánh dấu toàn bộ thông báo của bản thân là đã đọc                           |
+| PATCH  | `/notifications/{matb}/read` | SV | Đánh dấu một thông báo là đã đọc (`404` nếu không thuộc tài khoản)         |
+| GET    | `/notifications/settings` | SV   | Đọc cấu hình nhắc việc & múi giờ (`remindersEnabled`, `leadHours`, `remindOverdue`, `remindActivities`, `timezone`) |
+| PUT    | `/notifications/settings` | SV   | Cập nhật bật/tắt nhắc việc, các mốc giờ trước hạn (`1..720`) và múi giờ IANA |
+
+- Bộ định thời (`backend/src/services/reminder.scheduler.ts`) chạy định kỳ trên máy chủ và đồng bộ khi mở hộp thư:
+  - Nhắc trước hạn theo các mốc `leadHours` (mặc định `[72, 24, 3]`) và cảnh báo `deadline_overdue` cho bài tập chưa `completed` thuộc lớp sinh viên đang học (FR-09).
+  - Nhắc các hoạt động ngoại khóa đã đăng ký (`DangKy`) sắp diễn ra (`activity_upcoming`, một phần FR-10).
+  - Bỏ qua bài tập đã hoàn thành, đã xóa mềm hoặc khi sinh viên tắt `remindersEnabled = false`.
+  - Chống gửi trùng tuyệt đối qua ràng buộc `UNIQUE (matk, dedupe_key)` trên bảng `thong_bao`.

@@ -4,7 +4,7 @@
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng: 7 epic, 13 feature, 27 user story (Đã có 5, Một phần 19, Thiếu 3).
+Tổng: 7 epic, 13 feature, 27 user story (Đã có 6, Một phần 18, Thiếu 3).
 
 Story ghi *Ngoài FR* xuất phát từ mục Phạm vi của `requirements.md` hoặc từ code, chưa có mã FR. Nhóm cần quyết định bổ sung FR hay loại bỏ.
 
@@ -126,4 +126,4 @@ Dữ liệu học phần, lớp học và thời khóa biểu.
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US27 | Xem thời khóa biểu | Là sinh viên, tôi muốn xem lịch học theo lịch tháng/tuần kèm deadline và hoạt động để sắp xếp thời gian. | Ngoài FR | Should | US25 | **Một phần** | Giao diện dựng lịch từ trường lịch của học phần, không gọi API lịch học. |
+| US27 | Xem thời khóa biểu | Là sinh viên, tôi muốn xem lịch học theo lịch tháng/tuần kèm deadline và hoạt động để sắp xếp thời gian. | Ngoài FR | Should | US25 | **Đã có** | Lịch lấy từ `lich_hoc`, theo tuần của học kỳ. |

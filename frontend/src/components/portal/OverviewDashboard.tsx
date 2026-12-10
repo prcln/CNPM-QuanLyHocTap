@@ -6,8 +6,10 @@ import { useGrades } from '@/hooks/useGrades'
 import { useActivities } from '@/hooks/useActivities'
 import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 import { useMyClasses, useMySchedule } from '@/hooks/useEnrollment'
+import { useReminderSettings } from '@/hooks/useNotifications'
 import { useAuth } from '@/context/AuthContext'
 import { getAcademicStanding } from '@/lib/score.utils'
+import { DEFAULT_TIMEZONE, formatDeadlineInTimezone } from '@/lib/deadline.utils'
 import { countLetterGroups, dayLabel, findNextSessions, groupDeadlines, parseDeadline } from '@/lib/dashboard'
 import type { Assignment } from '@/types/student'
 import type { PortalTab } from './Sidebar'
@@ -75,6 +77,8 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
   const classes = useMyClasses()
   const schedule = useMySchedule()
   const activities = useActivities()
+  const reminderSettings = useReminderSettings()
+  const activeTimezone = reminderSettings.data?.timezone ?? DEFAULT_TIMEZONE
   const toggleAssignment = useToggleAssignmentStatus()
 
   const now = new Date()
@@ -83,7 +87,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
   const letters = countLetterGroups((grades.data ?? []).map((g) => g.letterGrade ?? ''))
 
   // Không hiện GPA khi chưa có điểm nào
-  const gpa = grades.data?.length ? stats.data?.overallGpa4 : undefined
+  const gpa = grades.data?.some((g) => g.overallScore !== null) ? stats.data?.overallGpa4 : undefined
   const goalPercent = gpa === undefined ? 0 : Math.round((gpa / GPA_GOAL) * 100)
 
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -111,7 +115,9 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
               />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.title}</span>
               <span className="hidden max-w-[40%] truncate text-xs text-muted-foreground sm:block">{courseName(a)}</span>
-              <span className={`shrink-0 text-xs tabular-nums ${tone}`}>{shortDate(parseDeadline(a.dueDate))}</span>
+              <span className={`shrink-0 text-xs tabular-nums ${tone}`}>
+                {formatDeadlineInTimezone(a.dueDate, activeTimezone)}
+              </span>
             </li>
           ))}
         </ul>

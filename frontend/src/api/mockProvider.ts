@@ -7,15 +7,25 @@ import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 import type {
   Course,
   Assignment,
+  AssignmentStatus,
+  AssignmentPriority,
   AssignmentGroup,
   GroupMember,
   GradeRecord,
+  GradeScores,
+  GpaResponse,
+  CpaResponse,
   StudyStats,
   CourseFilters,
   AssignmentFilters,
   ExtracurricularActivity,
   DrlSummary,
   ActivityCategory,
+  AppNotification,
+  NotificationListResponse,
+  ReminderSettings,
+  StudentProfile,
+  StudentProfileUpdate,
 } from '@/types/student'
 
 // Import mockDb from mock layer (preserved per Guardrail G1)
@@ -31,6 +41,10 @@ export interface MockDbInterface {
   getAssignments: (filters?: AssignmentFilters) => Assignment[]
   createAssignment: (data: Omit<Assignment, 'id' | 'createdAt'>) => Assignment
   updateAssignment: (id: string, updates: Partial<Omit<Assignment, 'id' | 'createdAt'>>) => Assignment
+  updateAssignmentStatus: (
+    id: string,
+    patch: { status?: AssignmentStatus; priority?: AssignmentPriority; estimatedHours?: number },
+  ) => Assignment
   toggleAssignmentStatus: (id: string) => Assignment
   deleteAssignment: (id: string) => boolean
   getAssignmentGroups: (mabt: string | number) => AssignmentGroup[]
@@ -40,11 +54,21 @@ export interface MockDbInterface {
   addAssignmentGroupMember: (manhom: number, masv: number, memberInfo?: Partial<GroupMember>) => boolean
   removeAssignmentGroupMember: (manhom: number, masv: number) => boolean
   getGrades: () => GradeRecord[]
-  updateGrade: (id: string, scores: any) => GradeRecord
+  updateGrade: (classId: string, scores: GradeScores) => GradeRecord
+  deleteGrade: (classId: string) => boolean
+  getGpa: (semester?: string) => GpaResponse
+  getCpa: () => CpaResponse
   getStats: () => StudyStats
   getActivities: (category?: ActivityCategory | 'all', registeredOnly?: boolean) => ExtracurricularActivity[]
   toggleActivityRegistration: (id: string) => ExtracurricularActivity
   getDrlSummary: () => DrlSummary
+  getReminderSettings: () => ReminderSettings
+  updateReminderSettings: (patch: Partial<ReminderSettings>) => ReminderSettings
+  getNotifications: (unreadOnly?: boolean, nowMs?: number) => NotificationListResponse
+  markNotificationRead: (matb: number) => AppNotification
+  markAllNotificationsRead: () => { updatedCount: number }
+  getProfile: () => StudentProfile
+  updateProfile: (updates: StudentProfileUpdate) => StudentProfile
 }
 
 const fallbackStub: MockDbInterface = {
@@ -63,6 +87,7 @@ const fallbackStub: MockDbInterface = {
   getAssignments: () => [],
   createAssignment: (d) => ({ ...d, id: String(Date.now()), createdAt: new Date().toISOString() }) as any,
   updateAssignment: (id, u) => ({ ...u, id }) as any,
+  updateAssignmentStatus: (id, p) => ({ id, ...p }) as any,
   toggleAssignmentStatus: (id) => ({ id, status: 'completed' }) as any,
   deleteAssignment: () => true,
   getAssignmentGroups: () => [],
@@ -79,6 +104,25 @@ const fallbackStub: MockDbInterface = {
   removeAssignmentGroupMember: () => true,
   getGrades: () => [],
   updateGrade: (id, s) => ({ id, ...s }) as any,
+  deleteGrade: () => false,
+  getGpa: () => ({
+    semester: null,
+    gpa4: 0,
+    gpa10: 0,
+    totalCredits: 0,
+    passedCredits: 0,
+    failedCredits: 0,
+    standing: null,
+    semesters: [],
+  }),
+  getCpa: () => ({
+    cpa: 0,
+    gpa10: 0,
+    totalCredits: 0,
+    totalAccumulatedCredits: 0,
+    failedCredits: 0,
+    standing: null,
+  }),
   getStats: () => ({
     totalCourses: 0,
     activeCourses: 0,
@@ -99,6 +143,45 @@ const fallbackStub: MockDbInterface = {
     nextRankTarget: 80,
     criteriaBreakdown: [],
   }),
+  getReminderSettings: () => ({
+    remindersEnabled: true,
+    leadHours: [72, 24, 3],
+    remindOverdue: true,
+    remindActivities: true,
+    timezone: 'Asia/Ho_Chi_Minh',
+  }),
+  updateReminderSettings: (p) =>
+    ({
+      remindersEnabled: true,
+      leadHours: [72, 24, 3],
+      remindOverdue: true,
+      remindActivities: true,
+      timezone: 'Asia/Ho_Chi_Minh',
+      ...p,
+    }) as ReminderSettings,
+  getNotifications: () => ({ items: [], unreadCount: 0 }),
+  markNotificationRead: (matb) => ({ matb, daDoc: true }) as any,
+  markAllNotificationsRead: () => ({ updatedCount: 0 }),
+  getProfile: () => ({
+    masv: 20210001,
+    username: 'sv_20210001',
+    hoten: 'Nguyễn Văn An',
+    ngaySinh: '2003-05-15',
+    gioiTinh: 'Nam',
+    email: 'an.nv210001@sis.hust.edu.vn',
+    khoa: 66,
+    lop: 'K66 - CNPM 01',
+    chuongTrinh: 'CNPM',
+    truong: 'Trường CNTT & TT',
+    trangThai: 'Đang học',
+    cpa: 0,
+    gpa10: 0,
+    totalCredits: 0,
+    totalAccumulatedCredits: 0,
+    failedCredits: 0,
+    standing: null,
+  }),
+  updateProfile: (u) => ({ masv: 20210001, username: 'sv_20210001', hoten: u.hoten ?? '', ...u }) as any,
 }
 
 export const getMockDb = (): MockDbInterface => {

@@ -1,3 +1,4 @@
+import { toGradeRecord, DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
 import type { Course, Assignment, AssignmentGroup, GradeRecord, ExtracurricularActivity, DrlSummary } from '@/types/student'
 
 export const INITIAL_COURSES: Course[] = [
@@ -202,74 +203,18 @@ export const INITIAL_ASSIGNMENT_GROUPS: AssignmentGroup[] = [
   },
 ]
 
-export const INITIAL_GRADES: GradeRecord[] = [
-  {
-    id: 'g-se104',
-    classId: 'c-se104',
-    attendanceScore: 9.5,
-    midtermScore: 8.5,
-    practicalScore: 9.0,
-    finalExamScore: 8.8,
-    overallScore: 8.8,
-    gpaScore: 3.7,
-    letterGrade: 'A',
-  },
-  {
-    id: 'g-it002',
-    classId: 'c-it002',
-    attendanceScore: 10.0,
-    midtermScore: 9.0,
-    practicalScore: 9.5,
-    finalExamScore: 9.2,
-    overallScore: 9.3,
-    gpaScore: 4.0,
-    letterGrade: 'A+',
-  },
-  {
-    id: 'g-is201',
-    classId: 'c-is201',
-    attendanceScore: 9.0,
-    midtermScore: 8.0,
-    practicalScore: 8.5,
-    finalExamScore: 8.2,
-    overallScore: 8.3,
-    gpaScore: 3.5,
-    letterGrade: 'B+',
-  },
-  {
-    id: 'g-se347',
-    classId: 'c-se347',
-    attendanceScore: 10.0,
-    midtermScore: 9.5,
-    practicalScore: 9.8,
-    finalExamScore: 9.5,
-    overallScore: 9.6,
-    gpaScore: 4.0,
-    letterGrade: 'A+',
-  },
-  {
-    id: 'g-it005',
-    classId: 'c-it005',
-    attendanceScore: 8.5,
-    midtermScore: 7.5,
-    practicalScore: 8.0,
-    finalExamScore: 7.8,
-    overallScore: 7.9,
-    gpaScore: 3.0,
-    letterGrade: 'B',
-  },
-  {
-    id: 'g-ma003',
-    classId: 'c-ma003',
-    attendanceScore: 9.0,
-    midtermScore: 8.5,
-    practicalScore: 8.5,
-    finalExamScore: 8.5,
-    overallScore: 8.5,
-    gpaScore: 3.7,
-    letterGrade: 'A',
-  },
-]
+export const INITIAL_GRADES: GradeRecord[] = (
+  [
+    ['se104', 9, 9],
+    ['it002', 9.5, 9.5],
+    ['is201', 8.5, 8],
+    ['se347', 10, 9.5],
+    ['it005', 8, 8],
+    ['ma003', 8.5, 8.5],
+  ] as const
+).map(([key, diemQt, diemCk]) =>
+  toGradeRecord({ id: `g-${key}`, classId: `c-${key}`, diemQt, diemCk, trongSoQt: DEFAULT_PROCESS_WEIGHT }),
+)
 
 export const INITIAL_ACTIVITIES: ExtracurricularActivity[] = [
   {
