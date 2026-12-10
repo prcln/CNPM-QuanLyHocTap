@@ -4,6 +4,9 @@ import type {
   AssignmentGroup,
   GroupMember,
   GradeRecord,
+  GradeScores,
+  GpaResponse,
+  CpaResponse,
   StudyStats,
   CourseFilters,
   AssignmentFilters,
@@ -19,7 +22,7 @@ import {
   INITIAL_ACTIVITIES,
   INITIAL_DRL_SUMMARY,
 } from './mock/mockData'
-import { calculateGradeDetail } from '@/lib/score.utils'
+import { toGradeRecord, summarize, computeCourseGrade, evaluationSemester, DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
 import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 
 export { getSimulatedLatency, setSimulatedLatency, sleep }
@@ -100,26 +103,29 @@ export const mockDb = {
   createCourse: (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>): Course => {
     const db = loadDb()
     const now = new Date().toISOString()
+    const trongSoQt = data.trongSoQt ?? DEFAULT_PROCESS_WEIGHT
     const newCourse: Course = {
       ...data,
+      trongSoQt,
       id: `c-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       createdAt: now,
       updatedAt: now,
     }
 
     // Automatically create a default grade record for this course
-    const { overallScore, gpaScore, letterGrade } = calculateGradeDetail(0, 0, 0, 0)
-    const newGrade: GradeRecord = {
+    const newGrade = toGradeRecord({
       id: `g-${newCourse.id}`,
       classId: newCourse.id,
-      attendanceScore: 0,
-      midtermScore: 0,
-      practicalScore: 0,
-      finalExamScore: 0,
-      overallScore,
-      gpaScore,
-      letterGrade,
-    }
+      courseName: newCourse.name,
+      courseCode: newCourse.code,
+      credits: newCourse.credits,
+      semester: newCourse.semester,
+      diemQt: null,
+      diemCk: null,
+      trongSoQt,
+      createdAt: now,
+      updatedAt: now,
+    })
 
     db.courses.unshift(newCourse)
     db.grades.unshift(newGrade)
@@ -140,6 +146,20 @@ export const mockDb = {
       updatedAt: new Date().toISOString(),
     }
     db.courses[index] = updated
+
+    // Đồng bộ lại trọng số và thông tin môn trên dòng điểm để kết quả luôn nhất quán
+    db.grades = db.grades.map((g) => {
+      if (g.classId !== id) return g
+      return toGradeRecord({
+        ...g,
+        courseName: updated.name,
+        courseCode: updated.code,
+        credits: updated.credits,
+        semester: updated.semester,
+        trongSoQt: updated.trongSoQt ?? g.trongSoQt ?? DEFAULT_PROCESS_WEIGHT,
+      })
+    })
+
     saveDb(db)
     return updated
   },
@@ -328,48 +348,94 @@ export const mockDb = {
     return db.grades
   },
 
-  updateGrade: (
-    id: string,
-    scores: {
-      attendanceScore: number
-      midtermScore: number
-      practicalScore: number
-      finalExamScore: number
-    },
-  ): GradeRecord => {
+  updateGrade: (classId: string, scores: GradeScores): GradeRecord => {
     const db = loadDb()
-    let index = db.grades.findIndex(
-      (g) => g.id === id || g.classId === id || g.id === `g-${id}` || g.courseCode?.toLowerCase() === id.toLowerCase()
-    )
-    const calculated = calculateGradeDetail(
-      scores.attendanceScore,
-      scores.midtermScore,
-      scores.practicalScore,
-      scores.finalExamScore,
-    )
-    if (index === -1) {
-      const course = db.courses.find((c) => c.id === id || c.code.toLowerCase() === id.toLowerCase())
-      const newGrade: GradeRecord = {
-        id: id.startsWith('g-') ? id : `g-${id}`,
-        classId: course ? course.id : id,
-        courseName: course?.name,
-        courseCode: course?.code,
-        credits: course?.credits || 3,
-        ...scores,
-        ...calculated,
-      }
-      db.grades.push(newGrade)
-      saveDb(db)
-      return newGrade
+    const now = new Date().toISOString()
+    const index = db.grades.findIndex((g) => g.classId === classId)
+    const course = db.courses.find((c) => c.id === classId)
+    const existing = db.grades[index]
+    const base = existing ?? {
+      id: `g-${classId}`,
+      classId,
+      courseName: course?.name,
+      courseCode: course?.code,
+      credits: course?.credits,
+      semester: course?.semester,
+      trongSoQt: course?.trongSoQt ?? DEFAULT_PROCESS_WEIGHT,
+      createdAt: now,
     }
-    const updated: GradeRecord = {
-      ...db.grades[index],
+    const saved = toGradeRecord({
+      ...base,
+      trongSoQt: course?.trongSoQt ?? base.trongSoQt ?? DEFAULT_PROCESS_WEIGHT,
       ...scores,
-      ...calculated,
-    }
-    db.grades[index] = updated
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    })
+    if (index === -1) db.grades.push(saved)
+    else db.grades[index] = saved
     saveDb(db)
-    return updated
+    return saved
+  },
+
+  deleteGrade: (classId: string): boolean => {
+    const db = loadDb()
+    const before = db.grades.length
+    db.grades = db.grades.filter((g) => g.classId !== classId)
+    saveDb(db)
+    return db.grades.length < before
+  },
+
+  getGpa: (semester?: string): GpaResponse => {
+    const db = loadDb()
+    const courses = db.courses.filter((c) => !c.deletedAt)
+    const items = db.grades.map((g) => {
+      const course = courses.find((c) => c.id === g.classId)
+      const trongSoQt = course?.trongSoQt ?? g.trongSoQt ?? DEFAULT_PROCESS_WEIGHT
+      return {
+        mahp: course?.code ?? g.courseCode ?? g.classId,
+        hocKy: course?.semester ?? g.semester ?? '',
+        credits: course?.credits ?? g.credits ?? 0,
+        grade: computeCourseGrade(g.diemQt, g.diemCk, trongSoQt),
+      }
+    })
+    const inSem = (hocKy: string) => items.filter((i) => evaluationSemester(i.hocKy) === evaluationSemester(hocKy))
+    const gradedSemesters = [
+      ...new Set(items.filter((i) => i.grade.score10 !== null && i.hocKy).map((i) => evaluationSemester(i.hocKy))),
+    ].sort()
+    const semesters = gradedSemesters.map((hocKy) => ({
+      semester: hocKy,
+      ...summarize(inSem(hocKy)),
+    }))
+    const selected = semester && semester !== 'all' ? evaluationSemester(semester) : (semesters.at(-1)?.semester ?? null)
+    const scoped = selected ? inSem(selected) : []
+    return {
+      semester: selected,
+      ...summarize(scoped),
+      semesters,
+    }
+  },
+
+  getCpa: (): CpaResponse => {
+    const db = loadDb()
+    const courses = db.courses.filter((c) => !c.deletedAt)
+    const total = summarize(
+      db.grades.map((g) => {
+        const course = courses.find((c) => c.id === g.classId)
+        return {
+          mahp: course?.code ?? g.courseCode ?? g.classId,
+          credits: course?.credits ?? g.credits ?? 0,
+          grade: computeCourseGrade(g.diemQt, g.diemCk, course?.trongSoQt ?? g.trongSoQt ?? DEFAULT_PROCESS_WEIGHT),
+        }
+      }),
+    )
+    return {
+      cpa: total.gpa4,
+      gpa10: total.gpa10,
+      totalCredits: total.totalCredits,
+      totalAccumulatedCredits: total.passedCredits,
+      failedCredits: total.failedCredits,
+      standing: total.standing,
+    }
   },
 
   // Stats calculation
@@ -396,24 +462,19 @@ export const mockDb = {
       return dueTime > now && dueTime - now <= threeDaysMs
     }).length
 
-    // Calculate GPA weighted by course credits
-    let totalScoreWeighted = 0
-    let totalGpaWeighted = 0
-    let evaluatedCredits = 0
-
-    courses.forEach((c) => {
-      const grade = db.grades.find(
-        (g) => g.classId === c.id || g.classId === c.code || g.id === `g-${c.id}` || g.courseCode === c.code
-      )
-      if (grade && grade.overallScore > 0) {
-        totalScoreWeighted += grade.overallScore * c.credits
-        totalGpaWeighted += grade.gpaScore * c.credits
-        evaluatedCredits += c.credits
-      }
-    })
-
-    const overallGpa10 = evaluatedCredits > 0 ? Math.round((totalScoreWeighted / evaluatedCredits) * 100) / 100 : 0
-    const overallGpa4 = evaluatedCredits > 0 ? Math.round((totalGpaWeighted / evaluatedCredits) * 100) / 100 : 0
+    // CPA theo cùng quy tắc với server
+    const cpa = summarize(
+      db.grades.map((g) => {
+        const course = courses.find((c) => c.id === g.classId)
+        return {
+          mahp: course?.code ?? g.courseCode ?? g.classId,
+          credits: course?.credits ?? g.credits ?? 0,
+          grade: computeCourseGrade(g.diemQt, g.diemCk, g.trongSoQt),
+        }
+      }),
+    )
+    const overallGpa10 = cpa.gpa10
+    const overallGpa4 = cpa.gpa4
 
     return {
       totalCourses,

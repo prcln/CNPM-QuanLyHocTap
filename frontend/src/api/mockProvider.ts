@@ -10,6 +10,9 @@ import type {
   AssignmentGroup,
   GroupMember,
   GradeRecord,
+  GradeScores,
+  GpaResponse,
+  CpaResponse,
   StudyStats,
   CourseFilters,
   AssignmentFilters,
@@ -40,7 +43,10 @@ export interface MockDbInterface {
   addAssignmentGroupMember: (manhom: number, masv: number, memberInfo?: Partial<GroupMember>) => boolean
   removeAssignmentGroupMember: (manhom: number, masv: number) => boolean
   getGrades: () => GradeRecord[]
-  updateGrade: (id: string, scores: any) => GradeRecord
+  updateGrade: (classId: string, scores: GradeScores) => GradeRecord
+  deleteGrade: (classId: string) => boolean
+  getGpa: (semester?: string) => GpaResponse
+  getCpa: () => CpaResponse
   getStats: () => StudyStats
   getActivities: (category?: ActivityCategory | 'all', registeredOnly?: boolean) => ExtracurricularActivity[]
   toggleActivityRegistration: (id: string) => ExtracurricularActivity
@@ -79,6 +85,25 @@ const fallbackStub: MockDbInterface = {
   removeAssignmentGroupMember: () => true,
   getGrades: () => [],
   updateGrade: (id, s) => ({ id, ...s }) as any,
+  deleteGrade: () => false,
+  getGpa: () => ({
+    semester: null,
+    gpa4: 0,
+    gpa10: 0,
+    totalCredits: 0,
+    passedCredits: 0,
+    failedCredits: 0,
+    standing: null,
+    semesters: [],
+  }),
+  getCpa: () => ({
+    cpa: 0,
+    gpa10: 0,
+    totalCredits: 0,
+    totalAccumulatedCredits: 0,
+    failedCredits: 0,
+    standing: null,
+  }),
   getStats: () => ({
     totalCourses: 0,
     activeCourses: 0,
