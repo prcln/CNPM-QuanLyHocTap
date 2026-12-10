@@ -15,8 +15,10 @@
     "test:nfr": "tsx src/benchmark-nfr.ts",
     "test:drl": "tsx src/test-drl.ts",
     "test:classes": "tsx src/test-classes.ts",
+    "test:schedule": "tsx src/test-schedule.ts",
     "test:documents": "tsx src/test-documents.ts",
-    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/test-documents.ts && tsx src/benchmark-nfr.ts"
+    "test:grades": "tsx src/test-grades.ts",
+    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/test-schedule.ts && tsx src/test-documents.ts && tsx src/test-grades.ts && tsx src/benchmark-nfr.ts"
   },
   "keywords": [],
   "author": "",
