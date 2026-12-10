@@ -1,6 +1,8 @@
 import type {
   Course,
   Assignment,
+  AssignmentStatus,
+  AssignmentPriority,
   AssignmentGroup,
   GroupMember,
   GradeRecord,
@@ -13,6 +15,9 @@ import type {
   ExtracurricularActivity,
   DrlSummary,
   ActivityCategory,
+  AppNotification,
+  NotificationListResponse,
+  ReminderSettings,
 } from '@/types/student'
 import {
   INITIAL_COURSES,
@@ -23,6 +28,13 @@ import {
   INITIAL_DRL_SUMMARY,
 } from './mock/mockData'
 import { toGradeRecord, summarize, computeCourseGrade, evaluationSemester, DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
+import {
+  DEFAULT_REMINDER_LEAD_HOURS,
+  DEFAULT_TIMEZONE,
+  formatDeadlineInTimezone,
+  parseDeadlineInput,
+  resolveTimezone,
+} from '@/lib/deadline.utils'
 import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 
 export { getSimulatedLatency, setSimulatedLatency, sleep }
@@ -34,6 +46,16 @@ interface DbSchema {
   grades: GradeRecord[]
   activities: ExtracurricularActivity[]
   drlSummary: DrlSummary
+  notifications: AppNotification[]
+  reminderSettings: ReminderSettings
+}
+
+const INITIAL_REMINDER_SETTINGS: ReminderSettings = {
+  remindersEnabled: true,
+  leadHours: [...DEFAULT_REMINDER_LEAD_HOURS],
+  remindOverdue: true,
+  remindActivities: true,
+  timezone: DEFAULT_TIMEZONE,
 }
 
 // In-memory database store (pure RAM, no localStorage persistence)
@@ -44,6 +66,8 @@ let inMemoryDb: DbSchema = {
   grades: [...INITIAL_GRADES],
   activities: [...INITIAL_ACTIVITIES],
   drlSummary: { ...INITIAL_DRL_SUMMARY },
+  notifications: [],
+  reminderSettings: { ...INITIAL_REMINDER_SETTINGS },
 }
 
 const loadDb = (): DbSchema => {
@@ -64,6 +88,8 @@ export const mockDb = {
       grades: JSON.parse(JSON.stringify(INITIAL_GRADES)),
       activities: JSON.parse(JSON.stringify(INITIAL_ACTIVITIES)),
       drlSummary: JSON.parse(JSON.stringify(INITIAL_DRL_SUMMARY)),
+      notifications: [],
+      reminderSettings: JSON.parse(JSON.stringify(INITIAL_REMINDER_SETTINGS)),
     }
     saveDb(fresh)
   },
@@ -210,8 +236,13 @@ export const mockDb = {
 
   createAssignment: (data: Omit<Assignment, 'id' | 'createdAt'>): Assignment => {
     const db = loadDb()
+    const tz = db.reminderSettings.timezone || DEFAULT_TIMEZONE
+    const parsedDue = parseDeadlineInput(data.dueDate, tz)
     const newAssignment: Assignment = {
       ...data,
+      dueDate: parsedDue ? parsedDue.toISOString() : data.dueDate,
+      timezone: tz,
+      canEdit: true,
       id: `a-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       createdAt: new Date().toISOString(),
     }
@@ -226,13 +257,39 @@ export const mockDb = {
     if (index === -1) {
       throw new Error(`Assignment with ID ${id} not found`)
     }
+    const tz = db.reminderSettings.timezone || DEFAULT_TIMEZONE
+    const nextDue =
+      updates.dueDate !== undefined
+        ? (parseDeadlineInput(updates.dueDate, tz)?.toISOString() ?? updates.dueDate)
+        : db.assignments[index].dueDate
     const updated: Assignment = {
       ...db.assignments[index],
       ...updates,
+      dueDate: nextDue,
+      timezone: tz,
     }
     db.assignments[index] = updated
     saveDb(db)
     return updated
+  },
+
+  updateAssignmentStatus: (
+    id: string,
+    patch: { status?: AssignmentStatus; priority?: AssignmentPriority; estimatedHours?: number },
+  ): Assignment => {
+    const db = loadDb()
+    const index = db.assignments.findIndex((a) => a.id === id)
+    if (index === -1) {
+      throw new Error(`Assignment with ID ${id} not found`)
+    }
+    db.assignments[index] = {
+      ...db.assignments[index],
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
+      ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+      ...(patch.estimatedHours !== undefined ? { estimatedHours: patch.estimatedHours } : {}),
+    }
+    saveDb(db)
+    return db.assignments[index]
   },
 
   toggleAssignmentStatus: (id: string): Assignment => {
@@ -269,6 +326,14 @@ export const mockDb = {
   ): AssignmentGroup => {
     const db = loadDb()
     const num = Number(String(mabt).replace(/\D/g, '')) || 1
+    if (
+      data.masv &&
+      (db.groups || []).some(
+        (g) => (g.mabt === num || String(g.mabt) === String(mabt)) && g.members?.some((m) => m.masv === data.masv),
+      )
+    ) {
+      throw new Error('Bạn đã tham gia một nhóm của bài tập này')
+    }
     const nextId = (db.groups || []).length > 0 ? Math.max(...db.groups.map((g) => g.manhom)) + 1 : 1
     const members: GroupMember[] = []
     if (data.masv) {
@@ -320,6 +385,9 @@ export const mockDb = {
     const db = loadDb()
     const group = (db.groups || []).find((g) => g.manhom === manhom)
     if (!group) throw new Error(`Group with ID ${manhom} not found`)
+    if ((db.groups || []).some((g) => g.mabt === group.mabt && g.members?.some((m) => m.masv === masv))) {
+      throw new Error('Bạn đã tham gia một nhóm của bài tập này')
+    }
     if (!group.members) group.members = []
     if (!group.members.some((m) => m.masv === masv)) {
       group.members.push({
@@ -338,6 +406,9 @@ export const mockDb = {
     const group = (db.groups || []).find((g) => g.manhom === manhom)
     if (!group || !group.members) return false
     group.members = group.members.filter((m) => m.masv !== masv)
+    if (group.members.length === 0) {
+      db.groups = db.groups.filter((g) => g.manhom !== manhom)
+    }
     saveDb(db)
     return true
   },
@@ -545,5 +616,131 @@ export const mockDb = {
   getDrlSummary: (): DrlSummary => {
     const db = loadDb()
     return db.drlSummary || INITIAL_DRL_SUMMARY
+  },
+
+  // Notifications & Reminder Settings (FR-09, FR-10)
+  getReminderSettings: (): ReminderSettings => {
+    const db = loadDb()
+    return { ...db.reminderSettings }
+  },
+
+  updateReminderSettings: (patch: Partial<ReminderSettings>): ReminderSettings => {
+    const db = loadDb()
+    db.reminderSettings = {
+      ...db.reminderSettings,
+      ...(patch.remindersEnabled !== undefined ? { remindersEnabled: patch.remindersEnabled } : {}),
+      ...(patch.remindOverdue !== undefined ? { remindOverdue: patch.remindOverdue } : {}),
+      ...(patch.remindActivities !== undefined ? { remindActivities: patch.remindActivities } : {}),
+      ...(patch.timezone !== undefined ? { timezone: resolveTimezone(patch.timezone) } : {}),
+      ...(patch.leadHours !== undefined ? { leadHours: [...new Set(patch.leadHours)].sort((a, b) => b - a) } : {}),
+      updatedAt: new Date().toISOString(),
+    }
+    saveDb(db)
+    return { ...db.reminderSettings }
+  },
+
+  getNotifications: (unreadOnly = false, nowMs = Date.now()): NotificationListResponse => {
+    const db = loadDb()
+    const settings = db.reminderSettings
+    if (settings.remindersEnabled) {
+      const sortedAsc = [...settings.leadHours].filter((h) => h > 0).sort((a, b) => a - b)
+      const nextId = () =>
+        db.notifications.length > 0 ? Math.max(...db.notifications.map((n) => n.matb)) + 1 : 1
+      const pushOnce = (entry: Omit<AppNotification, 'matb' | 'daDoc' | 'readAt' | 'createdAt'>) => {
+        if (db.notifications.some((n) => n.dedupeKey === entry.dedupeKey)) return
+        db.notifications.unshift({
+          ...entry,
+          matb: nextId(),
+          daDoc: false,
+          readAt: null,
+          createdAt: new Date(nowMs).toISOString(),
+        })
+      }
+
+      for (const a of db.assignments) {
+        if (a.status === 'completed' || !a.dueDate) continue
+        const dueMs = new Date(a.dueDate).getTime()
+        if (Number.isNaN(dueMs)) continue
+        const diffHours = (dueMs - nowMs) / 3600000
+        const formatted = formatDeadlineInTimezone(a.dueDate, settings.timezone)
+        if (diffHours < 0 && settings.remindOverdue) {
+          pushOnce({
+            loai: 'deadline_overdue',
+            tieuDe: `Quá hạn nộp: ${a.title}`,
+            noiDung: `Bài tập đã quá hạn nộp (${formatted} • ${settings.timezone}).`,
+            mabt: Number(a.id) || null,
+            mahd: null,
+            dedupeKey: `bt:${a.id}:overdue`,
+          })
+        } else if (diffHours >= 0 && sortedAsc.length > 0) {
+          const lead = sortedAsc.find((h) => diffHours <= h)
+          if (lead !== undefined) {
+            pushOnce({
+              loai: 'deadline_upcoming',
+              tieuDe: `Sắp đến hạn (${lead}h): ${a.title}`,
+              noiDung: `Hạn nộp lúc ${formatted} (${settings.timezone}).`,
+              mabt: Number(a.id) || null,
+              mahd: null,
+              dedupeKey: `bt:${a.id}:${lead}h`,
+            })
+          }
+        }
+      }
+
+      if (settings.remindActivities && sortedAsc.length > 0) {
+        for (const act of db.activities) {
+          if (!act.registered || act.attended) continue
+          const hhmm = /(\d{1,2}):(\d{2})/.exec(act.time || '')
+          const start = parseDeadlineInput(
+            `${act.date}T${hhmm ? hhmm[1].padStart(2, '0') : '08'}:${hhmm ? hhmm[2] : '00'}`,
+            DEFAULT_TIMEZONE,
+          )
+          if (!start) continue
+          const diffHours = (start.getTime() - nowMs) / 3600000
+          if (diffHours < 0) continue
+          const lead = sortedAsc.find((h) => diffHours <= h)
+          if (lead !== undefined) {
+            pushOnce({
+              loai: 'activity_upcoming',
+              tieuDe: `Hoạt động sắp diễn ra: ${act.title}`,
+              noiDung: `Diễn ra lúc ${formatDeadlineInTimezone(start, settings.timezone)} tại ${act.location}.`,
+              mabt: null,
+              mahd: act.id,
+              dedupeKey: `hd:${act.id}:${lead}h`,
+            })
+          }
+        }
+      }
+      saveDb(db)
+    }
+
+    const unreadCount = db.notifications.filter((n) => !n.daDoc).length
+    const items = unreadOnly ? db.notifications.filter((n) => !n.daDoc) : [...db.notifications]
+    return { items, unreadCount }
+  },
+
+  markNotificationRead: (matb: number): AppNotification => {
+    const db = loadDb()
+    const found = db.notifications.find((n) => n.matb === matb)
+    if (!found) throw new Error('Không tìm thấy thông báo')
+    found.daDoc = true
+    found.readAt = new Date().toISOString()
+    saveDb(db)
+    return { ...found }
+  },
+
+  markAllNotificationsRead: (): { updatedCount: number } => {
+    const db = loadDb()
+    let updatedCount = 0
+    const nowIso = new Date().toISOString()
+    for (const n of db.notifications) {
+      if (!n.daDoc) {
+        n.daDoc = true
+        n.readAt = nowIso
+        updatedCount++
+      }
+    }
+    saveDb(db)
+    return { updatedCount }
   },
 }

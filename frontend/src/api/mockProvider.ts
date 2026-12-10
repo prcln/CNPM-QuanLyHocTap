@@ -7,6 +7,8 @@ import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 import type {
   Course,
   Assignment,
+  AssignmentStatus,
+  AssignmentPriority,
   AssignmentGroup,
   GroupMember,
   GradeRecord,
@@ -19,6 +21,9 @@ import type {
   ExtracurricularActivity,
   DrlSummary,
   ActivityCategory,
+  AppNotification,
+  NotificationListResponse,
+  ReminderSettings,
 } from '@/types/student'
 
 // Import mockDb from mock layer (preserved per Guardrail G1)
@@ -34,6 +39,10 @@ export interface MockDbInterface {
   getAssignments: (filters?: AssignmentFilters) => Assignment[]
   createAssignment: (data: Omit<Assignment, 'id' | 'createdAt'>) => Assignment
   updateAssignment: (id: string, updates: Partial<Omit<Assignment, 'id' | 'createdAt'>>) => Assignment
+  updateAssignmentStatus: (
+    id: string,
+    patch: { status?: AssignmentStatus; priority?: AssignmentPriority; estimatedHours?: number },
+  ) => Assignment
   toggleAssignmentStatus: (id: string) => Assignment
   deleteAssignment: (id: string) => boolean
   getAssignmentGroups: (mabt: string | number) => AssignmentGroup[]
@@ -51,6 +60,11 @@ export interface MockDbInterface {
   getActivities: (category?: ActivityCategory | 'all', registeredOnly?: boolean) => ExtracurricularActivity[]
   toggleActivityRegistration: (id: string) => ExtracurricularActivity
   getDrlSummary: () => DrlSummary
+  getReminderSettings: () => ReminderSettings
+  updateReminderSettings: (patch: Partial<ReminderSettings>) => ReminderSettings
+  getNotifications: (unreadOnly?: boolean, nowMs?: number) => NotificationListResponse
+  markNotificationRead: (matb: number) => AppNotification
+  markAllNotificationsRead: () => { updatedCount: number }
 }
 
 const fallbackStub: MockDbInterface = {
@@ -69,6 +83,7 @@ const fallbackStub: MockDbInterface = {
   getAssignments: () => [],
   createAssignment: (d) => ({ ...d, id: String(Date.now()), createdAt: new Date().toISOString() }) as any,
   updateAssignment: (id, u) => ({ ...u, id }) as any,
+  updateAssignmentStatus: (id, p) => ({ id, ...p }) as any,
   toggleAssignmentStatus: (id) => ({ id, status: 'completed' }) as any,
   deleteAssignment: () => true,
   getAssignmentGroups: () => [],
@@ -124,6 +139,25 @@ const fallbackStub: MockDbInterface = {
     nextRankTarget: 80,
     criteriaBreakdown: [],
   }),
+  getReminderSettings: () => ({
+    remindersEnabled: true,
+    leadHours: [72, 24, 3],
+    remindOverdue: true,
+    remindActivities: true,
+    timezone: 'Asia/Ho_Chi_Minh',
+  }),
+  updateReminderSettings: (p) =>
+    ({
+      remindersEnabled: true,
+      leadHours: [72, 24, 3],
+      remindOverdue: true,
+      remindActivities: true,
+      timezone: 'Asia/Ho_Chi_Minh',
+      ...p,
+    }) as ReminderSettings,
+  getNotifications: () => ({ items: [], unreadCount: 0 }),
+  markNotificationRead: (matb) => ({ matb, daDoc: true }) as any,
+  markAllNotificationsRead: () => ({ updatedCount: 0 }),
 }
 
 export const getMockDb = (): MockDbInterface => {
