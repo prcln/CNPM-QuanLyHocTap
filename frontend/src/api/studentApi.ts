@@ -1,13 +1,12 @@
 import { getMockDb, sleep, getSimulatedLatency, setSimulatedLatency } from './mockProvider'
 import { apiClient } from './client'
-import { classApi } from './classApi'
+import { classApi, currentRole } from './classApi'
 import {
   adaptCoursesListResponse,
   adaptCourseRawToViewModel,
   adaptViewModelToCoursePayload,
   adaptGradesListResponse,
   adaptGradeRawToViewModel,
-  adaptViewModelToGradePayload,
   adaptAssignmentsListResponse,
   adaptAssignmentRawToViewModel,
   adaptViewModelToAssignmentPayload,
@@ -18,13 +17,23 @@ import type {
   AssignmentGroup,
   GroupMember,
   GradeRecord,
+  GpaResponse,
+  CpaResponse,
   StudyStats,
   CourseFilters,
   AssignmentFilters,
   ExtracurricularActivity,
   DrlSummary,
   ActivityCategory,
+  GradeScores,
 } from '@/types/student'
+import type { ApiGradeRaw } from '@/lib/adapters/gradeAdapter'
+
+const toMalh = (classId: string): number => {
+  const malh = Number(classId)
+  if (!Number.isInteger(malh)) throw new Error(`Mã lớp không hợp lệ: ${classId}`)
+  return malh
+}
 
 export const studentApi = {
   // Config & Administration
@@ -37,24 +46,24 @@ export const studentApi = {
 
   // Courses basic CRUD API (Compatible with API Contract /courses)
   courses: {
-    getAll: async (filters?: CourseFilters): Promise<Course[]> => {
+    getAll: async (filters?: CourseFilters, signal?: AbortSignal): Promise<Course[]> => {
       if (apiClient.getMode() === 'backend') {
-        if (filters?.scope !== 'catalog') return classApi.getMine(filters)
+        if (filters?.scope !== 'catalog') return classApi.getMine(filters, signal)
         const queryParams = new URLSearchParams()
         if (filters?.search) queryParams.set('search', filters.search)
         if (filters?.semester) queryParams.set('semester', filters.semester)
         const qs = queryParams.toString() ? `?${queryParams.toString()}` : ''
 
-        const res = await apiClient.request<unknown>(`/courses${qs}`)
+        const res = await apiClient.request<unknown>(`/courses${qs}`, { signal })
         return adaptCoursesListResponse(res)
       }
       await sleep()
       return getMockDb().getCourses(filters)
     },
 
-    getById: async (id: string): Promise<Course> => {
+    getById: async (id: string, signal?: AbortSignal): Promise<Course> => {
       if (apiClient.getMode() === 'backend') {
-        const res = await apiClient.request<{ data: unknown } | unknown>(`/courses/${id}`)
+        const res = await apiClient.request<{ data: unknown } | unknown>(`/courses/${id}`, { signal })
         const raw = res && typeof res === 'object' && 'data' in res ? (res as { data: unknown }).data : res
         if (raw) return adaptCourseRawToViewModel(raw as any)
         throw new Error(`Không tìm thấy môn học có ID: ${id}`)
@@ -70,6 +79,9 @@ export const studentApi = {
     create: async (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>): Promise<Course> => {
       if (apiClient.getMode() === 'backend') {
         const payload = adaptViewModelToCoursePayload(data)
+        if (currentRole() !== 'AD') {
+          return classApi.createMine(payload)
+        }
         const res = await apiClient.request<{ data: unknown } | unknown>('/courses', {
           method: 'POST',
           body: JSON.stringify(payload),
@@ -88,6 +100,9 @@ export const studentApi = {
     ): Promise<Course> => {
       if (apiClient.getMode() === 'backend') {
         const payload = adaptViewModelToCoursePayload(updates)
+        if (currentRole() !== 'AD') {
+          return classApi.updateMine(toMalh(id), payload)
+        }
         const res = await apiClient.request<{ data: unknown } | unknown>(`/courses/${id}`, {
           method: 'PUT',
           body: JSON.stringify(payload),
@@ -102,6 +117,10 @@ export const studentApi = {
 
     delete: async (id: string): Promise<{ success: boolean; id: string }> => {
       if (apiClient.getMode() === 'backend') {
+        if (currentRole() !== 'AD') {
+          await classApi.unregister(toMalh(id))
+          return { success: true, id }
+        }
         await apiClient.request(`/courses/${id}`, { method: 'DELETE' })
         return { success: true, id }
       }
@@ -273,39 +292,57 @@ export const studentApi = {
 
   // Grades API (Compatible with API Contract /students/me/grades)
   grades: {
-    getAll: async (): Promise<GradeRecord[]> => {
+    getAll: async (signal?: AbortSignal): Promise<GradeRecord[]> => {
       if (apiClient.getMode() === 'backend') {
-        const res = await apiClient.request<unknown>('/students/me/grades')
+        const res = await apiClient.request<unknown>('/students/me/grades', { signal })
         return adaptGradesListResponse(res)
       }
       await sleep()
       return getMockDb().getGrades()
     },
 
-    update: async (
-      id: string,
-      scores: {
-        diemQt?: number
-        diemCk?: number
-        attendanceScore: number
-        midtermScore: number
-        practicalScore: number
-        finalExamScore: number
-      },
-    ): Promise<GradeRecord> => {
+    getGpa: async (semester?: string, signal?: AbortSignal): Promise<GpaResponse> => {
       if (apiClient.getMode() === 'backend') {
-        const payload = adaptViewModelToGradePayload(scores)
-        const malh = Number(id.replace(/^g-/, '').replace(/^c-/, '')) || 1
-        const res = await apiClient.request<{ data: unknown } | unknown>(`/students/me/grades/${malh}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        })
-        const raw = res && typeof res === 'object' && 'data' in res ? (res as { data: unknown }).data : res
-        if (raw) return adaptGradeRawToViewModel(raw as any)
-        throw new Error(`Cập nhật điểm cho lớp ${id} thất bại`)
+        const qs = semester && semester !== 'all' ? `?semester=${encodeURIComponent(semester)}` : ''
+        const res = await apiClient.request<{ data: GpaResponse }>(`/students/me/gpa${qs}`, { signal })
+        if (res?.data) return res.data
+        throw new Error('Không thể lấy GPA học kỳ')
       }
       await sleep()
-      return getMockDb().updateGrade(id, scores)
+      return getMockDb().getGpa(semester)
+    },
+
+    getCpa: async (signal?: AbortSignal): Promise<CpaResponse> => {
+      if (apiClient.getMode() === 'backend') {
+        const res = await apiClient.request<{ data: CpaResponse }>('/students/me/cpa', { signal })
+        if (res?.data) return res.data
+        throw new Error('Không thể lấy CPA tích lũy')
+      }
+      await sleep()
+      return getMockDb().getCpa()
+    },
+
+    /** `classId` là malh; null = xóa trắng đầu điểm. */
+    update: async (classId: string, scores: GradeScores): Promise<GradeRecord> => {
+      if (apiClient.getMode() === 'backend') {
+        const res = await apiClient.request<{ data: ApiGradeRaw }>(`/students/me/grades/${toMalh(classId)}`, {
+          method: 'PUT',
+          body: JSON.stringify(scores),
+        })
+        if (res?.data) return adaptGradeRawToViewModel(res.data)
+        throw new Error(`Cập nhật điểm cho lớp ${classId} thất bại`)
+      }
+      await sleep()
+      return getMockDb().updateGrade(classId, scores)
+    },
+
+    delete: async (classId: string): Promise<void> => {
+      if (apiClient.getMode() === 'backend') {
+        await apiClient.request(`/students/me/grades/${toMalh(classId)}`, { method: 'DELETE' })
+        return
+      }
+      await sleep()
+      getMockDb().deleteGrade(classId)
     },
   },
 
