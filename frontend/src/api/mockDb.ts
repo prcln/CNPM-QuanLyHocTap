@@ -18,6 +18,8 @@ import type {
   AppNotification,
   NotificationListResponse,
   ReminderSettings,
+  StudentProfile,
+  StudentProfileUpdate,
 } from '@/types/student'
 import {
   INITIAL_COURSES,
@@ -39,7 +41,23 @@ import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 
 export { getSimulatedLatency, setSimulatedLatency, sleep }
 
+interface MockStoredProfile {
+  masv: number
+  matk: number
+  username: string
+  hoten: string
+  ngaySinh: string | null
+  gioiTinh: string
+  email: string
+  khoa: number | null
+  lop: string
+  chuongTrinh: string
+  truong: string
+  trangThai: string
+}
+
 interface DbSchema {
+  profile: MockStoredProfile
   courses: Course[]
   assignments: Assignment[]
   groups: AssignmentGroup[]
@@ -48,6 +66,21 @@ interface DbSchema {
   drlSummary: DrlSummary
   notifications: AppNotification[]
   reminderSettings: ReminderSettings
+}
+
+const INITIAL_PROFILE: MockStoredProfile = {
+  masv: 20210001,
+  matk: 3,
+  username: 'sv_20210001',
+  hoten: 'Nguyễn Văn An',
+  ngaySinh: '2003-05-15',
+  gioiTinh: 'Nam',
+  email: 'an.nv210001@sis.hust.edu.vn',
+  khoa: 66,
+  lop: 'K66 - CNPM 01',
+  chuongTrinh: 'Kỹ thuật Phần mềm (CNPM)',
+  truong: 'Trường Công nghệ Thông tin & Truyền thông',
+  trangThai: 'Đang học',
 }
 
 const INITIAL_REMINDER_SETTINGS: ReminderSettings = {
@@ -60,6 +93,7 @@ const INITIAL_REMINDER_SETTINGS: ReminderSettings = {
 
 // In-memory database store (pure RAM, no localStorage persistence)
 let inMemoryDb: DbSchema = {
+  profile: { ...INITIAL_PROFILE },
   courses: [...INITIAL_COURSES],
   assignments: [...INITIAL_ASSIGNMENTS],
   groups: [...INITIAL_ASSIGNMENT_GROUPS],
@@ -82,6 +116,7 @@ export const mockDb = {
   // Reset all to initial state
   resetAll: (): void => {
     const fresh: DbSchema = {
+      profile: JSON.parse(JSON.stringify(INITIAL_PROFILE)),
       courses: JSON.parse(JSON.stringify(INITIAL_COURSES)),
       assignments: JSON.parse(JSON.stringify(INITIAL_ASSIGNMENTS)),
       groups: JSON.parse(JSON.stringify(INITIAL_ASSIGNMENT_GROUPS)),
@@ -742,5 +777,63 @@ export const mockDb = {
     }
     saveDb(db)
     return { updatedCount }
+  },
+
+  // Student Profile (GET / PUT /students/me parity)
+  getProfile: (): StudentProfile => {
+    const db = loadDb()
+    const cpaSummary = mockDb.getCpa()
+    return {
+      ...db.profile,
+      cpa: cpaSummary.cpa,
+      gpa10: cpaSummary.gpa10,
+      totalCredits: cpaSummary.totalCredits,
+      totalAccumulatedCredits: cpaSummary.totalAccumulatedCredits,
+      failedCredits: cpaSummary.failedCredits,
+      standing: cpaSummary.standing,
+    }
+  },
+
+  updateProfile: (updates: StudentProfileUpdate): StudentProfile => {
+    const db = loadDb()
+    const next = { ...db.profile }
+
+    if (updates.hoten !== undefined) {
+      const hoten = updates.hoten.trim()
+      if (!hoten) throw new Error('Họ và tên không được để trống')
+      next.hoten = hoten
+    }
+    if (updates.ngaySinh !== undefined) {
+      const dob = updates.ngaySinh?.trim() || null
+      if (dob && (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || new Date(dob).getTime() > Date.now())) {
+        throw new Error('Ngày sinh không hợp lệ hoặc vượt quá ngày hiện tại')
+      }
+      next.ngaySinh = dob
+    }
+    if (updates.gioiTinh !== undefined) next.gioiTinh = updates.gioiTinh?.trim() ?? ''
+    if (updates.email !== undefined) {
+      const email = updates.email?.trim() ?? ''
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error('Địa chỉ email không đúng định dạng')
+      }
+      next.email = email
+    }
+    if (updates.khoa !== undefined) {
+      if (updates.khoa === null) {
+        next.khoa = null
+      } else if (!Number.isInteger(updates.khoa) || updates.khoa < 1 || updates.khoa > 150) {
+        throw new Error('Khóa phải là số nguyên từ 1 đến 150')
+      } else {
+        next.khoa = updates.khoa
+      }
+    }
+    if (updates.lop !== undefined) next.lop = updates.lop?.trim() ?? ''
+    if (updates.chuongTrinh !== undefined) next.chuongTrinh = updates.chuongTrinh?.trim() ?? ''
+    if (updates.truong !== undefined) next.truong = updates.truong?.trim() ?? ''
+    if (updates.trangThai !== undefined) next.trangThai = updates.trangThai?.trim() || 'Đang học'
+
+    db.profile = next
+    saveDb(db)
+    return mockDb.getProfile()
   },
 }

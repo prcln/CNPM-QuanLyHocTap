@@ -68,6 +68,12 @@ export const studentQueryKeys = {
     list: (unreadOnly = false) => [...studentQueryKeys.notifications.all, 'list', { unreadOnly }] as const,
     settings: () => [...studentQueryKeys.notifications.all, 'settings'] as const,
   },
+
+  // Student Profile keys
+  profile: {
+    all: ['profile'] as const,
+    me: () => [...studentQueryKeys.profile.all, 'me'] as const,
+  },
 }
 
 

@@ -24,6 +24,8 @@ import type {
   AppNotification,
   NotificationListResponse,
   ReminderSettings,
+  StudentProfile,
+  StudentProfileUpdate,
 } from '@/types/student'
 
 // Import mockDb from mock layer (preserved per Guardrail G1)
@@ -65,6 +67,8 @@ export interface MockDbInterface {
   getNotifications: (unreadOnly?: boolean, nowMs?: number) => NotificationListResponse
   markNotificationRead: (matb: number) => AppNotification
   markAllNotificationsRead: () => { updatedCount: number }
+  getProfile: () => StudentProfile
+  updateProfile: (updates: StudentProfileUpdate) => StudentProfile
 }
 
 const fallbackStub: MockDbInterface = {
@@ -158,6 +162,26 @@ const fallbackStub: MockDbInterface = {
   getNotifications: () => ({ items: [], unreadCount: 0 }),
   markNotificationRead: (matb) => ({ matb, daDoc: true }) as any,
   markAllNotificationsRead: () => ({ updatedCount: 0 }),
+  getProfile: () => ({
+    masv: 20210001,
+    username: 'sv_20210001',
+    hoten: 'Nguyễn Văn An',
+    ngaySinh: '2003-05-15',
+    gioiTinh: 'Nam',
+    email: 'an.nv210001@sis.hust.edu.vn',
+    khoa: 66,
+    lop: 'K66 - CNPM 01',
+    chuongTrinh: 'CNPM',
+    truong: 'Trường CNTT & TT',
+    trangThai: 'Đang học',
+    cpa: 0,
+    gpa10: 0,
+    totalCredits: 0,
+    totalAccumulatedCredits: 0,
+    failedCredits: 0,
+    standing: null,
+  }),
+  updateProfile: (u) => ({ masv: 20210001, username: 'sv_20210001', hoten: u.hoten ?? '', ...u }) as any,
 }
 
 export const getMockDb = (): MockDbInterface => {

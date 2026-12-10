@@ -157,7 +157,10 @@ export const authApi = {
 
   changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
     if (apiClient.getMode() !== 'backend') {
-      throw new Error('Chế độ Mock không hỗ trợ đổi mật khẩu')
+      await sleep(300)
+      if (!currentPassword.trim()) throw new Error('Vui lòng nhập mật khẩu hiện tại')
+      if (newPassword.length < 6) throw new Error('Mật khẩu mới cần ít nhất 6 ký tự')
+      return
     }
     const response = await apiClient.request<AuthLoginResponse>('/auth/change-password', {
       method: 'POST',

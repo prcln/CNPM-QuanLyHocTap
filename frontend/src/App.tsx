@@ -13,6 +13,7 @@ import { GradeTracker } from '@/components/grades/GradeTracker'
 import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
+import { ProfileSetting } from '@/components/profile/ProfileSetting'
 import { InDevelopmentNotice } from '@/components/shared/InDevelopment'
 import { useAuth } from '@/context/AuthContext'
 import { useWebMcp } from '@/hooks/useWebMcp'
@@ -46,6 +47,7 @@ export default function App() {
   }, [activeTab])
 
   const handleSelectTab = (tab: PortalTab) => {
+    setView('portal')
     setActiveTab(tab)
     syncUrl('portal', tab)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -122,6 +124,7 @@ export default function App() {
       {/* Universal Top Navbar */}
       <Navbar
         onEnterPortal={() => handleEnterPortal('overview')}
+        onNavigateProfile={() => navigate('profile')}
         isDark={isDark}
         toggleDarkMode={toggleDarkMode}
         activeView={view === 'register' ? 'login' : view}
@@ -180,8 +183,8 @@ export default function App() {
         </>
       )}
 
-      {/* View 4a: Protected Portal Route Guard */}
-      {view === 'portal' && !isAuthenticated && (
+      {/* View 4a: Protected Portal / Profile Route Guard */}
+      {(view === 'portal' || view === 'profile') && !isAuthenticated && (
         <>
           <main className="flex-1 flex items-center justify-center p-6 bg-background">
             <div className="max-w-md w-full text-center space-y-4 p-8 border border-border/80 rounded-2xl bg-card shadow-xl">
@@ -243,6 +246,25 @@ export default function App() {
                   <ExtracurricularView />
                 </>
               )}
+            </div>
+          </main>
+
+          <Footer
+            onSelectTab={(tab) => handleEnterPortal(tab)}
+            onNavigateSection={handleNavigateSection}
+          />
+        </>
+      )}
+
+      {/* View 5: Standalone Student Profile & Account Settings Page (/profile) */}
+      {view === 'profile' && isAuthenticated && (
+        <>
+          <main className="flex-1 subtle-mesh px-4 sm:px-8 pt-4 sm:pt-5 pb-10">
+            <div className="max-w-7xl mx-auto">
+              <ProfileSetting
+                onBackToPortal={() => navigate('portal', activeTab)}
+                onNavigateTab={(tab) => navigate('portal', tab)}
+              />
             </div>
           </main>
 

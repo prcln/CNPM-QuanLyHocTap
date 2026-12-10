@@ -11,6 +11,7 @@ import {
   adaptAssignmentRawToViewModel,
   adaptViewModelToAssignmentPayload,
 } from '@/lib/adapters'
+import { adaptStudentProfileRaw } from '@/lib/profile.utils'
 import type {
   Course,
   Assignment,
@@ -31,6 +32,8 @@ import type {
   AppNotification,
   NotificationListResponse,
   ReminderSettings,
+  StudentProfile,
+  StudentProfileUpdate,
 } from '@/types/student'
 import type { ApiGradeRaw } from '@/lib/adapters/gradeAdapter'
 
@@ -51,6 +54,43 @@ export const studentApi = {
   resetDatabase: async (): Promise<void> => {
     await sleep()
     getMockDb().resetAll()
+  },
+
+  // Student Profile API (GET / PUT /students/me)
+  profile: {
+    getMe: async (signal?: AbortSignal): Promise<StudentProfile> => {
+      const savedUser = localStorage.getItem('cnpm_current_user') ?? sessionStorage.getItem('cnpm_current_user')
+      const fallbackUsername = savedUser ? ((JSON.parse(savedUser) as { username?: string }).username ?? 'sv_20210001') : 'sv_20210001'
+      if (apiClient.getMode() === 'backend') {
+        const res = await apiClient.request<{ data: Record<string, unknown> }>('/students/me', { signal })
+        if (res?.data) return adaptStudentProfileRaw(res.data, fallbackUsername)
+        throw new Error('Không thể tải hồ sơ sinh viên từ máy chủ')
+      }
+      await sleep()
+      return getMockDb().getProfile()
+    },
+
+    updateMe: async (updates: StudentProfileUpdate): Promise<StudentProfile> => {
+      const savedUser = localStorage.getItem('cnpm_current_user') ?? sessionStorage.getItem('cnpm_current_user')
+      const fallbackUsername = savedUser ? ((JSON.parse(savedUser) as { username?: string }).username ?? 'sv_20210001') : 'sv_20210001'
+      if (apiClient.getMode() === 'backend') {
+        const payload = {
+          ...updates,
+          ngay_sinh: updates.ngaySinh,
+          gioi_tinh: updates.gioiTinh,
+          chuong_trinh: updates.chuongTrinh,
+          trang_thai: updates.trangThai,
+        }
+        const res = await apiClient.request<{ data: Record<string, unknown> }>('/students/me', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        })
+        if (res?.data) return adaptStudentProfileRaw(res.data, fallbackUsername)
+        throw new Error('Cập nhật hồ sơ sinh viên thất bại')
+      }
+      await sleep()
+      return getMockDb().updateProfile(updates)
+    },
   },
 
   // Courses basic CRUD API (Compatible with API Contract /courses)

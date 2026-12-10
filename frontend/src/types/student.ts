@@ -96,6 +96,39 @@ export interface ReminderSettings {
   updatedAt?: string
 }
 
+export interface StudentProfile {
+  masv: number
+  matk?: number
+  username: string
+  hoten: string
+  ngaySinh: string | null // YYYY-MM-DD
+  gioiTinh: string
+  email: string
+  khoa: number | null
+  lop: string
+  chuongTrinh: string
+  truong: string
+  trangThai: string
+  cpa: number
+  gpa10: number
+  totalCredits: number
+  totalAccumulatedCredits: number
+  failedCredits: number
+  standing: string | null
+}
+
+export interface StudentProfileUpdate {
+  hoten?: string
+  ngaySinh?: string | null
+  gioiTinh?: string | null
+  email?: string | null
+  khoa?: number | null
+  lop?: string | null
+  chuongTrinh?: string | null
+  truong?: string | null
+  trangThai?: string | null
+}
+
 export interface GroupMember {
   masv: number
   hoten: string

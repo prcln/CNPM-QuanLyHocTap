@@ -23,9 +23,10 @@ import type { PortalTab } from '@/components/portal/Sidebar'
 
 interface NavbarProps {
   onEnterPortal: () => void
+  onNavigateProfile?: () => void
   isDark: boolean
   toggleDarkMode: () => void
-  activeView: 'landing' | 'portal' | 'login'
+  activeView: 'landing' | 'portal' | 'login' | 'profile'
   onNavigateHome: () => void
   onNavigateLogin: () => void
   activeTab: PortalTab
@@ -52,6 +53,7 @@ const PORTAL_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean 
 
 export const Navbar: React.FC<NavbarProps> = ({
   onEnterPortal,
+  onNavigateProfile,
   isDark,
   toggleDarkMode,
   activeView,
@@ -133,6 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }
 
   const isPortalItemActive = (itemId: PortalTab) => {
+    if (activeView !== 'portal') return false
     if (itemId === 'grades') {
       return activeTab === 'grades' || activeTab === 'simulator'
     }
@@ -155,7 +158,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleLogoClick = () => {
     setIsProfileOpen(false)
-    if (activeView === 'portal' && isAuthenticated) {
+    if ((activeView === 'portal' || activeView === 'profile') && isAuthenticated) {
       onSelectTab('overview')
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
@@ -223,7 +226,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
         )}
 
-        {activeView === 'portal' && isAuthenticated && (
+        {(activeView === 'portal' || activeView === 'profile') && isAuthenticated && (
           <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-2xl mx-auto px-2">
             {PORTAL_NAV_ITEMS.map((item) => {
               const isActive = isPortalItemActive(item.id)
@@ -326,6 +329,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <span>{user.studentId || user.lecturerId || user.username}</span>
                       </p>
                     </div>
+
+                    {onNavigateProfile && (!user.role || user.role === 'SV') && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileOpen(false)
+                          onNavigateProfile()
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                          activeView === 'profile'
+                            ? 'bg-primary/10 text-primary font-semibold'
+                            : 'text-foreground hover:bg-accent'
+                        }`}
+                      >
+                        <User className="h-4 w-4 text-primary shrink-0" />
+                        <span>Hồ sơ & Cài đặt</span>
+                      </button>
+                    )}
 
                     {activeView !== 'portal' && (
                       <button
@@ -441,7 +463,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
       )}
 
-      {activeView === 'portal' && isAuthenticated && (
+      {(activeView === 'portal' || activeView === 'profile') && isAuthenticated && (
         <nav className="xl:hidden mx-auto max-w-7xl mt-2 rounded-full border border-border/70 bg-background/90 backdrop-blur-md px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto shadow-xs">
           {PORTAL_NAV_ITEMS.map((item) => (
             <button
