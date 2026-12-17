@@ -1,4 +1,5 @@
 import { studentRepository, StudentData } from "../repositories/student.repository.js";
+import { accountRepository } from "../repositories/account.repository.js";
 import { gradeRepository } from "../repositories/grade.repository.js";
 import { assignmentRepository } from "../repositories/assignment.repository.js";
 import { classService } from "./class.service.js";
@@ -43,12 +44,78 @@ export class StudentService {
     return studentRepository.findByMasv(masv);
   }
 
-  async createStudent(data: StudentData) {
-    return studentRepository.create(data);
+  async createStudent(data: any) {
+    if (!data.masv || isNaN(Number(data.masv)) || !data.matk || isNaN(Number(data.matk))) {
+      const err: any = new Error("Dữ liệu thiếu trường bắt buộc masv hoặc matk");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!data.hoten || typeof data.hoten !== "string" || !data.hoten.trim()) {
+      const err: any = new Error("Họ tên sinh viên không được để trống");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const masv = Number(data.masv);
+    const matk = Number(data.matk);
+
+    const isTaken = await studentRepository.isMasvTaken(masv);
+    if (isTaken) {
+      const err: any = new Error("Mã sinh viên đã tồn tại");
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const account = await accountRepository.findById(matk);
+    if (!account) {
+      const err: any = new Error("Tài khoản (matk) không tồn tại");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const existingStudent = await studentRepository.findByMatk(matk);
+    if (existingStudent) {
+      const err: any = new Error("Tài khoản đã được liên kết với một hồ sơ sinh viên khác");
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const safeData: StudentData = {
+      masv,
+      matk,
+      hoten: data.hoten.trim(),
+      gioiTinh: data.gioiTinh ?? null,
+      email: data.email ?? null,
+      chuong_trinh: data.chuong_trinh ?? null,
+      truong: data.truong ?? null,
+      lop: data.lop ?? null,
+      khoa: data.khoa ? Number(data.khoa) : null,
+      trangThai: data.trangThai ?? "Học",
+      cpa: data.cpa ?? null,
+    };
+
+    return studentRepository.create(safeData);
   }
 
-  async updateStudent(masv: number, data: Partial<StudentData>) {
-    return studentRepository.update(masv, data);
+  async updateStudent(masv: number, data: any) {
+    const existing = await studentRepository.findByMasv(masv);
+    if (!existing) {
+      return null;
+    }
+
+    const safeData: Partial<StudentData> = {};
+    if (data.hoten !== undefined) safeData.hoten = String(data.hoten).trim();
+    if (data.gioiTinh !== undefined) safeData.gioiTinh = data.gioiTinh;
+    if (data.email !== undefined) safeData.email = data.email;
+    if (data.chuong_trinh !== undefined) safeData.chuong_trinh = data.chuong_trinh;
+    if (data.truong !== undefined) safeData.truong = data.truong;
+    if (data.lop !== undefined) safeData.lop = data.lop;
+    if (data.khoa !== undefined) safeData.khoa = Number(data.khoa);
+    if (data.trangThai !== undefined) safeData.trangThai = data.trangThai;
+    if (data.cpa !== undefined) safeData.cpa = String(data.cpa);
+
+    return studentRepository.update(masv, safeData);
   }
 
   async deleteStudent(masv: number) {
