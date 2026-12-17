@@ -114,7 +114,11 @@ export class ClassRepository {
       throwIfRejectedByDb(err);
     }
     // Giống UNIQUE(malop, hoc_ky) trong CSDL, tính cả lớp đã xóa mềm
-    if (academicMemory.classes.some((c) => c.malop === data.malop && c.hocKy === data.hocKy)) {
+    const existing = academicMemory.classes.find((c) => c.malop === data.malop && c.hocKy === data.hocKy);
+    if (existing) {
+      if (existing.deletedAt) {
+        throw new AppError("Lớp học đã bị xóa và không thể tự động khôi phục.", 409);
+      }
       throw new AppError("Mã lớp đã tồn tại trong học kỳ này", 409);
     }
     const newClass: ClassData = { malh: Math.max(0, ...academicMemory.classes.map((c) => c.malh)) + 1, ...data };

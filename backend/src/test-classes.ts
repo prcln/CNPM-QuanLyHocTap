@@ -83,7 +83,15 @@ async function run() {
     const created = await call("POST", "/classes", AD, { ...cls, malhLt: 1 });
     check(created.status === 201 && created.data.malhLt === 1, "Tạo lớp BT gắn với lớp LT hợp lệ", created);
 
-    console.log("\n--- Soft delete giữ lịch sử ---");
+    console.log("\n--- Kiểm tra bảo mật và toàn vẹn dữ liệu (Issue #41) ---");
+    check((await call("PUT", "/courses/IT3040", SV1, { ten: "Hacked Course" })).status === 403, "SV không được sửa học phần dùng chung");
+    check((await call("PUT", "/classes/2", SV1, { trongsoQt: 0.9 })).status === 403, "SV không được sửa trọng số lớp học dùng chung");
+    const sv2GpaBefore = (await call("GET", "/students/me/gpa", SV2)).data.gpa4;
+    await call("POST", "/students/me/classes/4", SV1);
+    await call("DELETE", "/students/me/classes/4", SV1);
+    const sv2GpaAfter = (await call("GET", "/students/me/gpa", SV2)).data.gpa4;
+    check(sv2GpaBefore === sv2GpaAfter, "Thao tác của SV1 không làm đổi GPA/CPA của SV2");
+    check((await call("POST", "/courses", AD, { mahp: "IT3080", ten: "Recreate Deleted" })).status === 409, "Không thể tự động khôi phục học phần đã xóa mềm bằng tạo mới");
     const gradesBefore = (await call("GET", "/students/me/grades", SV2)).data.length;
     check((await call("DELETE", "/classes/1", AD)).status === 200, "AD xóa mềm lớp");
     check((await call("DELETE", "/classes/1", AD)).status === 404, "Xóa lần hai trả 404");
