@@ -17,7 +17,8 @@
     "test:classes": "tsx src/test-classes.ts",
     "test:documents": "tsx src/test-documents.ts",
     "test:ratelimit": "tsx src/test-rateLimit.ts",
-    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/test-documents.ts && tsx src/test-ratelimit.ts && tsx src/benchmark-nfr.ts"
+    "test:reminders": "tsx src/test-reminders.ts",
+    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/test-documents.ts && tsx src/test-ratelimit.ts && tsx src/test-reminders.ts && tsx src/benchmark-nfr.ts"
   },
   "keywords": [],
   "author": "",
