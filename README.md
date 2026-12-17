@@ -93,7 +93,7 @@ ALLOWED_ORIGINS="http://localhost:5173,http://localhost:3000,http://127.0.0.1:51
 RATE_LIMIT_MAX=300
 RATE_LIMIT_WINDOW_MS=900000
 ```
-> **Cơ chế Circuit Breaker**: Khi CSDL từ xa offline, hệ thống tự động ngắt kết nối và phục vụ qua High-Fidelity Fallback Store (đầy đủ tài khoản, sinh viên, học phần, điểm số HUST) trong < 2ms mà không làm gián đoạn trải nghiệm người dùng.
+> **Cơ chế Circuit Breaker**: Khi CSDL từ xa offline, hệ thống tự động ngắt kết nối và phục vụ các tác vụ đọc qua High-Fidelity Fallback Store trong < 2ms. Đối với các tác vụ ghi (write operations), hệ thống yêu cầu kết nối CSDL và trả về lỗi `503 Service Unavailable` (hoặc `409 Conflict` khi vi phạm ràng buộc) thay vì lưu tạm âm thầm vào bộ nhớ.
 
 #### Chạy Migration & Seed CSDL:
 ```bash
