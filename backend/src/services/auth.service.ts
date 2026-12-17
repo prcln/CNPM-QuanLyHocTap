@@ -14,6 +14,9 @@ import {
 import { accountRepository, AccountData } from "../repositories/account.repository.js";
 import { refreshTokenRepository, RefreshTokenRecord } from "../repositories/refreshToken.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
+import { taiKhoan, sinhVien } from "../db/schema.js";
+import { withTransaction } from "../utils/transaction.utils.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { AppError } from "../utils/response.utils.js";
 
 export interface RegisterInput {
@@ -49,25 +52,55 @@ export class AuthService {
       throw new AppError("Mã số sinh viên đã tồn tại trên hệ thống", 409);
     }
 
-    const created = await accountRepository.create({
-      username: input.username,
-      password: await hashPassword(input.password),
-      role: "SV",
-    });
+    const hashedPassword = await hashPassword(input.password);
 
     try {
-      await studentRepository.create({
-        masv: input.masv,
-        matk: created.matk,
-        hoten: input.hoten,
-        email: input.email,
-      });
-    } catch (error) {
-      await accountRepository.softDelete(created.matk);
-      throw error;
-    }
+      const createdAccount = await withTransaction(
+        async (tx) => {
+          const [acc] = await tx
+            .insert(taiKhoan)
+            .values({
+              username: input.username,
+              password: hashedPassword,
+              role: "SV",
+            })
+            .returning();
 
-    return this.issueSession(created, clientMeta);
+          await tx.insert(sinhVien).values({
+            masv: input.masv,
+            matk: acc.matk,
+            hoten: input.hoten,
+            email: input.email,
+          });
+
+          return acc as AccountData;
+        },
+        async () => {
+          const acc = await accountRepository.create({
+            username: input.username,
+            password: hashedPassword,
+            role: "SV",
+          });
+          try {
+            await studentRepository.create({
+              masv: input.masv,
+              matk: acc.matk,
+              hoten: input.hoten,
+              email: input.email,
+            });
+          } catch (err) {
+            await accountRepository.softDelete(acc.matk);
+            throw err;
+          }
+          return acc;
+        }
+      );
+
+      return this.issueSession(createdAccount, clientMeta);
+    } catch (err) {
+      throwIfRejectedByDb(err);
+      throw err;
+    }
   }
 
   /**
