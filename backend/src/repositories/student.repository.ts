@@ -1,5 +1,5 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { client, db, isDbConnected } from "../db/index.js";
 import { sinhVien, svLh, dangKyLop } from "../db/schema.js";
 import { academicMemory } from "./academic.memory.js";
 import { classRepository } from "./class.repository.js";
@@ -9,6 +9,7 @@ export interface StudentData {
   masv: number;
   matk: number;
   hoten: string;
+  ngaySinh?: string | null;
   gioiTinh?: string | null;
   email?: string | null;
   chuong_trinh?: string | null;
@@ -20,12 +21,58 @@ export interface StudentData {
   deletedAt?: Date | null;
 }
 
+const baseStudentColumns = {
+  masv: sinhVien.masv,
+  matk: sinhVien.matk,
+  hoten: sinhVien.hoten,
+  gioiTinh: sinhVien.gioiTinh,
+  email: sinhVien.email,
+  chuong_trinh: sinhVien.chuong_trinh,
+  truong: sinhVien.truong,
+  lop: sinhVien.lop,
+  khoa: sinhVien.khoa,
+  trangThai: sinhVien.trangThai,
+  cpa: sinhVien.cpa,
+  deletedAt: sinhVien.deletedAt,
+};
+
+const fullStudentColumns = {
+  ...baseStudentColumns,
+  ngaySinh: sinhVien.ngaySinh,
+};
+
+// Giữ ngaySinh tạm trên RAM nếu CSDL chưa chạy migration 0008, tránh mở circuit breaker
+const extraNgaySinh = new Map<number, string | null>([
+  [20210001, "2003-05-15"],
+  [20210002, "2003-11-20"],
+]);
+
+let ngaySinhColumnReady: boolean | null = null;
+
+async function hasNgaySinhColumn(): Promise<boolean> {
+  if (!(await isDbConnected())) return false;
+  if (ngaySinhColumnReady !== null) return ngaySinhColumnReady;
+  try {
+    const [row] = await client`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'sinh_vien' AND column_name = 'ngay_sinh'
+      ) AS ready
+    `;
+    ngaySinhColumnReady = Boolean(row?.ready);
+  } catch {
+    ngaySinhColumnReady = false;
+  }
+  return ngaySinhColumnReady;
+}
+
 // In-memory fallback
 let memoryStudents: StudentData[] = [
   {
     masv: 20210001,
     matk: 3,
     hoten: "Nguyễn Văn An",
+    ngaySinh: "2003-05-15",
     gioiTinh: "Nam",
     email: "an.nv210001@sis.hust.edu.vn",
     chuong_trinh: "CNPM",
@@ -39,6 +86,7 @@ let memoryStudents: StudentData[] = [
     masv: 20210002,
     matk: 4,
     hoten: "Trần Thị Mai",
+    ngaySinh: "2003-11-20",
     gioiTinh: "Nữ",
     email: "mai.tt210002@sis.hust.edu.vn",
     chuong_trinh: "CNPM",
@@ -53,11 +101,17 @@ let memoryStudents: StudentData[] = [
 export class StudentRepository {
   async findByMatk(matk: number): Promise<StudentData | null> {
     try {
+      const withCol = await hasNgaySinhColumn();
       const [res] = await db
-        .select()
+        .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(and(eq(sinhVien.matk, matk), isNull(sinhVien.deletedAt)));
-      if (res) return res as StudentData;
+      if (res) {
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(res.masv) ?? null),
+        };
+      }
     } catch {
       // Fallback
     }
@@ -67,11 +121,17 @@ export class StudentRepository {
 
   async findByMasv(masv: number): Promise<StudentData | null> {
     try {
+      const withCol = await hasNgaySinhColumn();
       const [res] = await db
-        .select()
+        .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(and(eq(sinhVien.masv, masv), isNull(sinhVien.deletedAt)));
-      if (res) return res as StudentData;
+      if (res) {
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(res.masv) ?? null),
+        };
+      }
     } catch {
       // Fallback
     }
@@ -111,14 +171,21 @@ export class StudentRepository {
         .from(sinhVien)
         .where(whereClause);
 
+      const withCol = await hasNgaySinhColumn();
       const items = await db
-        .select()
+        .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(whereClause)
         .limit(limit)
         .offset(offset);
 
-      return { items: items as StudentData[], total: Number(totalRec?.total || 0) };
+      return {
+        items: items.map((item) => ({
+          ...(item as StudentData),
+          ngaySinh: withCol ? (item as StudentData).ngaySinh ?? null : (extraNgaySinh.get(item.masv) ?? null),
+        })),
+        total: Number(totalRec?.total || 0),
+      };
     } catch {
       // Fallback
     }
@@ -135,8 +202,20 @@ export class StudentRepository {
 
   async create(data: StudentData): Promise<StudentData> {
     try {
-      const [res] = await db.insert(sinhVien).values(data as any).returning();
-      if (res) return res as StudentData;
+      const withCol = await hasNgaySinhColumn();
+      const { ngaySinh, ...rest } = data;
+      const payload = withCol ? data : rest;
+      const [res] = await db
+        .insert(sinhVien)
+        .values(payload as any)
+        .returning(withCol ? fullStudentColumns : baseStudentColumns);
+      if (res) {
+        if (!withCol && ngaySinh !== undefined) extraNgaySinh.set(res.masv, ngaySinh ?? null);
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (ngaySinh ?? null),
+        };
+      }
     } catch {
       // Fallback
     }
@@ -146,12 +225,26 @@ export class StudentRepository {
 
   async update(masv: number, data: Partial<StudentData>): Promise<StudentData | null> {
     try {
+      const withCol = await hasNgaySinhColumn();
+      const { ngaySinh, ...rest } = data;
+      if (!withCol && ngaySinh !== undefined) {
+        extraNgaySinh.set(masv, ngaySinh ?? null);
+      }
+      const dbPatch = withCol ? data : rest;
+      if (Object.keys(dbPatch).length === 0) {
+        return this.findByMasv(masv);
+      }
       const [res] = await db
         .update(sinhVien)
-        .set(data as any)
+        .set(dbPatch as any)
         .where(eq(sinhVien.masv, masv))
-        .returning();
-      if (res) return res as StudentData;
+        .returning(withCol ? fullStudentColumns : baseStudentColumns);
+      if (res) {
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(masv) ?? null),
+        };
+      }
     } catch {
       // Fallback
     }

@@ -71,6 +71,7 @@ export const sinhVien = pgTable("sinh_vien", {
   masv: integer("masv").primaryKey(), // MSSV (ví dụ: 20210001)
   matk: integer("matk").notNull().unique().references(() => taiKhoan.matk, { onDelete: "cascade" }),
   hoten: varchar("hoten", { length: 255 }).notNull(),
+  ngaySinh: date("ngay_sinh", { mode: "string" }),
   gioiTinh: varchar("gioi_tinh", { length: 15 }).default("Nam"), // Đồng bộ varchar(15) theo Phase 1.1
   email: varchar("email", { length: 255 }),
   chuong_trinh: varchar("chuong_trinh", { length: 255 }).default("Chuẩn"),
@@ -164,6 +165,13 @@ export const dangKyLop = pgTable("dang_ky_lop", {
 // 4. Module Lịch Học & Tiết Học
 // =========================================================================
 
+// Mốc ngày của học kỳ: ngayBatDau là Thứ Hai của tuần 1 (giờ Việt Nam)
+export const kyHoc = pgTable("hoc_ky", {
+  hocKy: char("hoc_ky", { length: 5 }).primaryKey(),
+  ngayBatDau: date("ngay_bat_dau", { mode: "string" }).notNull(),
+  soTuan: integer("so_tuan").notNull().default(20),
+});
+
 export const tietHoc = pgTable("tiet_hoc", {
   tietHocSo: integer("tiet_hoc_so").primaryKey(), // 1, 2, ..., 12
   startTime: time("start_time").notNull(),
@@ -202,12 +210,14 @@ export const diem = pgTable(
     malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
     diemQt: decimal("diem_qt", { precision: 4, scale: 2 }), // Quá trình (hệ 10)
     diemCk: decimal("diem_ck", { precision: 4, scale: 2 }), // Cuối kỳ (hệ 10)
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("idx_diem_masv_malh").on(t.masv, t.malh)]
 );
 
 // =========================================================================
-// 6. Module Bài Tập & Chia Nhóm
+// 6. Module Bài Tập, Chia Nhóm & Nhắc Nhở Thông Báo
 // =========================================================================
 
 export const baiTap = pgTable("bai_tap", {
@@ -215,15 +225,36 @@ export const baiTap = pgTable("bai_tap", {
   malh: integer("malh").notNull().references(() => lopHoc.malh, { onDelete: "restrict" }),
   loai: varchar("loai", { length: 255 }).default("Bài tập lớn"),
   noiDung: text("noi_dung"),
-  deadline: timestamp("deadline"),
-  deletedAt: timestamp("deleted_at"),
+  deadline: timestamp("deadline", { withTimezone: true }),
+  nguoiTao: integer("nguoi_tao").references(() => taiKhoan.matk, { onDelete: "set null" }),
+  mucDoUuTienMacDinh: varchar("muc_do_uu_tien_mac_dinh", { length: 20 }).notNull().default("medium"),
+  soGioDuKienMacDinh: numeric("so_gio_du_kien_mac_dinh", { precision: 5, scale: 2 }).notNull().default("3.00"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
+
+export const baiTapSinhVien = pgTable(
+  "bai_tap_sinh_vien",
+  {
+    mabt: integer("mabt").notNull().references(() => baiTap.mabt, { onDelete: "cascade" }),
+    masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
+    trangThai: varchar("trang_thai", { length: 20 }).notNull().default("pending"), // pending, in_progress, completed
+    mucDoUuTien: varchar("muc_do_uu_tien", { length: 20 }).notNull().default("medium"), // low, medium, high
+    soGioDuKien: numeric("so_gio_du_kien", { precision: 5, scale: 2 }).notNull().default("3.00"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.mabt, t.masv] })]
+);
 
 export const nhom = pgTable("nhom", {
   manhom: serial("manhom").primaryKey(),
   mabt: integer("mabt").notNull().references(() => baiTap.mabt, { onDelete: "cascade" }),
   deTai: text("de_tai"),
-  deletedAt: timestamp("deleted_at"),
+  nguoiTao: integer("nguoi_tao").references(() => taiKhoan.matk, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 export const nhomSv = pgTable(
@@ -233,6 +264,34 @@ export const nhomSv = pgTable(
     masv: integer("masv").notNull().references(() => sinhVien.masv, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.manhom, t.masv] })]
+);
+
+export const cauHinhNhacNho = pgTable("cau_hinh_nhac_nho", {
+  matk: integer("matk").primaryKey().references(() => taiKhoan.matk, { onDelete: "cascade" }),
+  batNhacNho: boolean("bat_nhac_nho").notNull().default(true),
+  mocNhacGio: integer("moc_nhac_gio").array().notNull().default([72, 24, 3]),
+  nhacQuaHan: boolean("nhac_qua_han").notNull().default(true),
+  nhacHoatDong: boolean("nhac_hoat_dong").notNull().default(true),
+  timezone: varchar("timezone", { length: 64 }).notNull().default("Asia/Ho_Chi_Minh"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const thongBao = pgTable(
+  "thong_bao",
+  {
+    matb: serial("matb").primaryKey(),
+    matk: integer("matk").notNull().references(() => taiKhoan.matk, { onDelete: "cascade" }),
+    loai: varchar("loai", { length: 30 }).notNull(), // deadline_upcoming, deadline_overdue, activity_upcoming
+    tieuDe: varchar("tieu_de", { length: 255 }).notNull(),
+    noiDung: text("noi_dung").notNull().default(""),
+    mabt: integer("mabt").references(() => baiTap.mabt, { onDelete: "set null" }),
+    mahd: varchar("mahd", { length: 20 }).references(() => hoatDong.mahd, { onDelete: "set null" }),
+    dedupeKey: varchar("dedupe_key", { length: 160 }).notNull(),
+    daDoc: boolean("da_doc").notNull().default(false),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("idx_thong_bao_matk_dedupe").on(t.matk, t.dedupeKey)]
 );
 
 // =========================================================================

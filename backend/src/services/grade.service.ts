@@ -1,48 +1,16 @@
-import { gradeRepository, GradeItem } from "../repositories/grade.repository.js";
-
-export function computeHustScore(diemQtStr: string | null, diemCkStr: string | null, trongsoQtStr: string | null = "0.40") {
-  const qt = Math.max(0, Math.min(10, Number(diemQtStr) || 0));
-  const ck = Math.max(0, Math.min(10, Number(diemCkStr) || 0));
-  const wQt = Math.max(0, Math.min(1, Number(trongsoQtStr) || 0.40));
-  const wCk = Math.round((1 - wQt) * 100) / 100;
-
-  const raw10 = qt * wQt + ck * wCk;
-  const diemHpSo = Math.round(raw10 * 10) / 10;
-
-  let diemChu = "F";
-  let diemHp4 = 0.0;
-
-  if (ck < 3.0) {
-    diemChu = "F";
-    diemHp4 = 0.0;
-  } else if (diemHpSo >= 9.0) {
-    diemChu = "A+";
-    diemHp4 = 4.0;
-  } else if (diemHpSo >= 8.5) {
-    diemChu = "A";
-    diemHp4 = 3.7;
-  } else if (diemHpSo >= 8.0) {
-    diemChu = "B+";
-    diemHp4 = 3.5;
-  } else if (diemHpSo >= 7.0) {
-    diemChu = "B";
-    diemHp4 = 3.0;
-  } else if (diemHpSo >= 6.5) {
-    diemChu = "C+";
-    diemHp4 = 2.5;
-  } else if (diemHpSo >= 5.5) {
-    diemChu = "C";
-    diemHp4 = 2.0;
-  } else if (diemHpSo >= 5.0) {
-    diemChu = "D+";
-    diemHp4 = 1.5;
-  } else if (diemHpSo >= 4.0) {
-    diemChu = "D";
-    diemHp4 = 1.0;
-  }
-
-  return { diemHpSo, diemHp4, diemChu };
-}
+import { gradeRepository, GradeItem, GradeWrite } from "../repositories/grade.repository.js";
+import { classRepository } from "../repositories/class.repository.js";
+import { AppError } from "../utils/response.utils.js";
+import {
+  computeCourseGrade,
+  evaluationSemester,
+  isValidScore,
+  summarize,
+  AcademicSummary,
+  Attempt,
+  DEFAULT_PROCESS_WEIGHT,
+  SCORE_STEP,
+} from "../shared/grading.js";
 
 export interface HypotheticalGradeInput {
   malh?: number;
@@ -51,236 +19,225 @@ export interface HypotheticalGradeInput {
   hocKy?: string;
   tinChi?: number;
   trongsoQt?: number;
-  diemQt: number;
-  diemCk: number;
+  diemQt?: number | null;
+  diemCk?: number | null;
   included?: boolean;
   isCustom?: boolean;
 }
 
+const toScore = (value: string | null) => (value === null ? null : Number(value));
+const toWeight = (value: string | number | null | undefined) =>
+  value === null || value === undefined ? DEFAULT_PROCESS_WEIGHT : Number(value);
+
+const toIso = (value: Date | string | undefined) =>
+  value instanceof Date ? value.toISOString() : value;
+
+/** Dòng điểm trả cho client: điểm học phần luôn do server tính. */
+export function toGradeView(row: GradeItem) {
+  const diemQt = toScore(row.diemQt);
+  const diemCk = toScore(row.diemCk);
+  const grade = computeCourseGrade(diemQt, diemCk, toWeight(row.trongsoQt));
+  return {
+    ...row,
+    diemQt,
+    diemCk,
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
+    diemHpSo: grade.score10,
+    diemHp4: grade.gpa4,
+    diemChu: grade.letter,
+    dat: grade.passed,
+  };
+}
+
+interface TranscriptItem extends Attempt {
+  malh?: number;
+  tenHocPhan: string;
+  hocKy: string;
+  diemQt: number | null;
+  diemCk: number | null;
+  trongsoQt: number;
+}
+
+const toTranscriptItem = (row: GradeItem): TranscriptItem => {
+  const diemQt = toScore(row.diemQt);
+  const diemCk = toScore(row.diemCk);
+  const trongsoQt = toWeight(row.trongsoQt);
+  return {
+    malh: row.malh,
+    mahp: row.mahp ?? "",
+    tenHocPhan: row.tenHocPhan ?? "",
+    hocKy: row.hocKy ?? "",
+    credits: Number(row.tinChi ?? 0),
+    diemQt,
+    diemCk,
+    trongsoQt,
+    grade: computeCourseGrade(diemQt, diemCk, trongsoQt),
+  };
+};
+
+const inSemester = <T extends { hocKy: string }>(items: T[], semester?: string) =>
+  semester ? items.filter((i) => evaluationSemester(i.hocKy) === evaluationSemester(semester)) : items;
+
+/** Kỳ đánh giá có học phần đủ điểm, cũ trước mới sau. */
+const gradedSemesters = (items: TranscriptItem[]) =>
+  [...new Set(items.filter((i) => i.grade.score10 !== null && i.hocKy).map((i) => evaluationSemester(i.hocKy)))].sort();
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+const compare = (actual: AcademicSummary, simulated: AcademicSummary) => ({
+  actual4: actual.gpa4,
+  simulated4: simulated.gpa4,
+  delta4: round2(simulated.gpa4 - actual.gpa4),
+  actual10: actual.gpa10,
+  simulated10: simulated.gpa10,
+  delta10: round2(simulated.gpa10 - actual.gpa10),
+});
+
+const assertScore = (value: unknown, field: string) => {
+  if (value === undefined || value === null || isValidScore(value)) return;
+  throw new AppError(`${field} phải là số từ 0 đến 10, bước ${SCORE_STEP}`, 400);
+};
+
 export class GradeService {
-  async getStudentGrades(masv: number, malh?: number) {
-    const list = await gradeRepository.getGradesByStudent(masv, malh);
-    return list.map((g) => {
-      const calc = computeHustScore(g.diemQt, g.diemCk, g.trongsoQt);
-      return {
-        ...g,
-        diemQt: g.diemQt ? Number(g.diemQt) : null,
-        diemCk: g.diemCk ? Number(g.diemCk) : null,
-        diemHpSo: calc.diemHpSo,
-        diemHp4: calc.diemHp4,
-        diemChu: calc.diemChu,
-      };
-    });
+  async getStudentGrades(masv: number) {
+    return (await gradeRepository.getGradesByStudent(masv)).map(toGradeView);
   }
 
+  async getStudentGradeInClass(malh: number, masv: number) {
+    const row = await gradeRepository.getGradeByClassAndStudent(malh, masv);
+    return row ? toGradeView(row) : null;
+  }
+
+  async upsertGrade(data: GradeWrite) {
+    if (!Number.isInteger(data.malh) || !Number.isInteger(data.masv)) {
+      throw new AppError("Thiếu hoặc sai mã lớp / mã sinh viên", 400);
+    }
+    if (data.diemQt === undefined && data.diemCk === undefined) {
+      throw new AppError("Cần gửi ít nhất một trong hai: diemQt, diemCk", 400);
+    }
+    assertScore(data.diemQt, "Điểm quá trình");
+    assertScore(data.diemCk, "Điểm cuối kỳ");
+
+    // Chỉ ghi điểm cho thành viên của lớp, hoặc sửa dòng điểm đã có (sinh viên đã rời lớp)
+    const enrolled = (await classRepository.findIdsByStudent(data.masv)).includes(data.malh);
+    if (!enrolled && !(await gradeRepository.getGradeByClassAndStudent(data.malh, data.masv))) {
+      throw new AppError("Sinh viên không thuộc lớp học này", 403);
+    }
+    return toGradeView(await gradeRepository.upsertGrade(data));
+  }
+
+  async deleteGrade(malh: number, masv: number) {
+    if (!(await gradeRepository.deleteGrade(malh, masv))) {
+      throw new AppError("Không có điểm để xóa", 404);
+    }
+  }
+
+  /** GPA một kỳ (mặc định: kỳ gần nhất có điểm) kèm danh sách GPA từng kỳ. */
+  async getGpa(masv: number, semester?: string) {
+    const items = (await gradeRepository.getGradesByStudent(masv)).map(toTranscriptItem);
+    const semesters = gradedSemesters(items).map((hocKy) => ({
+      semester: hocKy,
+      ...summarize(inSemester(items, hocKy)),
+    }));
+    const selected = semester ? evaluationSemester(semester) : (semesters.at(-1)?.semester ?? null);
+    const scoped = selected ? inSemester(items, selected) : [];
+    return { semester: selected, ...summarize(scoped), semesters };
+  }
+
+  async getCpa(masv: number) {
+    const items = (await gradeRepository.getGradesByStudent(masv)).map(toTranscriptItem);
+    const total = summarize(items);
+    return {
+      masv,
+      cpa: total.gpa4,
+      gpa10: total.gpa10,
+      totalCredits: total.totalCredits,
+      totalAccumulatedCredits: total.passedCredits,
+      failedCredits: total.failedCredits,
+      standing: total.standing,
+    };
+  }
+
+  /** FR-06: chỉ đọc, không ghi điểm giả định vào bất kỳ đâu. */
   async simulateStudentGrades(
     masv: number,
-    payload: {
-      semester?: string;
-      hypotheticalGrades?: HypotheticalGradeInput[];
-    }
+    payload: { semester?: string; hypotheticalGrades?: HypotheticalGradeInput[] },
   ) {
-    // Read-only fetch: strictly never persists hypothetical changes to DB or memory store
-    const realGrades = await gradeRepository.getGradesByStudent(masv);
-    const overrides = payload.hypotheticalGrades || [];
-    const selectedSemester = payload.semester && payload.semester !== "all" ? payload.semester : undefined;
-
-    const getStanding = (gpa4: number) => {
-      if (gpa4 >= 3.6) return "Xuất sắc";
-      if (gpa4 >= 3.2) return "Giỏi";
-      if (gpa4 >= 2.5) return "Khá";
-      if (gpa4 >= 2.0) return "Trung bình";
-      return "Yếu";
-    };
-
-    const computeAggregate = (
-      items: Array<{ credits: number; diemHpSo: number; diemHp4: number; diemCk: number; hocKy: string }>,
-      semFilter?: string
-    ) => {
-      const scoped = semFilter ? items.filter((item) => item.hocKy === semFilter) : items;
-      let totalCredits = 0;
-      let passedCredits = 0;
-      let weighted10 = 0;
-      let weighted4 = 0;
-
-      for (const item of scoped) {
-        const c = Math.max(0, Number(item.credits) || 0);
-        if (c <= 0) continue;
-        totalCredits += c;
-        weighted10 += item.diemHpSo * c;
-        weighted4 += item.diemHp4 * c;
-        if (item.diemHpSo >= 4.0 && item.diemCk >= 3.0) {
-          passedCredits += c;
+    const overrides = payload.hypotheticalGrades ?? [];
+    for (const o of overrides) {
+      for (const value of [o.diemQt, o.diemCk]) {
+        if (value !== undefined && value !== null && !(typeof value === "number" && value >= 0 && value <= 10)) {
+          throw new AppError("Điểm giả định phải là số từ 0 đến 10", 400);
         }
       }
+    }
+    const semester = payload.semester && payload.semester !== "all" ? payload.semester : undefined;
+    const actual = (await gradeRepository.getGradesByStudent(masv)).map(toTranscriptItem);
 
-      const avg10 = totalCredits > 0 ? Math.round((weighted10 / totalCredits) * 100) / 100 : 0;
-      const avg4 = totalCredits > 0 ? Math.round((weighted4 / totalCredits) * 100) / 100 : 0;
-      return { totalCredits, passedCredits, avg10, avg4, standing: getStanding(avg4) };
+    const apply = (base: TranscriptItem, o: HypotheticalGradeInput) => {
+      const diemQt = o.diemQt !== undefined ? o.diemQt : base.diemQt;
+      const diemCk = o.diemCk !== undefined ? o.diemCk : base.diemCk;
+      const trongsoQt = o.trongsoQt !== undefined ? Number(o.trongsoQt) : base.trongsoQt;
+      return {
+        ...base,
+        credits: o.tinChi !== undefined ? Number(o.tinChi) : base.credits,
+        diemQt,
+        diemCk,
+        trongsoQt,
+        grade: computeCourseGrade(diemQt, diemCk, trongsoQt),
+      };
     };
 
-    const actualItems = realGrades.map((g) => {
-      const calc = computeHustScore(g.diemQt, g.diemCk, g.trongsoQt);
-      return {
-        malh: g.malh,
-        mahp: g.mahp || "",
-        tenHocPhan: g.tenHocPhan || "",
-        hocKy: g.hocKy || "20261",
-        credits: Number(g.tinChi || 3),
-        diemQt: Number(g.diemQt || 0),
-        diemCk: Number(g.diemCk || 0),
-        trongsoQt: Number(g.trongsoQt || 0.4),
-        diemHpSo: calc.diemHpSo,
-        diemHp4: calc.diemHp4,
-        diemChu: calc.diemChu,
-      };
-    });
-
-    const simulatedItems: Array<{
-      malh?: number;
-      mahp: string;
-      tenHocPhan: string;
-      hocKy: string;
-      credits: number;
-      diemQt: number;
-      diemCk: number;
-      trongsoQt: number;
-      diemHpSo: number;
-      diemHp4: number;
-      diemChu: string;
-      isModified: boolean;
-      isCustom: boolean;
-    }> = [];
-
-    for (const base of actualItems) {
-      const ov = overrides.find(
-        (o) => !o.isCustom && ((o.malh !== undefined && Number(o.malh) === base.malh) || (o.mahp && o.mahp === base.mahp))
+    const simulated: (TranscriptItem & { isModified: boolean; isCustom: boolean })[] = [];
+    for (const base of actual) {
+      // Ưu tiên malh: các lần học lại có cùng mahp nhưng khác lớp
+      const o = overrides.find(
+        (x) => !x.isCustom && (x.malh !== undefined ? Number(x.malh) === base.malh : x.mahp === base.mahp),
       );
-      if (ov && ov.included === false) {
-        continue;
-      }
-      if (ov) {
-        const wQt = ov.trongsoQt !== undefined ? ov.trongsoQt : base.trongsoQt;
-        const calc = computeHustScore(String(ov.diemQt), String(ov.diemCk), String(wQt));
-        simulatedItems.push({
-          ...base,
-          credits: ov.tinChi !== undefined ? Number(ov.tinChi) : base.credits,
-          diemQt: Number(ov.diemQt),
-          diemCk: Number(ov.diemCk),
-          trongsoQt: Number(wQt),
-          diemHpSo: calc.diemHpSo,
-          diemHp4: calc.diemHp4,
-          diemChu: calc.diemChu,
-          isModified: true,
-          isCustom: false,
-        });
-      } else {
-        simulatedItems.push({
-          ...base,
-          isModified: false,
-          isCustom: false,
-        });
-      }
+      if (o?.included === false) continue;
+      simulated.push({ ...(o ? apply(base, o) : base), isModified: Boolean(o), isCustom: false });
+    }
+    for (const o of overrides.filter((x) => x.isCustom && x.included !== false)) {
+      const blank: TranscriptItem = {
+        mahp: o.mahp || `GIADINH-${simulated.length}`,
+        tenHocPhan: o.tenHocPhan || "Học phần giả định",
+        hocKy: o.hocKy || semester || "",
+        credits: 3,
+        diemQt: null,
+        diemCk: null,
+        trongsoQt: DEFAULT_PROCESS_WEIGHT,
+        grade: computeCourseGrade(null, null),
+      };
+      simulated.push({ ...apply(blank, o), isModified: true, isCustom: true });
     }
 
-    for (const custom of overrides.filter((o) => o.isCustom && o.included !== false)) {
-      const wQt = custom.trongsoQt !== undefined ? custom.trongsoQt : 0.4;
-      const calc = computeHustScore(String(custom.diemQt), String(custom.diemCk), String(wQt));
-      simulatedItems.push({
-        mahp: custom.mahp || "CUSTOM",
-        tenHocPhan: custom.tenHocPhan || "Học phần giả định",
-        hocKy: custom.hocKy || selectedSemester || "20261",
-        credits: Number(custom.tinChi || 3),
-        diemQt: Number(custom.diemQt || 0),
-        diemCk: Number(custom.diemCk || 0),
-        trongsoQt: Number(wQt),
-        diemHpSo: calc.diemHpSo,
-        diemHp4: calc.diemHp4,
-        diemChu: calc.diemChu,
-        isModified: true,
-        isCustom: true,
-      });
-    }
-
-    const actualGpa = computeAggregate(actualItems, selectedSemester);
-    const simulatedGpa = computeAggregate(simulatedItems, selectedSemester);
-    const actualCpa = computeAggregate(actualItems);
-    const simulatedCpa = computeAggregate(simulatedItems);
+    const actualCpa = summarize(actual);
+    const simulatedCpa = summarize(simulated);
+    const simulatedGpa = summarize(inSemester(simulated, semester));
 
     return {
       persisted: false,
-      semester: selectedSemester || "all",
+      semester: semester ?? "all",
       gpa: {
-        actual4: actualGpa.avg4,
-        simulated4: simulatedGpa.avg4,
-        delta4: Math.round((simulatedGpa.avg4 - actualGpa.avg4) * 100) / 100,
-        actual10: actualGpa.avg10,
-        simulated10: simulatedGpa.avg10,
-        delta10: Math.round((simulatedGpa.avg10 - actualGpa.avg10) * 100) / 100,
+        ...compare(summarize(inSemester(actual, semester)), simulatedGpa),
         credits: simulatedGpa.totalCredits,
       },
       cpa: {
-        actual4: actualCpa.avg4,
-        simulated4: simulatedCpa.avg4,
-        delta4: Math.round((simulatedCpa.avg4 - actualCpa.avg4) * 100) / 100,
-        actual10: actualCpa.avg10,
-        simulated10: simulatedCpa.avg10,
-        delta10: Math.round((simulatedCpa.avg10 - actualCpa.avg10) * 100) / 100,
+        ...compare(actualCpa, simulatedCpa),
         actualPassedCredits: actualCpa.passedCredits,
         simulatedPassedCredits: simulatedCpa.passedCredits,
         actualStanding: actualCpa.standing,
         simulatedStanding: simulatedCpa.standing,
       },
-      items: simulatedItems,
+      items: simulated.map(({ grade, ...item }) => ({
+        ...item,
+        diemHpSo: grade.score10,
+        diemHp4: grade.gpa4,
+        diemChu: grade.letter,
+      })),
     };
-  }
-
-  async getClassGrades(malh: number) {
-    const list = await gradeRepository.getGradesByClass(malh);
-    return list.map((g) => {
-      const calc = computeHustScore(g.diemQt, g.diemCk, g.trongsoQt);
-      return {
-        ...g,
-        diemQt: g.diemQt ? Number(g.diemQt) : null,
-        diemCk: g.diemCk ? Number(g.diemCk) : null,
-        diemHpSo: calc.diemHpSo,
-        diemHp4: calc.diemHp4,
-        diemChu: calc.diemChu,
-      };
-    });
-  }
-
-  async getStudentGradeInClass(malh: number, masv: number) {
-    const g = await gradeRepository.getGradeByClassAndStudent(malh, masv);
-    if (!g) return null;
-    const calc = computeHustScore(g.diemQt, g.diemCk, g.trongsoQt);
-    return {
-      ...g,
-      diemQt: g.diemQt ? Number(g.diemQt) : null,
-      diemCk: g.diemCk ? Number(g.diemCk) : null,
-      diemHpSo: calc.diemHpSo,
-      diemHp4: calc.diemHp4,
-      diemChu: calc.diemChu,
-    };
-  }
-
-  async upsertGrade(data: { masv: number; malh: number; diemQt?: number; diemCk?: number }) {
-    const res = await gradeRepository.upsertGrade(data);
-    const calc = computeHustScore(res.diemQt, res.diemCk, res.trongsoQt);
-    return {
-      ...res,
-      diemQt: res.diemQt ? Number(res.diemQt) : null,
-      diemCk: res.diemCk ? Number(res.diemCk) : null,
-      diemHpSo: calc.diemHpSo,
-      diemHp4: calc.diemHp4,
-      diemChu: calc.diemChu,
-    };
-  }
-
-  async deleteGrade(malh: number, masv: number) {
-    return gradeRepository.deleteGrade(malh, masv);
   }
 }
 
 export const gradeService = new GradeService();
-

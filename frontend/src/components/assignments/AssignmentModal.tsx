@@ -1,8 +1,14 @@
-import { useState, useEffect } from 'react'
-import { X, CheckSquare, Edit3 } from 'lucide-react'
+import { useState } from 'react'
+import { X, CheckSquare, Edit3, Globe2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCourses } from '@/hooks/useCourses'
+import { useReminderSettings } from '@/hooks/useNotifications'
+import {
+  DEFAULT_TIMEZONE,
+  parseDeadlineInput,
+  toDatetimeLocalInTimezone,
+} from '@/lib/deadline.utils'
 import type { Assignment, AssignmentPriority, AssignmentStatus } from '@/types/student'
 
 interface AssignmentModalProps {
@@ -13,62 +19,55 @@ interface AssignmentModalProps {
   isSubmitting?: boolean
 }
 
-export function AssignmentModal({
-  isOpen,
+export function AssignmentModal(props: AssignmentModalProps) {
+  if (!props.isOpen) return null
+  // Guardrail 6: dùng key để khởi tạo state theo bài tập đang mở, không gọi setState đồng bộ trong useEffect
+  return <AssignmentModalForm key={props.initialData?.id ?? 'new'} {...props} />
+}
+
+function defaultDueInTimezone(timezone: string): string {
+  const fiveDaysAhead = new Date(Date.now() + 5 * 86400000)
+  const local = toDatetimeLocalInTimezone(fiveDaysAhead, timezone)
+  return local ? `${local.slice(0, 10)}T23:59` : ''
+}
+
+function AssignmentModalForm({
   onClose,
   onSubmit,
   initialData,
   isSubmitting = false,
 }: AssignmentModalProps) {
   const { data: courses } = useCourses()
-  const [classId, setCourseId] = useState('')
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [dueDate, setDueDate] = useState('')
-  const [priority, setPriority] = useState<AssignmentPriority>('medium')
-  const [status, setStatus] = useState<AssignmentStatus>('pending')
-  const [estimatedHours, setEstimatedHours] = useState<number>(3)
+  const { data: reminderSettings } = useReminderSettings()
+  const timezone = reminderSettings?.timezone ?? DEFAULT_TIMEZONE
 
-  useEffect(() => {
-    if (initialData) {
-      setCourseId(initialData.classId)
-      setTitle(initialData.title)
-      setDescription(initialData.description || '')
-      // Format to YYYY-MM-DDTHH:mm for datetime-local input
-      const dateVal = initialData.dueDate.includes('T')
-        ? initialData.dueDate.substring(0, 16)
-        : `${initialData.dueDate}T23:59`
-      setDueDate(dateVal)
-      setPriority(initialData.priority)
-      setStatus(initialData.status)
-      setEstimatedHours(initialData.estimatedHours || 2)
-    } else {
-      if (courses && courses.length > 0) {
-        setCourseId(courses[0].id)
-      }
-      setTitle('')
-      setDescription('')
-      // Default to 5 days from now
-      const nextWeek = new Date()
-      nextWeek.setDate(nextWeek.getDate() + 5)
-      setDueDate(`${nextWeek.toISOString().split('T')[0]}T23:59`)
-      setPriority('medium')
-      setStatus('pending')
-      setEstimatedHours(3)
-    }
-  }, [initialData, isOpen, courses])
+  const [classId, setClassId] = useState(initialData?.classId || courses?.[0]?.id || '')
+  const [title, setTitle] = useState(initialData?.title ?? '')
+  const [description, setDescription] = useState(initialData?.description ?? '')
+  const [dueDate, setDueDate] = useState(() =>
+    initialData?.dueDate
+      ? toDatetimeLocalInTimezone(initialData.dueDate, timezone)
+      : defaultDueInTimezone(timezone),
+  )
+  const [priority, setPriority] = useState<AssignmentPriority>(initialData?.priority ?? 'medium')
+  const [status, setStatus] = useState<AssignmentStatus>(initialData?.status ?? 'pending')
+  const [estimatedHours, setEstimatedHours] = useState<number>(initialData?.estimatedHours ?? 3)
 
-  if (!isOpen) return null
+  const selectedClassId = classId || courses?.[0]?.id || ''
+  const hasClasses = Boolean(courses && courses.length > 0)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !classId) return
+    if (!title.trim() || !selectedClassId) return
+
+    const parsedUtc = parseDeadlineInput(dueDate, timezone)
 
     onSubmit({
-      classId,
+      classId: selectedClassId,
       title: title.trim(),
       description: description.trim(),
-      dueDate: dueDate || new Date().toISOString(),
+      dueDate: parsedUtc ? parsedUtc.toISOString() : dueDate,
+      timezone,
       priority,
       status,
       estimatedHours: Number(estimatedHours) || 2,
@@ -99,20 +98,27 @@ export function AssignmentModal({
           </button>
         </div>
 
+        {!hasClasses && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+            Bạn cần tham gia hoặc thêm ít nhất một lớp học phần trước khi tạo bài tập.
+          </div>
+        )}
+
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-          {/* Course select */}
+          {/* Class select */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-muted-foreground">Thuộc học phần *</label>
+            <label className="text-xs font-semibold text-muted-foreground">Thuộc lớp học phần *</label>
             <select
               required
-              value={classId}
-              onChange={(e) => setCourseId(e.target.value)}
+              disabled={!hasClasses}
+              value={selectedClassId}
+              onChange={(e) => setClassId(e.target.value)}
               className="w-full rounded-md border bg-background px-3 py-2 text-sm shadow-xs focus:ring-1 focus:ring-ring"
             >
               {courses?.map((c) => (
                 <option key={c.id} value={c.id}>
-                  [{c.code}] {c.name}
+                  [{c.code}] {c.name} {c.classCode ? `(Lớp ${c.classCode})` : ''}
                 </option>
               ))}
             </select>
@@ -145,11 +151,19 @@ export function AssignmentModal({
               <Input
                 type="number"
                 min={0.5}
+                max={500}
                 step={0.5}
                 value={estimatedHours}
                 onChange={(e) => setEstimatedHours(Number(e.target.value))}
               />
             </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Globe2 className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span>
+              Múi giờ áp dụng: <strong className="text-foreground">{timezone}</strong> (có thể đổi ở biểu tượng chuông thông báo)
+            </span>
           </div>
 
           {/* Priority & Status */}
@@ -167,7 +181,7 @@ export function AssignmentModal({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Trạng thái</label>
+              <label className="text-xs font-semibold text-muted-foreground">Trạng thái cá nhân</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as AssignmentStatus)}
@@ -197,7 +211,7 @@ export function AssignmentModal({
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               Hủy
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting || !hasClasses}>
               {isSubmitting
                 ? 'Đang lưu...'
                 : initialData

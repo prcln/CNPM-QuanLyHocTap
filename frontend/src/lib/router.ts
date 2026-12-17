@@ -1,6 +1,6 @@
 import type { PortalTab } from '@/components/portal/Sidebar'
 
-export type AppView = 'landing' | 'portal' | 'login' | 'register'
+export type AppView = 'landing' | 'portal' | 'login' | 'register' | 'profile'
 
 export interface RouteState {
   view: AppView
@@ -53,6 +53,9 @@ export function parseRoute(): RouteState {
   if (segment1 === 'register') {
     return { view: 'register' }
   }
+  if (segment1 === 'profile' || (segment1 === 'portal' && segment2 === 'profile')) {
+    return { view: 'profile' }
+  }
   if (segment1 === 'portal') {
     const tab = VALID_PORTAL_TABS.includes(segment2 as PortalTab)
       ? (segment2 as PortalTab)
@@ -83,6 +86,8 @@ export function buildRouteUrl(view: AppView, tab?: PortalTab): string {
       return '#/login'
     case 'register':
       return '#/register'
+    case 'profile':
+      return '#/profile'
     case 'portal':
       return `#/portal/${tab || 'overview'}`
     case 'landing':

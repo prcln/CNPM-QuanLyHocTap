@@ -61,6 +61,8 @@ export interface ApiCourseRaw {
   exam_factor?: number | string | null
   examFactor?: number | string | null
   trongso_qt?: number | string | null
+  trongsoQt?: number | string | null
+  trongSoQt?: number | string | null
   semester?: string
   hoc_ky?: string
   status?: string
@@ -144,6 +146,14 @@ export const adaptCourseRawToViewModel = (raw: ApiCourseRaw): Course => {
     instructor,
     credits,
     semester,
+    trongSoQt:
+      raw.trongSoQt !== undefined && raw.trongSoQt !== null
+        ? Number(raw.trongSoQt)
+        : raw.trongsoQt !== undefined && raw.trongsoQt !== null
+        ? Number(raw.trongsoQt)
+        : raw.trongso_qt !== undefined && raw.trongso_qt !== null
+        ? Number(raw.trongso_qt)
+        : undefined,
     status,
     schedule,
     colorTag,
@@ -258,6 +268,17 @@ export const adaptViewModelToCoursePayload = (
     noidung: description,
     description,
     semester: data.semester || '20261',
+    hocKy: data.semester || '20261',
+    hoc_ky: data.semester || '20261',
+    ...(data.trongSoQt !== undefined
+      ? {
+          trongsoQt: data.trongSoQt,
+          trongso_qt: data.trongSoQt,
+          trongSoQt: data.trongSoQt,
+        }
+      : {}),
+    ...(data.classType ? { loai: data.classType, classType: data.classType } : {}),
+    ...(data.classCode ? { malop: data.classCode, classCode: data.classCode } : {}),
     status: data.status || 'active',
     schedule: data.schedule,
     colorTag: data.colorTag,

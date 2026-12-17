@@ -14,32 +14,27 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { useCourses } from '@/hooks/useCourses'
+import { useAuth } from '@/context/AuthContext'
+import { useSchedule, useSemesters } from '@/hooks/useSchedule'
+import { ErrorState } from '@/components/shared'
+import { classTypeLabel, dayName, dayOfIso, formatWeeks, placeLabel, sessionsOn, todayInVietnam, weekOf } from '@/lib/schedule'
+import { ScheduleAdmin } from './ScheduleAdmin'
 import { useAssignments } from '@/hooks/useAssignments'
 import { useActivities, useToggleActivityRegistration } from '@/hooks/useActivities'
 import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
-import type { DayOfWeek, Course } from '@/types/student'
 
 type ViewMode = 'calendar' | 'detail'
-type SubTab = 'schedule' | 'teaching_assistants' | 'textbooks'
-
-// Map JS day (0 = Sunday, 1 = Monday, ...) to student type DayOfWeek
-const JS_DAY_TO_STUDENT_DAY: Record<number, DayOfWeek> = {
-  0: 'Sunday',
-  1: 'Monday',
-  2: 'Tuesday',
-  3: 'Wednesday',
-  4: 'Thursday',
-  5: 'Friday',
-  6: 'Saturday',
-}
+type SubTab = 'schedule' | 'teaching_assistants' | 'textbooks' | 'manage'
 
 interface ScheduleViewProps {
   onNavigateActivities?: () => void
 }
 
 export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
-  const { data: courses = [] } = useCourses({ status: 'active' })
+  const { user } = useAuth()
+  const { data: sessions = [], error: scheduleError, refetch } = useSchedule(user?.role)
+  const { data: semesters = [] } = useSemesters()
+  const [pickedSemester, setPickedSemester] = useState('')
   const { data: assignments = [] } = useAssignments()
   const { data: activities = [] } = useActivities()
   const toggleActivityMutation = useToggleActivityRegistration()
@@ -47,9 +42,14 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('schedule')
   const [viewMode, setViewMode] = useState<ViewMode>('calendar')
 
-  // Calendar State: default to September 2026 (matching HUST UI & current mock environment)
-  const [currentDate, setCurrentDate] = useState(() => new Date(2026, 8, 19)) // 19/09/2026
-  const [selectedDate, setSelectedDate] = useState(() => new Date(2026, 8, 18)) // 18/09/2026 (matching screenshot)
+  // "Hôm nay" theo giờ Việt Nam, đổi sang Date địa phương để vẽ lịch tháng
+  const todayIso = todayInVietnam()
+  const parseIso = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number)
+    return new Date(y, m - 1, d)
+  }
+  const [currentDate, setCurrentDate] = useState(() => parseIso(todayIso))
+  const [selectedDate, setSelectedDate] = useState(() => parseIso(todayIso))
 
   const currentYear = currentDate.getFullYear()
   const currentMonth = currentDate.getMonth() // 0-indexed
@@ -64,7 +64,7 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
   }
 
   const handleToday = () => {
-    const today = new Date(2026, 8, 19)
+    const today = parseIso(todayIso)
     setCurrentDate(today)
     setSelectedDate(today)
   }
@@ -110,23 +110,6 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
     return days
   }, [currentYear, currentMonth])
 
-  // Map courses to each day of week for fast lookup
-  const coursesByDayOfWeek = useMemo(() => {
-    const map = new Map<DayOfWeek, Course[]>()
-    courses.forEach((c) => {
-      const day = c.schedule.dayOfWeek
-      if (!map.has(day)) map.set(day, [])
-      map.get(day)!.push(c)
-    })
-    return map
-  }, [courses])
-
-  // Get courses for a specific calendar cell
-  const getCoursesForDate = (date: Date): Course[] => {
-    const dayOfWeek = JS_DAY_TO_STUDENT_DAY[date.getDay()]
-    return coursesByDayOfWeek.get(dayOfWeek) || []
-  }
-
   // Format date string YYYY-MM-DD
   const formatDateStr = (date: Date): string => {
     const y = date.getFullYear()
@@ -141,14 +124,7 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
     return activities.filter((a) => a.date === dateStr)
   }
 
-  // Check if date is today (19/09/2026 or real today)
-  const isToday = (date: Date) => {
-    return (
-      date.getDate() === 19 &&
-      date.getMonth() === 8 &&
-      date.getFullYear() === 2026
-    )
-  }
+  const isToday = (date: Date) => formatDateStr(date) === todayIso
 
   // Check if date is selected
   const isSelected = (date: Date) => {
@@ -159,26 +135,22 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
     )
   }
 
-  // Classes for the currently selected date
-  const selectedDayOfWeek = JS_DAY_TO_STUDENT_DAY[selectedDate.getDay()]
-  const selectedDayCourses = coursesByDayOfWeek.get(selectedDayOfWeek) || []
+  // Lịch tháng và bảng chi tiết cùng đọc một mảng `sessions`
+  const selectedDateStr = formatDateStr(selectedDate)
+  const selectedDaySessions = sessionsOn(sessions, semesters, selectedDateStr)
+  const selectedSemester = semesters.find((s) => weekOf(s, selectedDateStr) !== null)
+  const currentSemester =
+    semesters.find((s) => weekOf(s, todayIso) !== null)?.hocKy ?? semesters[semesters.length - 1]?.hocKy
+  const semesterCodes = [...new Set([...semesters.map((s) => s.hocKy), ...sessions.map((s) => s.hocKy)])].sort()
+  const listSemester = pickedSemester || currentSemester || semesterCodes[semesterCodes.length - 1] || ''
+  const listSessions = sessions.filter((s) => s.hocKy === listSemester)
+
   const selectedDayActivities = getActivitiesForDate(selectedDate)
 
   // Deadlines on selected date
-  const selectedDateStr = formatDateStr(selectedDate)
   const selectedDayAssignments = assignments.filter((a) =>
     a.dueDate.startsWith(selectedDateStr)
   )
-
-  const vietnameseDayLabel: Record<DayOfWeek, string> = {
-    Monday: 'Thứ 2',
-    Tuesday: 'Thứ 3',
-    Wednesday: 'Thứ 4',
-    Thursday: 'Thứ 5',
-    Friday: 'Thứ 6',
-    Saturday: 'Thứ 7',
-    Sunday: 'Chủ Nhật',
-  }
 
   return (
     <div className="space-y-8">
@@ -214,10 +186,28 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
         >
           Sách giáo trình
         </button>
+        {user?.role === 'AD' && (
+          <button
+            onClick={() => setActiveSubTab('manage')}
+            className={`relative pb-3 transition-colors ${
+              activeSubTab === 'manage'
+                ? 'text-sky-600 dark:text-sky-400 font-bold border-b-2 border-sky-600 dark:border-sky-400'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Quản lý lịch
+          </button>
+        )}
       </div>
 
       {/* Subtab: Lớp trợ giảng / Sách giáo trình placeholder */}
-      {activeSubTab !== 'schedule' ? (
+      {scheduleError && (
+        <ErrorState message={(scheduleError as Error).message} onRetry={() => refetch()} />
+      )}
+
+      {activeSubTab === 'manage' ? (
+        <ScheduleAdmin />
+      ) : activeSubTab !== 'schedule' ? (
         <div className="p-12 text-center rounded-2xl border bg-card/60 space-y-3">
           <Layers className="h-10 w-10 text-muted-foreground/40 mx-auto" />
           <h3 className="font-bold text-base text-foreground">
@@ -326,9 +316,9 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                 {/* Calendar Days Matrix */}
                 <div className="grid grid-cols-7 gap-y-2 text-center text-sm">
                   {calendarDays.map((cell, idx) => {
-                    const dayCourses = getCoursesForDate(cell.date)
+                    const daySessions = sessionsOn(sessions, semesters, formatDateStr(cell.date))
                     const dayActs = getActivitiesForDate(cell.date)
-                    const hasClass = dayCourses.length > 0
+                    const hasClass = daySessions.length > 0
                     const hasActivity = dayActs.length > 0
                     const selected = isSelected(cell.date)
                     const today = isToday(cell.date)
@@ -361,7 +351,7 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                               className={`w-1.5 h-1.5 rounded-full ${
                                 selected ? 'bg-amber-400' : 'bg-amber-500'
                               }`}
-                              title={`${dayCourses.length} môn học`}
+                              title={`${daySessions.length} buổi học`}
                             />
                           )}
                           {hasActivity && (
@@ -407,12 +397,13 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                     Thông tin chi tiết
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {vietnameseDayLabel[selectedDayOfWeek]}, ngày {selectedDate.getDate()} tháng {selectedDate.getMonth() + 1}, {selectedDate.getFullYear()}
+                    {dayName(dayOfIso(selectedDateStr))}, ngày {selectedDate.getDate()} tháng {selectedDate.getMonth() + 1}, {selectedDate.getFullYear()}
+                    {selectedSemester && ` · Tuần ${weekOf(selectedSemester, selectedDateStr)}, học kỳ ${selectedSemester.hocKy}`}
                   </p>
                 </div>
 
                 {/* 1. Course List on Selected Day */}
-                {selectedDayCourses.length === 0 && selectedDayActivities.length === 0 ? (
+                {selectedDaySessions.length === 0 && selectedDayActivities.length === 0 ? (
                   <div className="py-16 text-center space-y-3">
                     <div className="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground/60">
                       <BookOpen className="h-6 w-6" />
@@ -429,62 +420,53 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                 ) : (
                   <div className="space-y-4">
                     {/* Academic classes */}
-                    {selectedDayCourses.map((course) => {
-                      const timeParts = course.schedule.timeSlot.split('-')
-                      const startTime = timeParts[0]?.trim() || '10:15'
-                      const endTime = timeParts[1]?.trim() || '11:45'
+                    {selectedDaySessions.map((s) => (
+                      <div
+                        key={s.malichhoc}
+                        className="rounded-2xl border border-border/80 bg-background/90 p-5 shadow-xs transition-all hover:border-sky-500/40"
+                      >
+                        <div className="grid grid-cols-12 gap-4">
+                          {/* Left: Time axis */}
+                          <div className="col-span-3 sm:col-span-2 flex flex-col justify-between text-xs font-semibold text-muted-foreground border-r pr-3">
+                            <span className="text-foreground font-bold">{s.gioBatDau}</span>
+                            <div className="w-px h-6 bg-border mx-auto my-1" />
+                            <span>{s.gioKetThuc}</span>
+                          </div>
 
-                      return (
-                        <div
-                          key={course.id}
-                          className="rounded-2xl border border-border/80 bg-background/90 p-5 shadow-xs transition-all hover:border-sky-500/40"
-                        >
-                          <div className="grid grid-cols-12 gap-4">
-                            {/* Left: Time axis */}
-                            <div className="col-span-3 sm:col-span-2 flex flex-col justify-between text-xs font-semibold text-muted-foreground border-r pr-3">
-                              <span className="text-foreground font-bold">{startTime}</span>
-                              <div className="w-px h-6 bg-border mx-auto my-1" />
-                              <span>{endTime}</span>
-                            </div>
+                          {/* Right: Course details */}
+                          <div className="col-span-9 sm:col-span-10 space-y-2">
+                            <h4 className="font-bold text-sm sm:text-base text-sky-700 dark:text-sky-400 leading-snug">
+                              {s.mahp} - {s.tenHocPhan}
+                            </h4>
 
-                            {/* Right: Course details */}
-                            <div className="col-span-9 sm:col-span-10 space-y-2">
-                              <h4 className="font-bold text-sm sm:text-base text-sky-700 dark:text-sky-400 leading-snug">
-                                {course.code} - {course.name}
-                              </h4>
-
-                              <div className="space-y-1 text-xs text-muted-foreground">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium text-foreground">Thời gian:</span>
-                                  <span>
-                                    {vietnameseDayLabel[course.schedule.dayOfWeek]}, [{course.schedule.timeSlot}]
-                                  </span>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium text-foreground">Địa điểm:</span>
-                                  <span className="font-semibold text-foreground px-1.5 py-0.5 rounded bg-muted/60">
-                                    {course.schedule.room || 'D4-205'}
-                                  </span>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium text-foreground">Bài học:</span>
-                                  <span className="italic text-muted-foreground/80">Lý thuyết & Bài tập trên lớp</span>
-                                </div>
-
-                                <div className="flex items-center gap-2 pt-0.5">
-                                  <span className="font-medium text-foreground">Giảng viên:</span>
-                                  <span className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium">
-                                    {course.instructor}
-                                  </span>
-                                </div>
+                            <div className="space-y-1 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-foreground">Thời gian:</span>
+                                <span>
+                                  {dayName(s.ngayTrongTuan)}, tiết {s.tietBatDau}-{s.tietKetThuc}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-foreground">Địa điểm:</span>
+                                <span className="font-semibold text-foreground px-1.5 py-0.5 rounded bg-muted/60">
+                                  {placeLabel(s)}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-foreground">Lớp:</span>
+                                <span>
+                                  {s.malop} {classTypeLabel(s.loai) && `(${classTypeLabel(s.loai)})`}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-foreground">Giảng viên:</span>
+                                <span className="font-medium">{s.giangVien.join(', ') || 'Chưa phân công'}</span>
                               </div>
                             </div>
                           </div>
                         </div>
-                      )
-                    })}
+                      </div>
+                    ))}
 
                     {/* Extracurricular activities on this date */}
                     {selectedDayActivities.length > 0 && (
@@ -553,56 +535,76 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
           ) : (
             /* VIEW MODE 2: CHI TIẾT (FULL TABLE VIEW) */
             <div className="rounded-2xl border border-border/80 bg-card overflow-hidden shadow-xs">
-              <div className="p-4 sm:p-5 border-b bg-muted/20 flex items-center justify-between">
+              <div className="p-4 sm:p-5 border-b bg-muted/20 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold text-sm text-foreground">Danh Sách Học Phần Đang Học Kỳ Này</h3>
-                  <p className="text-xs text-muted-foreground">Xem toàn bộ thời gian, địa điểm và phòng học</p>
+                  <h3 className="font-bold text-sm text-foreground">Toàn Bộ Buổi Học Trong Học Kỳ</h3>
+                  <p className="text-xs text-muted-foreground">Thời gian, địa điểm và các tuần học</p>
                 </div>
-                <Badge variant="secondary" className="text-xs font-semibold">
-                  Tổng số: {courses.length} học phần
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Học kỳ"
+                    className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                    value={listSemester}
+                    onChange={(e) => setPickedSemester(e.target.value)}
+                  >
+                    {semesterCodes.map((code) => (
+                      <option key={code} value={code}>
+                        Học kỳ {code}
+                      </option>
+                    ))}
+                  </select>
+                  <Badge variant="secondary" className="text-xs font-semibold">
+                    {listSessions.length} buổi
+                  </Badge>
+                </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b bg-muted/15 text-xs font-semibold text-muted-foreground">
-                      <th className="py-3 px-4">Mã Môn</th>
-                      <th className="py-3 px-4">Tên Học Phần</th>
-                      <th className="py-3 px-4">Tín Chỉ</th>
-                      <th className="py-3 px-4">Thứ / Ngày</th>
-                      <th className="py-3 px-4">Khung Giờ</th>
+                      <th className="py-3 px-4">Học Phần</th>
+                      <th className="py-3 px-4">Lớp</th>
+                      <th className="py-3 px-4">Thứ</th>
+                      <th className="py-3 px-4">Tiết / Giờ</th>
                       <th className="py-3 px-4">Phòng Học</th>
+                      <th className="py-3 px-4">Tuần</th>
                       <th className="py-3 px-4">Giảng Viên</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
-                    {courses.map((course) => (
-                      <tr key={course.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="py-3 px-4 font-bold text-sky-700 dark:text-sky-400 font-mono">
-                          {course.code}
+                    {listSessions.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="py-8 px-4 text-center text-muted-foreground">
+                          Chưa có lịch học trong học kỳ này
                         </td>
-                        <td className="py-3 px-4 font-semibold text-foreground">
-                          {course.name}
+                      </tr>
+                    )}
+                    {listSessions.map((s) => (
+                      <tr key={s.malichhoc} className="hover:bg-muted/30 transition-colors">
+                        <td className="py-3 px-4">
+                          <span className="font-bold text-sky-700 dark:text-sky-400 font-mono">{s.mahp}</span>
+                          <div className="font-semibold text-foreground">{s.tenHocPhan}</div>
                         </td>
                         <td className="py-3 px-4">
-                          <Badge variant="secondary" className="text-[11px]">
-                            {course.credits} TC
-                          </Badge>
+                          {s.malop}
+                          <div className="text-[11px] text-muted-foreground">{classTypeLabel(s.loai)}</div>
                         </td>
-                        <td className="py-3 px-4 font-medium text-foreground">
-                          {vietnameseDayLabel[course.schedule.dayOfWeek]}
-                        </td>
-                        <td className="py-3 px-4 text-muted-foreground font-mono">
-                          {course.schedule.timeSlot}
+                        <td className="py-3 px-4 font-medium text-foreground">{dayName(s.ngayTrongTuan)}</td>
+                        <td className="py-3 px-4 font-mono">
+                          {s.tietBatDau}-{s.tietKetThuc}
+                          <div className="text-[11px] text-muted-foreground">
+                            {s.gioBatDau} - {s.gioKetThuc}
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           <span className="font-semibold text-foreground px-2 py-0.5 rounded bg-muted/60">
-                            {course.schedule.room}
+                            {placeLabel(s)}
                           </span>
                         </td>
+                        <td className="py-3 px-4">{formatWeeks(s.tuanHoc)}</td>
                         <td className="py-3 px-4 text-blue-600 dark:text-blue-400 font-medium">
-                          {course.instructor}
+                          {s.giangVien.join(', ') || 'Chưa phân công'}
                         </td>
                       </tr>
                     ))}

@@ -109,14 +109,19 @@ async function runTests() {
     if (res6.status !== 403) throw new Error("Test 6 Failed: SV was able to access AD accounts list!");
 
     // -------------------------------------------------------------
-    // Test 7: Chặn SV xem trộm dữ liệu sinh viên khác (/students/20210002/grades) -> 403
+    // Test 7: Chặn SV xem trộm hồ sơ sinh viên khác (/students/20210002) -> 403 và endpoint /grades cũ đã gỡ (404)
     // -------------------------------------------------------------
-    console.log("\n[Test 7] SV truy cập điểm của SV khác (/students/20210002/grades) -> 403...");
-    const res7 = await fetch(`${baseUrl}/api/v1/students/20210002/grades`, {
+    console.log("\n[Test 7] SV truy cập hồ sơ của SV khác (/students/20210002) -> 403...");
+    const res7 = await fetch(`${baseUrl}/api/v1/students/20210002`, {
       headers: { Authorization: `Bearer ${svToken}` },
     });
-    console.log(`Status: ${res7.status} (Expected: 403)`);
-    if (res7.status !== 403) throw new Error("Test 7 Failed: SV accessed another student's grades!");
+    const res7Grades = await fetch(`${baseUrl}/api/v1/students/20210002/grades`, {
+      headers: { Authorization: `Bearer ${svToken}` },
+    });
+    console.log(`Status: ${res7.status} (Expected: 403), Grades endpoint: ${res7Grades.status} (Expected: 404)`);
+    if (res7.status !== 403 || res7Grades.status !== 404) {
+      throw new Error("Test 7 Failed: SV accessed another student's data or removed grades endpoint still active!");
+    }
 
     // -------------------------------------------------------------
     // Test 8: Chặn GV gọi endpoint riêng của SV (/students/me) -> 403
