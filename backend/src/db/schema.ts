@@ -252,6 +252,7 @@ export const hoatDong = pgTable("hoat_dong", {
   moTa: text("mo_ta").notNull().default(""),
   hinhAnh: varchar("hinh_anh", { length: 500 }),
   tags: text("tags").array(),
+  nguoiPhuTrach: integer("nguoi_phu_trach"),
   deletedAt: timestamp("deleted_at"),
 });
 

@@ -13,11 +13,14 @@ export type ToggleOutcome = "registered" | "cancelled" | "full" | "attended";
 
 interface ActivityStore {
   listEvents(): Promise<ActivityEvent[]>;
-  /** activityId -> trạng thái của một sinh viên */
   listParticipation(masv: number): Promise<Map<string, Participation>>;
   toggleRegistration(masv: number, activityId: string): Promise<ToggleOutcome>;
-  /** false nếu sinh viên chưa đăng ký */
   confirmAttendance(masv: number, activityId: string, confirmedBy: number): Promise<boolean>;
+  createEvent(data: any, creatorMatk: number): Promise<ActivityEvent>;
+  updateEvent(id: string, data: any, requesterMatk: number, isAdmin: boolean): Promise<ActivityEvent>;
+  deleteEvent(id: string, requesterMatk: number, isAdmin: boolean): Promise<boolean>;
+  getOrganizer(id: string): Promise<number | null>;
+  getRegisteredStudents(id: string): Promise<number[]>;
 }
 
 const dbStore: ActivityStore = {
@@ -107,13 +110,88 @@ const dbStore: ActivityStore = {
       .update(thamGiaHoatDong)
       .set({
         trangThai: "DaThamGia",
-        // Xác nhận lại lần nữa không đổi người/thời điểm xác nhận đầu tiên
         ngayXacNhan: sql`COALESCE(${thamGiaHoatDong.ngayXacNhan}, NOW())`,
         nguoiXacNhan: sql`COALESCE(${thamGiaHoatDong.nguoiXacNhan}, ${confirmedBy})`,
       })
       .where(and(eq(thamGiaHoatDong.mahd, activityId), eq(thamGiaHoatDong.masv, masv)))
       .returning();
     return rows.length > 0;
+  },
+
+  async createEvent(data, creatorMatk) {
+    const mahd = data.id || `act-${Date.now()}`;
+    await db.insert(hoatDong).values({
+      mahd,
+      ten: data.title,
+      donViToChuc: data.organizer || "Khoa/Ban",
+      phanLoai: data.category || "academic",
+      ngay: data.date,
+      thoiGian: data.time || "08:00",
+      diaDiem: data.location || "Đang cập nhật",
+      soLuongToiDa: data.maxParticipants || null,
+      soLuongDangKy: 0,
+      moTa: data.description || "",
+      hinhAnh: data.imageUrl || null,
+      tags: data.tags || [],
+      nguoiPhuTrach: creatorMatk,
+    });
+    if (data.criterionIds && Array.isArray(data.criterionIds)) {
+      for (const maTieuChi of data.criterionIds) {
+        await db.insert(hoatDongTieuChi).values({ mahd, maTieuChi }).onConflictDoNothing();
+      }
+    }
+    const events = await this.listEvents();
+    return events.find((e) => e.id === mahd)!;
+  },
+
+  async updateEvent(id, data, requesterMatk, isAdmin) {
+    const [existing] = await db.select().from(hoatDong).where(eq(hoatDong.mahd, id));
+    if (!existing) throw new AppError("Không tìm thấy hoạt động", 404);
+    if (!isAdmin && existing.nguoiPhuTrach && existing.nguoiPhuTrach !== requesterMatk) {
+      throw new AppError("Bạn không có quyền chỉnh sửa hoạt động này", 403);
+    }
+
+    await db.update(hoatDong).set({
+      ten: data.title ?? existing.ten,
+      donViToChuc: data.organizer ?? existing.donViToChuc,
+      phanLoai: data.category ?? existing.phanLoai,
+      ngay: data.date ?? existing.ngay,
+      thoiGian: data.time ?? existing.thoiGian,
+      diaDiem: data.location ?? existing.diaDiem,
+      soLuongToiDa: data.maxParticipants !== undefined ? data.maxParticipants : existing.soLuongToiDa,
+      moTa: data.description ?? existing.moTa,
+      hinhAnh: data.imageUrl ?? existing.hinhAnh,
+      tags: data.tags ?? existing.tags,
+    }).where(eq(hoatDong.mahd, id));
+
+    if (data.criterionIds) {
+      await db.delete(hoatDongTieuChi).where(eq(hoatDongTieuChi.mahd, id));
+      for (const maTieuChi of data.criterionIds) {
+        await db.insert(hoatDongTieuChi).values({ mahd: id, maTieuChi }).onConflictDoNothing();
+      }
+    }
+    const events = await this.listEvents();
+    return events.find((e) => e.id === id)!;
+  },
+
+  async deleteEvent(id, requesterMatk, isAdmin) {
+    const [existing] = await db.select().from(hoatDong).where(eq(hoatDong.mahd, id));
+    if (!existing) return false;
+    if (!isAdmin && existing.nguoiPhuTrach && existing.nguoiPhuTrach !== requesterMatk) {
+      throw new AppError("Bạn không có quyền xóa hoạt động này", 403);
+    }
+    await db.update(hoatDong).set({ deletedAt: new Date() }).where(eq(hoatDong.mahd, id));
+    return true;
+  },
+
+  async getOrganizer(id) {
+    const [row] = await db.select({ nguoiPhuTrach: hoatDong.nguoiPhuTrach }).from(hoatDong).where(eq(hoatDong.mahd, id));
+    return row?.nguoiPhuTrach ?? null;
+  },
+
+  async getRegisteredStudents(id) {
+    const rows = await db.select({ masv: thamGiaHoatDong.masv }).from(thamGiaHoatDong).where(eq(thamGiaHoatDong.mahd, id));
+    return rows.map((r) => r.masv);
   },
 };
 
@@ -159,6 +237,75 @@ const memoryStore: ActivityStore = {
     memoryParticipation.set(key, "attended");
     return true;
   },
+
+  async createEvent(data, creatorMatk) {
+    const newEvent: any = {
+      id: data.id || `act-${Date.now()}`,
+      title: data.title,
+      organizer: data.organizer || "Khoa/Ban",
+      category: data.category || "academic",
+      criterionIds: data.criterionIds || [121],
+      date: data.date,
+      time: data.time || "08:00",
+      location: data.location || "Đang cập nhật",
+      maxParticipants: data.maxParticipants || undefined,
+      registeredCount: 0,
+      description: data.description || "",
+      imageUrl: data.imageUrl || undefined,
+      tags: data.tags || undefined,
+      nguoiPhuTrach: creatorMatk,
+    };
+    memoryEvents.push(newEvent);
+    return newEvent;
+  },
+
+  async updateEvent(id, data, requesterMatk, isAdmin) {
+    const event = memoryEvents.find((e) => e.id === id);
+    if (!event) throw new AppError("Không tìm thấy hoạt động", 404);
+    if (!isAdmin && (event as any).nguoiPhuTrach && (event as any).nguoiPhuTrach !== requesterMatk) {
+      throw new AppError("Bạn không có quyền chỉnh sửa hoạt động này", 403);
+    }
+    Object.assign(event, {
+      title: data.title ?? event.title,
+      organizer: data.organizer ?? event.organizer,
+      category: data.category ?? event.category,
+      criterionIds: data.criterionIds ?? event.criterionIds,
+      date: data.date ?? event.date,
+      time: data.time ?? event.time,
+      location: data.location ?? event.location,
+      maxParticipants: data.maxParticipants !== undefined ? data.maxParticipants : event.maxParticipants,
+      description: data.description ?? event.description,
+      tags: data.tags ?? event.tags,
+    });
+    return event;
+  },
+
+  async deleteEvent(id, requesterMatk, isAdmin) {
+    const idx = memoryEvents.findIndex((e) => e.id === id);
+    if (idx === -1) return false;
+    const event = memoryEvents[idx];
+    if (!isAdmin && (event as any).nguoiPhuTrach && (event as any).nguoiPhuTrach !== requesterMatk) {
+      throw new AppError("Bạn không có quyền xóa hoạt động này", 403);
+    }
+    memoryEvents.splice(idx, 1);
+    return true;
+  },
+
+  async getOrganizer(id) {
+    const event = memoryEvents.find((e) => e.id === id);
+    return (event as any)?.nguoiPhuTrach ?? null;
+  },
+
+  async getRegisteredStudents(id) {
+    const res: number[] = [];
+    for (const [key] of memoryParticipation.entries()) {
+      const [actId, masvStr] = key.split(":");
+      if (actId === id) {
+        res.push(Number(masvStr));
+      }
+    }
+    return res;
+  },
 };
 
 let tablesFound = false;
@@ -187,4 +334,9 @@ export const activityRepository: ActivityStore = {
   listParticipation: async (masv) => (await store()).listParticipation(masv),
   toggleRegistration: async (masv, id) => (await store()).toggleRegistration(masv, id),
   confirmAttendance: async (masv, id, by) => (await store()).confirmAttendance(masv, id, by),
+  createEvent: async (data, creatorMatk) => (await store()).createEvent(data, creatorMatk),
+  updateEvent: async (id, data, requesterMatk, isAdmin) => (await store()).updateEvent(id, data, requesterMatk, isAdmin),
+  deleteEvent: async (id, requesterMatk, isAdmin) => (await store()).deleteEvent(id, requesterMatk, isAdmin),
+  getOrganizer: async (id) => (await store()).getOrganizer(id),
+  getRegisteredStudents: async (id) => (await store()).getRegisteredStudents(id),
 };
