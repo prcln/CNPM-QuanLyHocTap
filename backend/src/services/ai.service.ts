@@ -23,7 +23,7 @@ const WEBSITE_GUIDE: Record<string, string> = {
   "Tài liệu": "tài liệu học tập theo lớp",
   "Bảng điểm": "xem điểm; từ đây mở được phần dự đoán điểm GPA/CPA",
   "Thời khóa biểu": "lịch học trong tuần",
-  "Ngoại khóa": "hoạt động và điểm rèn luyện (đang phát triển)",
+  "Ngoại khóa": "hoạt động và điểm rèn luyện",
   "Menu tài khoản": "góc phải trên; đổi mật khẩu, đăng xuất",
 };
 
