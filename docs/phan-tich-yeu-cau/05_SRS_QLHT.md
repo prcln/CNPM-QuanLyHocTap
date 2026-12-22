@@ -862,7 +862,6 @@ Binhdeptrai
 | ---- | ------------- | --------------------------------------------------------------- |
 | 2a   | Hệ thống      | giảng viên thấy lịch các lớp phụ trách                          |
 | 2b   | Người dùng    | quản trị viên thêm, sửa buổi học; lịch trùng bị từ chối         |
-| 3a   | Hệ thống      | mục trợ giảng và giáo trình chỉ là trang trống                  |
 
 # 4. Các yêu cầu khác
 
