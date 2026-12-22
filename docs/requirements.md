@@ -61,6 +61,7 @@ Hệ thống dự kiến bao gồm các phân hệ:
 | **FR-08** | Quản lý deadline   | Người dùng có thể tạo, xem, sửa và xóa thời hạn công việc.                                                             |
 | **FR-09** | Nhắc nhở deadline  | Hệ thống thông báo trước thời hạn theo cấu hình được xác định.                                                         |
 | **FR-10** | Quản lý hoạt động  | Người dùng có thể theo dõi các hoạt động học tập theo loại và trạng thái được xác định, nhận được thông báo hoạt động. |
+| **FR-11** | Trợ lý học tập AI  | Sinh viên có thể hỏi đáp bằng tiếng Việt; câu trả lời dựa trên dữ liệu học tập của chính tài khoản đang đăng nhập.     |
 
 ---
 

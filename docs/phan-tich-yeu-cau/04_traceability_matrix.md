@@ -1,6 +1,8 @@
 # QLHT – Ma trận truy vết yêu cầu
 
 > **Hiện trạng code:** đánh giá bằng cách đọc mã nguồn nhánh `impl/backend` (commit `b75413d` cùng các thay đổi chưa commit trong thư mục làm việc, gồm công cụ dự đoán điểm đang được hoàn thiện song song) ngày 06/12/2026. Chưa chạy ứng dụng để kiểm thử. Cần rà lại sau khi các bản sửa bảo mật (làm riêng) được gộp.
+>
+> **Bổ sung 22/12/2026:** US28 (trợ lý học tập AI) đánh giá theo nhánh `main` và bộ test `npm run test:ai`; các story khác giữ nguyên đánh giá ngày 06/12/2026.
 
 Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản ghi phỏng vấn hay khảo sát nên không có mã yêu cầu thô (RAW ID).
 
@@ -18,6 +20,7 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-08 | Quản lý deadline | EP05 | US16, US17, US18 | AC-US16-01…03, AC-US17-01…05, AC-US18-01…03 | UC013 | 5/11 | Một phần |
 | FR-09 | Nhắc nhở deadline | EP05 | US19, US20 | AC-US19-01…02, AC-US20-01…03 | UC015 | 2/5 | Một phần |
 | FR-10 | Quản lý hoạt động | EP06 | US22, US23, US24 | AC-US22-01…04, AC-US23-01…04, AC-US24-01…02 | UC016 | 3/10 | Một phần |
+| FR-11 | Trợ lý học tập AI | EP08 | US28 | AC-US28-01…06 | UC019 | 6/6 | Đã có |
 
 ## 2. Chi tiết theo tiêu chí
 
@@ -93,6 +96,12 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-10 | EP06 | F11 | US23 | AC-US23-04 | UC016 | `POST /activities/:id/toggle` | Chưa |
 | FR-10 | EP06 | F11 | US24 | AC-US24-01 | UC016 | Trường `attended` luôn là false; chỉ có toast tức thời | Chưa |
 | FR-10 | EP06 | F11 | US24 | AC-US24-02 | UC016 | Trường `attended` luôn là false; chỉ có toast tức thời | Chưa |
+| FR-11 | EP08 | F14 | US28 | AC-US28-01 | UC019 | `ai.service.ts`, `ai.tools.ts`, `AIChatbot.tsx` | Có |
+| FR-11 | EP08 | F14 | US28 | AC-US28-02 | UC019 | `ai.tools.ts`, `ai.controller.ts` | Có |
+| FR-11 | EP08 | F14 | US28 | AC-US28-03 | UC019 | `ai.routes.ts` | Có |
+| FR-11 | EP08 | F14 | US28 | AC-US28-04 | UC019 | `ai.controller.ts`, `deepseek.client.ts`, `AIChatbot.tsx` | Có |
+| FR-11 | EP08 | F14 | US28 | AC-US28-05 | UC019 | `ai.routes.ts` | Có |
+| FR-11 | EP08 | F14 | US28 | AC-US28-06 | UC019 | `deepseek.client.ts`, `ai.controller.ts`, `AIChatbot.tsx` | Có |
 | Ngoài FR | EP01 | F02 | US04 | AC-US04-01 | UC004 | `GET/PUT /students/me`, `/lecturers/me` | Có |
 | Ngoài FR | EP01 | F02 | US04 | AC-US04-02 | UC004 | `GET/PUT /students/me`, `/lecturers/me` | Có |
 | Ngoài FR | EP01 | F02 | US04 | AC-US04-03 | UC004 | `GET/PUT /students/me`, `/lecturers/me` | Chưa |
@@ -121,7 +130,7 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | NFR | Thuộc tính | User story liên quan | Đánh giá |
 |---|---|---|---|
 | NFR-01 | Hiệu năng | US20 | Một phần |
-| NFR-02 | Bảo mật | US01, US02, US03, US04, US05, US06, US07, US08, US09, US10, US15, US16, US17, US18, US21, US23, US24, US25, US26 | Chưa đạt |
+| NFR-02 | Bảo mật | US01, US02, US03, US04, US05, US06, US07, US08, US09, US10, US15, US16, US17, US18, US21, US23, US24, US25, US26, US28 | Chưa đạt |
 | NFR-03 | Tính chính xác | US08, US09, US11, US12, US13, US14, US22 | Một phần |
 | NFR-04 | Khả dụng | US16, US19, US27 | Cần kiểm chứng |
 | NFR-05 | Khả năng bảo trì | — | Một phần |

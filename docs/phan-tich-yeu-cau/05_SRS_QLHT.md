@@ -44,7 +44,7 @@ Ngoài phạm vi hoặc chưa xác định: đồng bộ với hệ thống qu�
 
 ## 1.4 Tài liệu tham khảo
 
-- `docs/requirements.md` – danh sách FR-01…FR-10, NFR-01…NFR-06.
+- `docs/requirements.md` – danh sách FR-01…FR-11, NFR-01…NFR-06.
 - `docs/API_contract.md`, `docs/api_doc_openapi.yaml` – hợp đồng API.
 - `docs/erd_pseudo_code.dbml` – mô hình dữ liệu.
 - Mã nguồn `backend/src`, `frontend/src`.
@@ -63,6 +63,7 @@ Ngoài phạm vi hoặc chưa xác định: đồng bộ với hệ thống qu�
 | Giảng viên (GV)                  | Xem sinh viên, nhập điểm lớp, giao bài.                         | Chủ yếu qua API; cổng web được thiết kế cho SV. |
 | Quản trị viên (AD)               | Quản lý tài khoản, người dùng, lớp, lịch, xóa điểm.             | Qua API; chưa có giao diện quản trị.            |
 | Bộ định thời (tác nhân hệ thống) | Kích hoạt nhắc nhở deadline.                                    | **Chưa tồn tại.**                               |
+| DeepSeek API (hệ thống ngoài)    | Xử lý ngôn ngữ cho trợ lý học tập AI.                           | Đã tích hợp; backend gọi qua HTTPS.             |
 
 Mô hình dữ liệu còn có vai trò **trợ giảng** (`teacher_assistant`); hiện không có quyền riêng. Một người dùng chỉ có một vai trò.
 
@@ -77,6 +78,7 @@ flowchart LR
   GV["👤 Giảng viên"]
   AD["👤 Quản trị viên"]
   T["⏱ Bộ định thời"]
+  DS["🤖 DeepSeek API"]
   subgraph QLHT
     UC1(["UC001 Đăng ký"])
     UC2(["UC002 Đăng nhập"])
@@ -95,13 +97,15 @@ flowchart LR
     UC16(["UC016 Hoạt động"])
     UC17(["UC017 Học phần và lớp"])
     UC18(["UC018 Thời khóa biểu"])
+    UC19(["UC019 Trợ lý học tập AI"])
   end
   G --- UC1 & UC2
-  SV --- UC3 & UC4 & UC7 & UC8 & UC10 & UC11 & UC13 & UC14 & UC16 & UC17 & UC18
+  SV --- UC3 & UC4 & UC7 & UC8 & UC10 & UC11 & UC13 & UC14 & UC16 & UC17 & UC18 & UC19
   SV -.- UC6 & UC12 & UC15
   GV --- UC3 & UC4 & UC8 & UC13 & UC18
   AD --- UC3 & UC5 & UC8 & UC17
   T -.- UC15
+  DS --- UC19
 ```
 
 ## 2.3 Biểu đồ use case phân rã
@@ -863,6 +867,47 @@ Binhdeptrai
 | 2a   | Hệ thống      | giảng viên thấy lịch các lớp phụ trách                          |
 | 2b   | Người dùng    | quản trị viên thêm, sửa buổi học; lịch trùng bị từ chối         |
 
+## Đặc tả use case UC019 “Hỏi trợ lý học tập AI”
+
+| Mục            | Nội dung                                                                |
+| -------------- | ----------------------------------------------------------------------- |
+| Mã use case    | UC019                                                                   |
+| Tên            | Hỏi trợ lý học tập AI                                                   |
+| Tác nhân       | Sinh viên, DeepSeek API (hệ thống ngoài)                                |
+| FR             | FR-11                                                                   |
+| User story     | US28                                                                    |
+| Trạng thái     | Đã có                                                                   |
+| Tiền điều kiện | Đăng nhập vai trò SV; backend đã cấu hình `DEEPSEEK_API_KEY`.           |
+| Hậu điều kiện  | Câu trả lời hiển thị trong khung chat; dữ liệu học tập không thay đổi. |
+
+**Luồng sự kiện chính (thành công)**
+
+| STT | Thực hiện bởi | Hành động                                                                                 |
+| --- | ------------- | ----------------------------------------------------------------------------------------- |
+| 1   | Sinh viên     | mở Trợ lý AI, nhập câu hỏi hoặc chọn câu gợi ý                                            |
+| 2   | Hệ thống      | xác thực token, kiểm tra độ dài và giới hạn số câu hỏi                                    |
+| 3   | Hệ thống      | gửi câu hỏi, tối đa 10 tin nhắn gần nhất và danh sách công cụ chỉ đọc tới DeepSeek        |
+| 4   | DeepSeek API  | chọn công cụ cần dùng                                                                     |
+| 5   | Hệ thống      | lấy dữ liệu theo tài khoản trong token, trả kết quả cho DeepSeek                          |
+| 6   | DeepSeek API  | viết câu trả lời tiếng Việt                                                               |
+| 7   | Hệ thống      | hiển thị câu trả lời dần theo từng phần                                                   |
+
+**Luồng sự kiện thay thế**
+
+| Bước | Thực hiện bởi | Hành động                                                                    |
+| ---- | ------------- | ---------------------------------------------------------------------------- |
+| 2a   | Hệ thống      | trả 401 nếu chưa đăng nhập, 429 nếu vượt giới hạn                            |
+| 3a   | Hệ thống      | báo lỗi nếu DeepSeek lỗi, quá tải, hết số dư hoặc chưa cấu hình khóa         |
+| 5a   | Hệ thống      | báo chưa có dữ liệu nếu kết quả tra cứu rỗng                                 |
+| 7a   | Sinh viên     | bấm Dừng; hệ thống hủy yêu cầu và giữ phần đã nhận                           |
+
+**Dữ liệu vào/ra**
+
+| Trường    | Bắt buộc? | Điều kiện hợp lệ                | Ví dụ                        |
+| --------- | --------- | ------------------------------- | ---------------------------- |
+| `message` | Có        | 1–2000 ký tự                    | Ngày mai mình học phòng nào? |
+| `history` | Không     | Tối đa 10 mục user hoặc assistant | —                            |
+
 # 4. Các yêu cầu khác
 
 ## 4.1 Chức năng (Functionality)
@@ -913,3 +958,4 @@ Yêu cầu chung cho nhiều use case. Cột hiện trạng cho biết code đã
 | FR-08 | Quản lý deadline   | UC013               |
 | FR-09 | Nhắc nhở deadline  | UC015               |
 | FR-10 | Quản lý hoạt động  | UC016               |
+| FR-11 | Trợ lý học tập AI  | UC019               |

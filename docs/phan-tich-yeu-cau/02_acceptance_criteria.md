@@ -1,10 +1,12 @@
 # QLHT – Tiêu chí chấp nhận (Given / When / Then)
 
 > **Hiện trạng code:** đánh giá bằng cách đọc mã nguồn nhánh `impl/backend` (commit `b75413d` cùng các thay đổi chưa commit trong thư mục làm việc, gồm công cụ dự đoán điểm đang được hoàn thiện song song) ngày 06/12/2026. Chưa chạy ứng dụng để kiểm thử. Cần rà lại sau khi các bản sửa bảo mật (làm riêng) được gộp.
+>
+> **Bổ sung 22/12/2026:** US28 (trợ lý học tập AI) đánh giá theo nhánh `main` và bộ test `npm run test:ai`; các story khác giữ nguyên đánh giá ngày 06/12/2026.
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng 92 tiêu chí; code đáp ứng 45, chưa đáp ứng 47. Cột *Code đáp ứng* là kết quả đọc code, **không phải kết quả kiểm thử**; cột *Kết quả kiểm thử* để nhóm điền.
+Tổng 98 tiêu chí; code đáp ứng 51, chưa đáp ứng 47. Cột *Code đáp ứng* là kết quả đọc code, **không phải kết quả kiểm thử**; cột *Kết quả kiểm thử* để nhóm điền.
 
 Phần trong ngoặc ở cột Then mô tả hành vi hiện tại khi khác với kỳ vọng.
 
@@ -342,3 +344,18 @@ Bằng chứng trong code: `ScheduleView.tsx`, `schedule.routes.ts`, `/students/
 | AC-US27-02 | sinh viên gọi API lịch của mình | hệ thống xử lý | trả lịch các lớp của sinh viên | Có | Chưa kiểm thử |
 | AC-US27-03 | sinh viên có môn học đã nhập lịch | mở thời khóa biểu trên web | lịch hiển thị đúng dữ liệu `lich_hoc` | Có | Chưa kiểm thử |
 | AC-US27-04 | người dùng mở lịch | lần đầu | lịch mở ở ngày hiện tại | Có | Chưa kiểm thử |
+
+## US28 – Hỏi trợ lý học tập AI (Đã có)
+
+EP08 · F14 · FR-11 · UC019
+
+Bằng chứng trong code: `ai.routes.ts`, `ai.controller.ts`, `ai.service.ts`, `ai.tools.ts`, `deepseek.client.ts`, `AIChatbot.tsx`; test `test-ai.ts` (máy chủ DeepSeek giả lập)
+
+| AC | Given (Cho trước) | When (Khi) | Then (Thì) | Code đáp ứng | Kết quả kiểm thử |
+|---|---|---|---|---|---|
+| AC-US28-01 | sinh viên đã đăng nhập | hỏi về lịch học, lớp, bài tập, điểm hoặc hoạt động | trợ lý trả lời theo dữ liệu của chính sinh viên đó | Có | Đạt (22/12/2026) |
+| AC-US28-02 | câu hỏi hoặc mô hình nêu mã sinh viên khác | hệ thống tra cứu | chỉ dữ liệu của người đang đăng nhập được dùng; dữ liệu do trình duyệt gửi kèm bị bỏ qua | Có | Đạt (22/12/2026) |
+| AC-US28-03 | người dùng chưa đăng nhập | gọi API trợ lý AI | hệ thống từ chối (401) và không gọi DeepSeek | Có | Đạt (22/12/2026) |
+| AC-US28-04 | trợ lý đang trả lời | sinh viên bấm Dừng | yêu cầu tới DeepSeek bị hủy, phần đã nhận được giữ lại | Có | Đạt (22/12/2026) |
+| AC-US28-05 | tài khoản đã hỏi quá giới hạn (mặc định 40 câu trong 15 phút) | gửi thêm câu hỏi | hệ thống từ chối (429); tài khoản khác không bị ảnh hưởng | Có | Đạt (22/12/2026) |
+| AC-US28-06 | DeepSeek lỗi, hết số dư hoặc chưa cấu hình khóa | sinh viên gửi câu hỏi | giao diện báo lỗi rõ ràng, không lộ chi tiết kỹ thuật | Có | Đạt (22/12/2026) |
