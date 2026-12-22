@@ -1,10 +1,12 @@
 # QLHT – Bản đồ Epic / Feature / User Story
 
 > **Hiện trạng code:** đánh giá bằng cách đọc mã nguồn nhánh `impl/backend` (commit `b75413d` cùng các thay đổi chưa commit trong thư mục làm việc, gồm công cụ dự đoán điểm đang được hoàn thiện song song) ngày 06/12/2026. Chưa chạy ứng dụng để kiểm thử. Cần rà lại sau khi các bản sửa bảo mật (làm riêng) được gộp.
+>
+> **Bổ sung 22/12/2026:** US28 (trợ lý học tập AI) đánh giá theo nhánh `main` và bộ test `npm run test:ai`; các story khác giữ nguyên đánh giá ngày 06/12/2026.
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng: 7 epic, 13 feature, 27 user story (Đã có 6, Một phần 18, Thiếu 3).
+Tổng: 8 epic, 14 feature, 28 user story (Đã có 7, Một phần 18, Thiếu 3).
 
 Story ghi *Ngoài FR* xuất phát từ mục Phạm vi của `requirements.md` hoặc từ code, chưa có mã FR. Nhóm cần quyết định bổ sung FR hay loại bỏ.
 
@@ -127,3 +129,13 @@ Dữ liệu học phần, lớp học và thời khóa biểu.
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
 | US27 | Xem thời khóa biểu | Là sinh viên, tôi muốn xem lịch học theo lịch tháng/tuần kèm deadline và hoạt động để sắp xếp thời gian. | Ngoài FR | Should | US25 | **Đã có** | Lịch lấy từ `lich_hoc`, theo tuần của học kỳ. |
+
+## EP08 – Trợ lý học tập AI
+
+Hỏi đáp bằng tiếng Việt dựa trên dữ liệu học tập của sinh viên.
+
+### F14 – Hỏi đáp với trợ lý AI
+
+| US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|---|---|
+| US28 | Hỏi trợ lý học tập AI | Là sinh viên, tôi muốn hỏi bằng tiếng Việt về lịch học, bài tập, điểm và cách dùng hệ thống để có câu trả lời nhanh mà không phải mở từng mục. | FR-11 | Should | US02 | **Đã có** | Dùng DeepSeek API; cần `DEEPSEEK_API_KEY` trong `backend/.env`. |

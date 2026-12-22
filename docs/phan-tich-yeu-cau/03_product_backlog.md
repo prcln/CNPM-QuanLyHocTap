@@ -1,6 +1,8 @@
 # QLHT – Product Backlog đã sắp ưu tiên
 
 > **Hiện trạng code:** đánh giá bằng cách đọc mã nguồn nhánh `impl/backend` (commit `b75413d` cùng các thay đổi chưa commit trong thư mục làm việc, gồm công cụ dự đoán điểm đang được hoàn thiện song song) ngày 06/12/2026. Chưa chạy ứng dụng để kiểm thử. Cần rà lại sau khi các bản sửa bảo mật (làm riêng) được gộp.
+>
+> **Bổ sung 22/12/2026:** US28 (trợ lý học tập AI) đánh giá theo nhánh `main` và bộ test `npm run test:ai`; các story khác giữ nguyên đánh giá ngày 06/12/2026.
 
 MoSCoW, story point và release là **đề xuất của người soạn tài liệu**, chưa được nhóm hay giảng viên xác nhận. Thứ hạng xếp theo release, rồi MoSCoW, có tôn trọng phụ thuộc. Story point là quy mô cả story, không phải phần còn lại.
 
@@ -33,6 +35,9 @@ MoSCoW, story point và release là **đề xuất của người soạn tài li
 | 25 | US27 | EP07 | F13 | Xem thời khóa biểu | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 4/4 | Đã có |
 | 26 | US21 | EP05 | F10 | Quản lý nhóm bài tập | Could | 5 | R2 – Bổ sung chức năng | US16 | Ngoài FR | 2/4 | Một phần |
 | 27 | US15 | EP04 | F07 | Xếp hạng theo GPA/CPA | Won't | 8 | R3 – Giai đoạn sau | US12 | FR-07 | 0/2 | Thiếu |
+| 28 | US28 | EP08 | F14 | Hỏi trợ lý học tập AI | Should | — | Bổ sung sau R2 | US02 | FR-11 | 6/6 | Đã có |
+
+US28 phát sinh sau khi chốt R2 nên chưa ước lượng story point.
 
 ## Việc còn lại theo thứ tự ưu tiên
 
