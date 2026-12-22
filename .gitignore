@@ -26,3 +26,11 @@ dist-ssr
 
 # Secret
 .env
+
+# Project's docs
+Project
+# Tài liệu dự án, chỉ giữ ở máy cá nhân
+/Project/
+
+# Agent
+.cline

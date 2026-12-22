@@ -1,25 +1,18 @@
-
+import { apiClient } from './client'
 import type { ChatRequest, ChatResponse } from '@/types/ai'
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000'
+function requireBackendMode(): void {
+  if (apiClient.getMode() !== 'backend') {
+    throw new Error('Trợ lý AI chỉ hoạt động khi kết nối máy chủ, không dùng được ở chế độ Mock.')
+  }
+}
 
-export async function sendChatMessage(
-  payload: ChatRequest
-): Promise<ChatResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/ai/chat`, {
+export async function sendChatMessage(payload: ChatRequest): Promise<ChatResponse> {
+  requireBackendMode()
+  return apiClient.request<ChatResponse>('/ai/chat', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
     body: JSON.stringify(payload),
   })
-
-  if (!response.ok) {
-    throw new Error(`Không thể gửi câu hỏi (${response.status})`)
-  }
-
-  return (await response.json()) as ChatResponse
 }
 
 export async function streamChatMessage(
@@ -27,26 +20,15 @@ export async function streamChatMessage(
   onChunk: (content: string) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  const baseUrl =
-    import.meta.env.VITE_API_BASE_URL ??
-    "http://localhost:3000";
-
-  const response = await fetch(
-  `${baseUrl}/api/v1/ai/chat/stream`,
-  {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+  requireBackendMode()
+  const response = await apiClient.requestStream('/ai/chat/stream', {
+    method: 'POST',
     body: JSON.stringify(payload),
     signal,
-  }
-);
+  })
 
-  if (!response.ok || !response.body) {
-    throw new Error(
-      `Không thể kết nối AI Streaming (${response.status})`
-    );
+  if (!response.body) {
+    throw new Error('Không thể kết nối AI Streaming')
   }
 
   const reader = response.body.getReader();

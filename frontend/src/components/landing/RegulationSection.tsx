@@ -1,6 +1,5 @@
 import React from 'react'
 import { Award, BookOpen, CheckCircle, Scale, ShieldCheck } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 
 export const RegulationSection: React.FC = () => {
   const gradeScales = [
@@ -25,9 +24,6 @@ export const RegulationSection: React.FC = () => {
     <section id="quyche" className="py-16 md:py-24 border-b">
       <div className="container mx-auto max-w-7xl px-4 sm:px-8">
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-14">
-          <Badge variant="outline" className="px-3.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40">
-            Cẩm Nang Sinh Viên
-          </Badge>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
             Bảng Tra Cứu Quy Chế Tín Chỉ & Thang Điểm
           </h2>
@@ -103,9 +99,9 @@ export const RegulationSection: React.FC = () => {
                       <div>
                         <div className="flex items-center gap-2">
                           <h5 className="font-bold text-sm text-foreground">{rule.rank}</h5>
-                          <Badge variant="outline" className="text-[10px] font-medium">
-                            GPA: {rule.gpaRange}
-                          </Badge>
+                          <span className="text-xs font-medium text-muted-foreground">
+                            • GPA: {rule.gpaRange}
+                          </span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">{rule.condition}</p>
                       </div>

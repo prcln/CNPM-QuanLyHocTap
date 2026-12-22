@@ -16,6 +16,7 @@ export const studentQueryKeys = {
     lists: () => [...studentQueryKeys.assignments.all, 'list'] as const,
     list: (filters?: AssignmentFilters) => [...studentQueryKeys.assignments.lists(), filters ?? {}] as const,
     detail: (id: string) => [...studentQueryKeys.assignments.all, 'detail', id] as const,
+    groups: (mabt?: string | number) => [...studentQueryKeys.assignments.all, 'groups', String(mabt)] as const,
   },
 
   // Grades keys
@@ -28,6 +29,20 @@ export const studentQueryKeys = {
   stats: {
     all: ['stats'] as const,
     overview: () => [...studentQueryKeys.stats.all, 'overview'] as const,
+  },
+
+  // Lớp & lịch học của sinh viên hiện tại
+  enrollment: {
+    classes: () => ['enrollment', 'classes'] as const,
+    schedule: () => ['enrollment', 'schedule'] as const,
+  },
+
+  // Tài liệu học tập
+  documents: {
+    all: ['documents'] as const,
+    list: (search: string, classId: string, folder: string) => ['documents', { search, classId, folder }] as const,
+    folders: () => ['documents', 'folders'] as const,
+    preview: (matl: number, version: number) => ['documents', 'preview', matl, version] as const,
   },
 
   // Activities & DRL keys

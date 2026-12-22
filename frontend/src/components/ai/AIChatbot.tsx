@@ -1,27 +1,41 @@
-
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Bot, Send, UserRound, LoaderCircle, Square } from 'lucide-react'
+import { Bot, Send, UserRound, LoaderCircle, Square, Trash2 } from 'lucide-react'
 import { streamChatMessage } from '../../api/ai'
+import { useAuth } from '@/context/AuthContext'
 import type { ChatMessage } from '@/types/ai'
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: 'Xin chào! Tôi là trợ lý học tập AI. Bạn muốn hỏi điều gì?',
+  content:
+    'Xin chào! Tôi là trợ lý học tập AI. Tôi có thể tra cứu lịch học, bài tập, điểm số của bạn và hướng dẫn dùng website. Bạn muốn hỏi điều gì?',
 }
 
-function loadMessages(): ChatMessage[] {
+const MAX_SAVED_MESSAGES = 100
+
+const SUGGESTIONS: Record<string, string[]> = {
+  SV: [
+    'Hôm nay mình có lịch học gì?',
+    'Bài tập nào sắp đến hạn?',
+    'Tóm tắt điểm số của mình',
+    'Lập kế hoạch học tập tuần này',
+  ],
+  GV: ['Tuần này tôi có lịch dạy nào?', 'Hướng dẫn tôi sử dụng website'],
+  AD: ['Hướng dẫn tôi sử dụng website'],
+}
+
+function loadMessages(storageKey: string): ChatMessage[] {
   const welcome = [WELCOME_MESSAGE]
 
   try {
-    const saved = localStorage.getItem('ai_chat_history')
+    const saved = localStorage.getItem(storageKey)
     if (!saved) return welcome
 
     const parsed: unknown = JSON.parse(saved)
 
     if (
       !Array.isArray(parsed) ||
-      parsed.length > 100 ||
+      parsed.length > MAX_SAVED_MESSAGES ||
       !parsed.every(
         (item) =>
           item !== null &&
@@ -42,23 +56,37 @@ function loadMessages(): ChatMessage[] {
 }
 
 export function AIChatbot() {
+  const { user } = useAuth()
+  // Mỗi tài khoản một lịch sử riêng: hội thoại có thể chứa điểm số
+  const storageKey = `ai_chat_history_${user?.username ?? 'guest'}`
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
-  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(storageKey))
 
   const abortControllerRef = useRef<AbortController | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Bản cũ lưu chung một lịch sử cho mọi tài khoản trên trình duyệt
+  useEffect(() => {
+    localStorage.removeItem('ai_chat_history')
+  }, [])
+
+  useEffect(() => {
+    const box = scrollRef.current
+    if (box) box.scrollTop = box.scrollHeight
+  }, [messages])
 
   // Lưu lịch sử chat vào localStorage
   useEffect(() => {
     try {
       localStorage.setItem(
-        'ai_chat_history',
-        JSON.stringify(messages)
+        storageKey,
+        JSON.stringify(messages.slice(-MAX_SAVED_MESSAGES))
       )
     } catch (error) {
       console.warn('Không thể lưu lịch sử chat:', error)
     }
-  }, [messages])
+  }, [messages, storageKey])
 
   // Hủy request khi component bị unmount
   useEffect(() => {
@@ -67,10 +95,13 @@ export function AIChatbot() {
     }
   }, [])
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    void sendMessage(input)
+  }
 
-    const message = input.trim()
+  async function sendMessage(text: string) {
+    const message = text.trim()
 
     if (!message || isStreaming || abortControllerRef.current) return
 
@@ -78,6 +109,7 @@ export function AIChatbot() {
       .filter(
         (item) =>
           item.id !== 'welcome' &&
+          !item.isError &&
           item.content.trim() !== ''
       )
       .slice(-10)
@@ -127,25 +159,25 @@ export function AIChatbot() {
       )
     } catch (error) {
       if (controller.signal.aborted) {
-        // Giữ lại phần nội dung đã nhận
-        console.info('Đã dừng AI Streaming')
+        // Giữ lại phần nội dung đã nhận; bỏ bong bóng rỗng nếu chưa nhận gì
+        setMessages((previous) =>
+          previous.filter((item) => item.id !== assistantId || item.content)
+        )
         return
       }
 
       console.error('AI streaming error:', error)
 
-      setMessages((previous) =>
-        previous.map((item) =>
-          item.id === assistantId
-            ? {
-                ...item,
-                content:
-                  item.content ||
-                  'Không thể kết nối đến máy chủ AI. Hãy kiểm tra backend.',
-              }
-            : item
-        )
-      )
+      // TypeError: fetch không tới được máy chủ; các lỗi khác đã có thông điệp tiếng Việt
+      const reason =
+        error instanceof Error && !(error instanceof TypeError)
+          ? error.message
+          : 'Không thể kết nối đến máy chủ. Vui lòng thử lại.'
+
+      setMessages((previous) => [
+        ...previous.filter((item) => item.id !== assistantId || item.content),
+        { id: crypto.randomUUID(), role: 'assistant', content: reason, isError: true },
+      ])
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null
@@ -158,6 +190,8 @@ export function AIChatbot() {
     abortControllerRef.current?.abort()
   }
 
+  const suggestions = messages.length === 1 ? SUGGESTIONS[user?.role ?? 'SV'] : []
+
   return (
     <section className="flex h-[650px] max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <header className="flex items-center gap-3 border-b border-border p-4">
@@ -168,12 +202,23 @@ export function AIChatbot() {
         <div>
           <h2 className="font-semibold">AI Student Assistant</h2>
           <p className="text-xs text-muted-foreground">
-            Trợ lý học tập thông minh
+            Câu trả lời do AI tạo, hãy kiểm tra lại thông tin quan trọng
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMessages([WELCOME_MESSAGE])}
+          disabled={isStreaming || messages.length <= 1}
+          className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+        >
+          <Trash2 className="h-4 w-4" />
+          Xóa hội thoại
+        </button>
       </header>
 
       <div
+        ref={scrollRef}
         className="flex-1 space-y-4 overflow-y-auto p-4"
         aria-live="polite"
       >
@@ -198,7 +243,9 @@ export function AIChatbot() {
               className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm ${
                 message.role === 'user'
                   ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-foreground'
+                  : message.isError
+                    ? 'bg-destructive/10 text-destructive'
+                    : 'bg-muted text-foreground'
               }`}
             >
               {message.content ||
@@ -206,6 +253,21 @@ export function AIChatbot() {
             </div>
           </div>
         ))}
+
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap gap-2 pl-12">
+            {suggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => void sendMessage(suggestion)}
+                className="cursor-pointer rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
 
         {isStreaming && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

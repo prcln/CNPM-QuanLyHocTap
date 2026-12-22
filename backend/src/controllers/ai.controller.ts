@@ -1,124 +1,88 @@
+import type { Response } from "express";
+import { generateChatReply, streamChatReply, type ChatHistoryMessage } from "../services/ai.service.js";
+import { AiServiceError, isAiConfigured } from "../services/deepseek.client.js";
+import type { AuthenticatedRequest } from "../types/auth.types.js";
+import { sendError } from "../utils/response.utils.js";
 
-import type { Request, Response } from "express";
-import {
-  generateChatReply,
-  streamChatReply,
-} from "../services/ai.service.js";
-import type { ChatHistoryMessage } from "../services/ai.service.js";
+const MAX_MESSAGE_CHARS = 2000;
+const MAX_HISTORY_ITEMS = 10;
+const MAX_HISTORY_ITEM_CHARS = 20_000;
+const GENERIC_ERROR = "Không thể hoàn thành câu trả lời AI. Vui lòng thử lại.";
 
-export async function chatController(
-  req: Request,
+function isHistoryItem(item: unknown): item is ChatHistoryMessage {
+  if (item === null || typeof item !== "object") return false;
+  const { role, content } = item as Record<string, unknown>;
+  return (
+    (role === "user" || role === "assistant") &&
+    typeof content === "string" &&
+    content.length <= MAX_HISTORY_ITEM_CHARS
+  );
+}
+
+/** Trả về null và tự gửi lỗi nếu request không hợp lệ. */
+function parseChatRequest(
+  req: AuthenticatedRequest,
   res: Response
-): Promise<void> {
-  const message = req.body?.message;
+): { message: string; history: ChatHistoryMessage[] } | null {
+  const { message, history = [] } = req.body ?? {};
 
   if (typeof message !== "string" || !message.trim()) {
-    res.status(400).json({
-      code: "INVALID_MESSAGE",
-      message: "Nội dung câu hỏi không hợp lệ",
-    });
-    return;
+    sendError(res, 400, "Nội dung câu hỏi không hợp lệ");
+    return null;
+  }
+  if (message.length > MAX_MESSAGE_CHARS) {
+    sendError(res, 400, `Câu hỏi không được vượt quá ${MAX_MESSAGE_CHARS} ký tự`);
+    return null;
+  }
+  if (!Array.isArray(history) || history.length > MAX_HISTORY_ITEMS || !history.every(isHistoryItem)) {
+    sendError(res, 400, "Lịch sử hội thoại không hợp lệ");
+    return null;
+  }
+  if (!isAiConfigured()) {
+    console.error("Thiếu DEEPSEEK_API_KEY trong backend/.env");
+    sendError(res, 503, "Trợ lý AI chưa được cấu hình. Vui lòng báo quản trị viên.");
+    return null;
   }
 
-  if (message.length > 2000) {
-    res.status(400).json({
-      code: "MESSAGE_TOO_LONG",
-      message: "Câu hỏi không được vượt quá 2000 ký tự",
-    });
-    return;
-  }
+  return {
+    message: message.trim(),
+    history: history.map(({ role, content }: ChatHistoryMessage) => ({ role, content })),
+  };
+}
 
-  // Kiểm tra lịch sử hội thoại từ frontend
-  const rawHistory = req.body?.history;
+/** Hủy request tới DeepSeek khi trình duyệt đóng kết nối. */
+function abortOnDisconnect(res: Response): AbortController {
+  const controller = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+  return controller;
+}
 
-  let history: ChatHistoryMessage[] = [];
+export async function chatController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const input = parseChatRequest(req, res);
+  if (!input) return;
 
-  if (
-    Array.isArray(rawHistory) &&
-    rawHistory.length <= 10 &&
-    rawHistory.every(
-      (item) =>
-        item !== null &&
-        typeof item === "object" &&
-        (item.role === "user" || item.role === "assistant") &&
-        typeof item.content === "string" &&
-        item.content.length <= 2000
-    )
-  ) {
-    history = rawHistory;
-  }
-
+  const controller = abortOnDisconnect(res);
   try {
-    const result = await generateChatReply(
-      message.trim(),
-      history
-    );
-
-    res.status(200).json(result);
+    res.json(await generateChatReply(input.message, input.history, req.user!, controller.signal));
   } catch (error) {
-    console.error("AI Chatbot error:", error);
-
-    res.status(500).json({
-      code: "AI_SERVICE_ERROR",
-      message: "Không thể xử lý câu hỏi lúc này",
-    });
+    if (controller.signal.aborted) return;
+    if (error instanceof AiServiceError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error("AI chat error:", error);
+    sendError(res, 500, GENERIC_ERROR);
   }
 }
 
-export async function streamChatController(
-  req: Request,
-  res: Response
-): Promise<void> {
-  const message = req.body?.message;
-  const rawHistory = req.body?.history;
+export async function streamChatController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const input = parseChatRequest(req, res);
+  if (!input) return;
 
-  if (
-    typeof message !== "string" ||
-    !message.trim() ||
-    message.length > 2000
-  ) {
-    res.status(400).json({
-      code: "INVALID_MESSAGE",
-      message: "Nội dung câu hỏi không hợp lệ",
-    });
-    return;
-  }
-
-  if (
-    rawHistory !== undefined &&
-    (
-      !Array.isArray(rawHistory) ||
-      rawHistory.length > 10 ||
-      !rawHistory.every(
-        (item) =>
-          item !== null &&
-          typeof item === "object" &&
-          (item.role === "user" || item.role === "assistant") &&
-          typeof item.content === "string" &&
-          item.content.length <= 2000
-      )
-    )
-  ) {
-    res.status(400).json({
-      code: "INVALID_HISTORY",
-      message: "Lịch sử hội thoại không hợp lệ",
-    });
-    return;
-  }
-
-  const history = rawHistory ?? [];
-
-  const controller = new AbortController();
-
-  // Khi kết nối từ trình duyệt đóng, hủy request tới Ollama.
-  const handleClose = () => {
-    if (!res.writableEnded) {
-      console.log("Client disconnected. Aborting Ollama...");
-      controller.abort();
-    }
-  };
-
-  res.on("close", handleClose);
+  const controller = abortOnDisconnect(res);
+  const send = (payload: object) => res.write(`data: ${JSON.stringify(payload)}\n\n`);
 
   res.status(200);
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -128,43 +92,17 @@ export async function streamChatController(
   res.flushHeaders();
 
   try {
-    for await (const chunk of streamChatReply(
-      message.trim(),
-      history,
-      controller.signal
-    )) {
-      if (controller.signal.aborted || res.destroyed) {
-        break;
-      }
-
-      res.write(
-        `data: ${JSON.stringify({ content: chunk })}\n\n`
-      );
+    for await (const content of streamChatReply(input.message, input.history, req.user!, controller.signal)) {
+      send({ content });
     }
-
-    if (!controller.signal.aborted && !res.destroyed) {
-      res.write(
-        `data: ${JSON.stringify({ done: true })}\n\n`
-      );
-      res.end();
-    }
+    send({ done: true });
   } catch (error) {
     if (controller.signal.aborted) {
-      console.log("Ollama streaming cancelled");
+      console.log("Client disconnected. DeepSeek streaming cancelled");
       return;
     }
-
-    console.error("AI streaming error:", error);
-
-    if (!res.destroyed) {
-      res.write(
-        `data: ${JSON.stringify({
-          error: "Không thể hoàn thành câu trả lời AI",
-        })}\n\n`
-      );
-      res.end();
-    }
-  } finally {
-    res.off("close", handleClose);
+    if (!(error instanceof AiServiceError)) console.error("AI streaming error:", error);
+    send({ error: error instanceof AiServiceError ? error.message : GENERIC_ERROR });
   }
+  res.end();
 }

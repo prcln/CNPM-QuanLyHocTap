@@ -1,6 +1,8 @@
 import type {
   Course,
   Assignment,
+  AssignmentGroup,
+  GroupMember,
   GradeRecord,
   StudyStats,
   CourseFilters,
@@ -12,74 +14,41 @@ import type {
 import {
   INITIAL_COURSES,
   INITIAL_ASSIGNMENTS,
+  INITIAL_ASSIGNMENT_GROUPS,
   INITIAL_GRADES,
   INITIAL_ACTIVITIES,
   INITIAL_DRL_SUMMARY,
 } from './mock/mockData'
 import { calculateGradeDetail } from '@/lib/score.utils'
+import { getSimulatedLatency, setSimulatedLatency, sleep } from '@/lib/latency'
 
-const STORAGE_KEY = 'cnpm_qlht_store_v1'
-const LATENCY_KEY = 'cnpm_qlht_latency_ms'
+export { getSimulatedLatency, setSimulatedLatency, sleep }
 
 interface DbSchema {
   courses: Course[]
   assignments: Assignment[]
+  groups: AssignmentGroup[]
   grades: GradeRecord[]
   activities: ExtracurricularActivity[]
   drlSummary: DrlSummary
 }
 
-// In-memory fallback
+// In-memory database store (pure RAM, no localStorage persistence)
 let inMemoryDb: DbSchema = {
   courses: [...INITIAL_COURSES],
   assignments: [...INITIAL_ASSIGNMENTS],
+  groups: [...INITIAL_ASSIGNMENT_GROUPS],
   grades: [...INITIAL_GRADES],
   activities: [...INITIAL_ACTIVITIES],
   drlSummary: { ...INITIAL_DRL_SUMMARY },
 }
 
-// Latency management
-export const getSimulatedLatency = (): number => {
-  if (typeof window === 'undefined') return 300
-  const saved = localStorage.getItem(LATENCY_KEY)
-  return saved !== null ? parseInt(saved, 10) : 400
-}
-
-export const setSimulatedLatency = (ms: number): void => {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LATENCY_KEY, ms.toString())
-  }
-}
-
-export const sleep = (ms = getSimulatedLatency()): Promise<void> => {
-  if (ms <= 0) return Promise.resolve()
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
 const loadDb = (): DbSchema => {
-  if (typeof window === 'undefined') return inMemoryDb
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      saveDb(inMemoryDb)
-      return inMemoryDb
-    }
-    return JSON.parse(raw) as DbSchema
-  } catch (err) {
-    console.error('Failed to load database from localStorage, falling back to memory', err)
-    return inMemoryDb
-  }
+  return inMemoryDb
 }
 
 const saveDb = (db: DbSchema): void => {
   inMemoryDb = db
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
-    } catch (err) {
-      console.error('Failed to persist database to localStorage', err)
-    }
-  }
 }
 
 export const mockDb = {
@@ -88,6 +57,7 @@ export const mockDb = {
     const fresh: DbSchema = {
       courses: JSON.parse(JSON.stringify(INITIAL_COURSES)),
       assignments: JSON.parse(JSON.stringify(INITIAL_ASSIGNMENTS)),
+      groups: JSON.parse(JSON.stringify(INITIAL_ASSIGNMENT_GROUPS)),
       grades: JSON.parse(JSON.stringify(INITIAL_GRADES)),
       activities: JSON.parse(JSON.stringify(INITIAL_ACTIVITIES)),
       drlSummary: JSON.parse(JSON.stringify(INITIAL_DRL_SUMMARY)),
@@ -98,7 +68,7 @@ export const mockDb = {
   // Courses CRUD
   getCourses: (filters?: CourseFilters): Course[] => {
     const db = loadDb()
-    let list = [...db.courses]
+    let list = db.courses.filter((c) => !c.deletedAt)
 
     if (filters?.search) {
       const q = filters.search.toLowerCase().trim()
@@ -124,7 +94,7 @@ export const mockDb = {
 
   getCourseById: (id: string): Course | undefined => {
     const db = loadDb()
-    return db.courses.find((c) => c.id === id)
+    return db.courses.find((c) => c.id === id && !c.deletedAt)
   },
 
   createCourse: (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>): Course => {
@@ -141,7 +111,7 @@ export const mockDb = {
     const { overallScore, gpaScore, letterGrade } = calculateGradeDetail(0, 0, 0, 0)
     const newGrade: GradeRecord = {
       id: `g-${newCourse.id}`,
-      courseId: newCourse.id,
+      classId: newCourse.id,
       attendanceScore: 0,
       midtermScore: 0,
       practicalScore: 0,
@@ -176,13 +146,15 @@ export const mockDb = {
 
   deleteCourse: (id: string): boolean => {
     const db = loadDb()
-    const initialLen = db.courses.length
-    db.courses = db.courses.filter((c) => c.id !== id)
-    // Clean up related assignments and grades
-    db.assignments = db.assignments.filter((a) => a.courseId !== id)
-    db.grades = db.grades.filter((g) => g.courseId !== id)
+    const course = db.courses.find((c) => c.id === id && !c.deletedAt)
+    if (!course) return false
+    // Soft delete: ẩn môn học, giữ bài tập và điểm; chép tên vào điểm để lịch sử vẫn đọc được
+    course.deletedAt = new Date().toISOString()
+    db.grades = db.grades.map((g) =>
+      g.classId === id ? { ...g, courseName: course.name, courseCode: course.code, credits: course.credits } : g,
+    )
     saveDb(db)
-    return db.courses.length < initialLen
+    return true
   },
 
   // Assignments CRUD
@@ -190,8 +162,8 @@ export const mockDb = {
     const db = loadDb()
     let list = [...db.assignments]
 
-    if (filters?.courseId && filters.courseId !== 'all') {
-      list = list.filter((a) => a.courseId === filters.courseId)
+    if (filters?.classId && filters.classId !== 'all') {
+      list = list.filter((a) => a.classId === filters.classId)
     }
 
     if (filters?.status && filters.status !== 'all') {
@@ -264,6 +236,92 @@ export const mockDb = {
     return db.assignments.length < initialLen
   },
 
+  // Assignment Groups
+  getAssignmentGroups: (mabt: string | number): AssignmentGroup[] => {
+    const db = loadDb()
+    const num = Number(String(mabt).replace(/\D/g, '')) || 1
+    return (db.groups || []).filter((g) => g.mabt === num || String(g.mabt) === String(mabt))
+  },
+
+  createAssignmentGroup: (
+    mabt: string | number,
+    data: { deTai: string; masv?: number },
+  ): AssignmentGroup => {
+    const db = loadDb()
+    const num = Number(String(mabt).replace(/\D/g, '')) || 1
+    const nextId = (db.groups || []).length > 0 ? Math.max(...db.groups.map((g) => g.manhom)) + 1 : 1
+    const members: GroupMember[] = []
+    if (data.masv) {
+      members.push({
+        masv: data.masv,
+        hoten: data.masv === 20210001 ? 'Nguyễn Văn A' : `Sinh viên ${data.masv}`,
+        lop: 'CNTT-01',
+      })
+    }
+    const newGroup: AssignmentGroup = {
+      manhom: nextId,
+      mabt: num,
+      deTai: data.deTai,
+      members,
+      createdAt: new Date().toISOString(),
+    }
+    db.groups = [...(db.groups || []), newGroup]
+    saveDb(db)
+    return newGroup
+  },
+
+  updateAssignmentGroup: (
+    manhom: number,
+    data: { deTai: string },
+  ): AssignmentGroup => {
+    const db = loadDb()
+    const index = (db.groups || []).findIndex((g) => g.manhom === manhom)
+    if (index === -1) {
+      throw new Error(`Group with ID ${manhom} not found`)
+    }
+    db.groups[index] = { ...db.groups[index], deTai: data.deTai }
+    saveDb(db)
+    return db.groups[index]
+  },
+
+  deleteAssignmentGroup: (manhom: number): boolean => {
+    const db = loadDb()
+    const initialLen = (db.groups || []).length
+    db.groups = (db.groups || []).filter((g) => g.manhom !== manhom)
+    saveDb(db)
+    return db.groups.length < initialLen
+  },
+
+  addAssignmentGroupMember: (
+    manhom: number,
+    masv: number,
+    memberInfo?: Partial<GroupMember>,
+  ): boolean => {
+    const db = loadDb()
+    const group = (db.groups || []).find((g) => g.manhom === manhom)
+    if (!group) throw new Error(`Group with ID ${manhom} not found`)
+    if (!group.members) group.members = []
+    if (!group.members.some((m) => m.masv === masv)) {
+      group.members.push({
+        masv,
+        hoten: memberInfo?.hoten || (masv === 20210001 ? 'Nguyễn Văn A' : `Sinh viên ${masv}`),
+        email: memberInfo?.email || `sv${masv}@sis.hust.edu.vn`,
+        lop: memberInfo?.lop || 'CNTT-01',
+      })
+      saveDb(db)
+    }
+    return true
+  },
+
+  removeAssignmentGroupMember: (manhom: number, masv: number): boolean => {
+    const db = loadDb()
+    const group = (db.groups || []).find((g) => g.manhom === manhom)
+    if (!group || !group.members) return false
+    group.members = group.members.filter((m) => m.masv !== masv)
+    saveDb(db)
+    return true
+  },
+
   // Grades
   getGrades: (): GradeRecord[] => {
     const db = loadDb()
@@ -280,16 +338,30 @@ export const mockDb = {
     },
   ): GradeRecord => {
     const db = loadDb()
-    const index = db.grades.findIndex((g) => g.id === id)
-    if (index === -1) {
-      throw new Error(`GradeRecord with ID ${id} not found`)
-    }
+    let index = db.grades.findIndex(
+      (g) => g.id === id || g.classId === id || g.id === `g-${id}` || g.courseCode?.toLowerCase() === id.toLowerCase()
+    )
     const calculated = calculateGradeDetail(
       scores.attendanceScore,
       scores.midtermScore,
       scores.practicalScore,
       scores.finalExamScore,
     )
+    if (index === -1) {
+      const course = db.courses.find((c) => c.id === id || c.code.toLowerCase() === id.toLowerCase())
+      const newGrade: GradeRecord = {
+        id: id.startsWith('g-') ? id : `g-${id}`,
+        classId: course ? course.id : id,
+        courseName: course?.name,
+        courseCode: course?.code,
+        credits: course?.credits || 3,
+        ...scores,
+        ...calculated,
+      }
+      db.grades.push(newGrade)
+      saveDb(db)
+      return newGrade
+    }
     const updated: GradeRecord = {
       ...db.grades[index],
       ...scores,
@@ -306,10 +378,11 @@ export const mockDb = {
     const now = new Date().getTime()
     const threeDaysMs = 3 * 24 * 60 * 60 * 1000
 
-    const totalCourses = db.courses.length
-    const activeCourses = db.courses.filter((c) => c.status === 'active').length
-    const totalCredits = db.courses.reduce((sum, c) => sum + c.credits, 0)
-    const completedCredits = db.courses
+    const courses = db.courses.filter((c) => !c.deletedAt)
+    const totalCourses = courses.length
+    const activeCourses = courses.filter((c) => c.status === 'active').length
+    const totalCredits = courses.reduce((sum, c) => sum + c.credits, 0)
+    const completedCredits = courses
       .filter((c) => c.status === 'completed')
       .reduce((sum, c) => sum + c.credits, 0)
 
@@ -328,8 +401,10 @@ export const mockDb = {
     let totalGpaWeighted = 0
     let evaluatedCredits = 0
 
-    db.courses.forEach((c) => {
-      const grade = db.grades.find((g) => g.courseId === c.id)
+    courses.forEach((c) => {
+      const grade = db.grades.find(
+        (g) => g.classId === c.id || g.classId === c.code || g.id === `g-${c.id}` || g.courseCode === c.code
+      )
       if (grade && grade.overallScore > 0) {
         totalScoreWeighted += grade.overallScore * c.credits
         totalGpaWeighted += grade.gpaScore * c.credits
