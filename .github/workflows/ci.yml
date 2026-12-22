@@ -86,6 +86,10 @@ jobs:
         working-directory: backend
         run: npm run test:admin
 
+      - name: Run Student Profile (UC004) Tests
+        working-directory: backend
+        run: npm run test:profile
+
       # PostgreSQL thật: migrate 2 lần (CSDL trống rồi chạy lại), seed, rồi chạy các luồng chính.
       # Mỗi bộ test dùng một CSDL riêng để dữ liệu test này không ảnh hưởng test khác.
       - name: Migrations are idempotent (empty DB, then re-run)
