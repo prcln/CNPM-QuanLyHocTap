@@ -6,10 +6,10 @@ import { AppError } from "../utils/response.utils.js";
 import { accountRepository } from "../repositories/account.repository.js";
 import { parseId, parseStudentInput } from "../utils/profile-input.js";
 import { assignmentService } from "./assignment.service.js";
-import { classService } from "./class.service.js";
+import { assertProcessWeight, classService } from "./class.service.js";
 import { scheduleService } from "./schedule.service.js";
 import { SessionInput } from "../utils/schedule.utils.js";
-import { DEFAULT_PROCESS_WEIGHT } from "../shared/grading.js";
+import { DEFAULT_PROCESS_WEIGHT, defaultProcessWeight } from "../shared/grading.js";
 
 function validateBirthDate(raw: unknown): string | null {
   if (raw === null || raw === "") return null;
@@ -220,16 +220,19 @@ export class StudentService {
     }
 
     const rawWeight = body.trongsoQt ?? body.trongso_qt ?? body.trongSoQt;
-    const weight = rawWeight !== undefined ? Number(rawWeight) : DEFAULT_PROCESS_WEIGHT;
-    if (!Number.isFinite(weight) || weight < 0 || weight > 1) {
-      throw new AppError("trongsoQt phải nằm trong khoảng 0 đến 1", 400);
-    }
 
     const rawCredits = body.tinChiDaoTao ?? body.tin_chi_dao_tao ?? body.tinChi ?? body.credits;
     const credits = rawCredits !== undefined ? Number(rawCredits) : 3;
     if (!Number.isInteger(credits) || credits < 1 || credits > 15) {
       throw new AppError("Số tín chỉ phải là số nguyên từ 1 đến 15", 400);
     }
+
+    // Học phần đã có trong danh mục thì xét theo tên và tín chỉ của danh mục
+    const existingCourse = await courseRepository.findByMahp(mahp, { includeDeleted: true });
+    const active = existingCourse && !existingCourse.deletedAt ? existingCourse : undefined;
+    const courseName = active?.ten ?? (ten || existingCourse?.ten);
+    const weight = rawWeight !== undefined ? Number(rawWeight) : defaultProcessWeight(courseName);
+    assertProcessWeight(weight, active?.tinChiDaoTao ?? credits, courseName);
 
     const loai = typeof (body.loai ?? body.classType) === "string" ? String(body.loai ?? body.classType).trim() || "LT+BT" : "LT+BT";
     const hinhthucGiangday =
@@ -246,7 +249,6 @@ export class StudentService {
     const sessions =
       body.lichHoc === undefined ? [] : await scheduleService.cleanStudentSessions(masv, hocKy, body.lichHoc);
 
-    const existingCourse = await courseRepository.findByMahp(mahp, { includeDeleted: true });
     if (!existingCourse) {
       if (!ten) throw new AppError("Cần nhập tên học phần (ten) khi tạo mã học phần mới", 400);
       const rawTuition = body.tinChiHocPhi ?? body.tin_chi_hoc_phi ?? body.tuitionCredits;
@@ -328,6 +330,20 @@ export class StudentService {
       }
     }
 
+    const newCredits = body.tinChiDaoTao ?? body.tin_chi_dao_tao ?? body.tinChi ?? body.credits;
+    const newName = body.ten ?? body.name ?? body.tenHocPhan;
+    const credits = Number(newCredits ?? current.tinChi ?? 3);
+    const courseName = typeof newName === "string" && newName.trim() ? newName.trim() : current.tenHocPhan;
+    const nextWeight = rawWeight ?? current.trongsoQt ?? DEFAULT_PROCESS_WEIGHT;
+    // Chỉ xét khi có thay đổi liên quan, để lớp cũ vẫn sửa được các trường khác
+    if (
+      Number(nextWeight) !== Number(current.trongsoQt) ||
+      credits !== Number(current.tinChi ?? 3) ||
+      courseName !== current.tenHocPhan
+    ) {
+      assertProcessWeight(nextWeight, credits, courseName);
+    }
+
     const isOnlyStudent = (await classService.getStudents(malh)).length <= 1;
     let sessions: SessionInput[] | undefined;
     if (body.lichHoc !== undefined) {
@@ -340,7 +356,7 @@ export class StudentService {
     }
 
     if (Object.keys(classChanges).length > 0) {
-      await classService.updateClass(malh, classChanges, { checkMove: !isOnlyStudent });
+      await classService.updateClass(malh, classChanges, { checkMove: !isOnlyStudent, checkWeight: false });
     }
 
     const courseChanges: Partial<CourseData> = {};

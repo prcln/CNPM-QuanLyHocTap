@@ -500,7 +500,7 @@ export const mockDb = {
         mahp: course?.code ?? g.courseCode ?? g.classId,
         hocKy: course?.semester ?? g.semester ?? '',
         credits: course?.credits ?? g.credits ?? 0,
-        grade: computeCourseGrade(g.diemQt, g.diemCk, trongSoQt),
+        grade: computeCourseGrade(g.diemQt, g.diemCk, trongSoQt, course?.name ?? g.courseName),
       }
     })
     const inSem = (hocKy: string) => items.filter((i) => evaluationSemester(i.hocKy) === evaluationSemester(hocKy))
@@ -529,7 +529,7 @@ export const mockDb = {
         return {
           mahp: course?.code ?? g.courseCode ?? g.classId,
           credits: course?.credits ?? g.credits ?? 0,
-          grade: computeCourseGrade(g.diemQt, g.diemCk, course?.trongSoQt ?? g.trongSoQt ?? DEFAULT_PROCESS_WEIGHT),
+          grade: computeCourseGrade(g.diemQt, g.diemCk, course?.trongSoQt ?? g.trongSoQt ?? DEFAULT_PROCESS_WEIGHT, course?.name ?? g.courseName),
         }
       }),
     )
@@ -574,7 +574,7 @@ export const mockDb = {
         return {
           mahp: course?.code ?? g.courseCode ?? g.classId,
           credits: course?.credits ?? g.credits ?? 0,
-          grade: computeCourseGrade(g.diemQt, g.diemCk, g.trongSoQt),
+          grade: computeCourseGrade(g.diemQt, g.diemCk, g.trongSoQt, course?.name ?? g.courseName),
         }
       }),
     )

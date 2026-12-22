@@ -36,7 +36,7 @@ const toIso = (value: Date | string | undefined) =>
 export function toGradeView(row: GradeItem) {
   const diemQt = toScore(row.diemQt);
   const diemCk = toScore(row.diemCk);
-  const grade = computeCourseGrade(diemQt, diemCk, toWeight(row.trongsoQt));
+  const grade = computeCourseGrade(diemQt, diemCk, toWeight(row.trongsoQt), row.tenHocPhan);
   return {
     ...row,
     diemQt,
@@ -72,7 +72,7 @@ const toTranscriptItem = (row: GradeItem): TranscriptItem => {
     diemQt,
     diemCk,
     trongsoQt,
-    grade: computeCourseGrade(diemQt, diemCk, trongsoQt),
+    grade: computeCourseGrade(diemQt, diemCk, trongsoQt, row.tenHocPhan),
   };
 };
 
@@ -185,7 +185,7 @@ export class GradeService {
         diemQt,
         diemCk,
         trongsoQt,
-        grade: computeCourseGrade(diemQt, diemCk, trongsoQt),
+        grade: computeCourseGrade(diemQt, diemCk, trongsoQt, base.tenHocPhan),
       };
     };
 

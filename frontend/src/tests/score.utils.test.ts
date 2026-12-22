@@ -55,6 +55,15 @@ describe('Quy tắc điểm dùng chung với server', () => {
     expect(vm).toMatchObject({ overallScore: null, gpaScore: null, letterGrade: 'X' })
   })
 
+  it('đồ án tốt nghiệp: liệt dưới 5 và bảng mô phỏng dùng đúng ngưỡng', () => {
+    const grade = adaptGradeRawToViewModel({
+      malh: 9, mahp: 'IT4995', tenHocPhan: 'Đồ án tốt nghiệp', hocKy: '20251', tinChi: 6, diemQt: 4.5, diemCk: 9, trongsoQt: 0.5,
+    })
+    const [row] = buildSimulationRows([], [grade], {})
+    expect(row.simLetter).toBe('F')
+    expect(computeCourseGrade(4.5, 9, 0.5).letter).toBe('C+')
+  })
+
   it('tính điểm cuối kỳ tối thiểu theo bước 0.5', () => {
     expect(requiredFinalScore(8, 'A', 0.4)).toBe(9)
     expect(requiredFinalScore(2.5, 'D', 0.5)).toBeNull()

@@ -4,7 +4,6 @@ import { useStudyStats } from '@/hooks/useStudyStats'
 import { useAssignments, useToggleAssignmentStatus } from '@/hooks/useAssignments'
 import { useGrades } from '@/hooks/useGrades'
 import { useActivities } from '@/hooks/useActivities'
-import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 import { useMyClasses, useMySchedule } from '@/hooks/useEnrollment'
 import { useReminderSettings } from '@/hooks/useNotifications'
 import { useAuth } from '@/context/AuthContext'
@@ -202,7 +201,6 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
 
         <Panel
           title="Hoạt động"
-          aside={<InDevelopmentBadge />}
           query={activities}
           link={{ label: 'Xem hoạt động', onClick: () => onNavigateTab('activities') }}
         >

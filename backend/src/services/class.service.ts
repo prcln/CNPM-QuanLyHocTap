@@ -1,3 +1,4 @@
+import { processWeightError } from "../shared/grading.js";
 import { classRepository, ClassData } from "../repositories/class.repository.js";
 import { courseRepository } from "../repositories/course.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
@@ -38,6 +39,11 @@ function pickClassInput(body: Record<string, unknown>): Partial<ClassInput> {
   return input;
 }
 
+export function assertProcessWeight(weight: unknown, credits: number, courseName?: string | null) {
+  const message = processWeightError(Number(weight), credits, courseName);
+  if (message) throw new AppError(message, 400);
+}
+
 export class ClassService {
   async getClasses(filters: ClassQueryFilters = {}) {
     const page = Math.max(1, Number(filters.page) || 1);
@@ -58,10 +64,6 @@ export class ClassService {
   private async validate(next: ClassInput, malh?: number): Promise<void> {
     if (!/^\d{6}$/.test(next.malop)) throw new AppError("malop phải gồm 6 chữ số", 400);
     if (!/^\d{5}$/.test(next.hocKy)) throw new AppError("hocKy phải gồm 5 chữ số, ví dụ 20261", 400);
-    const weight = Number(next.trongsoQt);
-    if (!Number.isFinite(weight) || !(weight >= 0 && weight <= 1)) {
-      throw new AppError("trongsoQt phải nằm trong khoảng 0 đến 1", 400);
-    }
 
     if (next.malhLt != null) {
       const theory = next.malhLt === malh ? null : await classRepository.findByMalh(next.malhLt);
@@ -78,6 +80,7 @@ export class ClassService {
       throw new AppError("Không tìm thấy học phần (mahp)", 404);
     }
     await this.validate(next);
+    assertProcessWeight(next.trongsoQt, course.tinChiDaoTao ?? 3, course.ten);
     const created = await classRepository.create({
       ...next,
       tenHocPhan: course.ten,
@@ -86,8 +89,8 @@ export class ClassService {
     return classRepository.findByMalh(created.malh);
   }
 
-  /** `checkMove: false` khi người gọi đã tự kiểm tra lịch ở học kỳ mới. */
-  async updateClass(malh: number, body: Record<string, unknown>, { checkMove = true } = {}) {
+  /** `checkMove`/`checkWeight: false` khi người gọi đã tự kiểm tra lịch hoặc trọng số. */
+  async updateClass(malh: number, body: Record<string, unknown>, { checkMove = true, checkWeight = true } = {}) {
     const current = await classRepository.findByMalh(malh);
     if (!current) throw new AppError("Không tìm thấy lớp học", 404);
     const changes = pickClassInput(body);
@@ -97,6 +100,10 @@ export class ClassService {
     }
     if (Object.keys(changes).length === 0) return current;
     await this.validate({ ...current, ...changes }, malh);
+    // Chỉ xét khi trọng số thực sự đổi, để lớp cũ vẫn sửa được các trường khác
+    if (checkWeight && changes.trongsoQt !== undefined && Number(changes.trongsoQt) !== Number(current.trongsoQt)) {
+      assertProcessWeight(changes.trongsoQt, Number(current.tinChi ?? 3), current.tenHocPhan);
+    }
     if (checkMove && changes.hocKy && changes.hocKy !== current.hocKy.trim()) {
       await scheduleService.assertCanMove(malh, changes.hocKy);
     }

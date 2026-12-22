@@ -3,7 +3,7 @@ import { X, BookPlus, Edit3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiClient } from '@/api/client'
-import { DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
+import { DEFAULT_PROCESS_WEIGHT, processWeightError } from '@/lib/score.utils'
 import { parseSessionDrafts, toSessionDrafts } from '@/lib/schedule'
 import { SessionsEditor } from './SessionsEditor'
 import type { Course, CourseStatus, DayOfWeek } from '@/types/student'
@@ -77,9 +77,14 @@ function CourseModalForm({
 
   const normalizedWeight = Math.min(1, Math.max(0, Number.isFinite(trongSoQt) ? trongSoQt : DEFAULT_PROCESS_WEIGHT))
 
+  // Môn cũ giữ nguyên trọng số thì vẫn sửa được các trường khác (server cũng xét như vậy)
+  const weightUnchanged =
+    !!initialData && initialData.trongSoQt === normalizedWeight && initialData.credits === credits && initialData.name === name.trim()
+  const weightError = weightUnchanged ? null : processWeightError(normalizedWeight, Number(credits) || 3, name)
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!code.trim() || !name.trim()) return
+    if (!code.trim() || !name.trim() || weightError) return
 
     const lichHoc = parseSessionDrafts(sessions)
     if (typeof lichHoc === 'string') return setSessionError(lichHoc)
@@ -231,6 +236,11 @@ function CourseModalForm({
                 </button>
               ))}
             </div>
+            {weightError && (
+              <p role="alert" className="w-full text-xs text-red-600 dark:text-red-400">
+                {weightError}
+              </p>
+            )}
           </div>
 
           {/* Tín chỉ học phí, Phân bổ giờ học, Tính chất học phần */}
