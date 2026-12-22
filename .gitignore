@@ -27,6 +27,8 @@ dist-ssr
 # Secret
 .env
 
+docs
+
 # Project's docs
 Project
 # Tài liệu dự án, chỉ giữ ở máy cá nhân
