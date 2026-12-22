@@ -73,7 +73,11 @@ export class ActivityController {
 
   async getDrlSummary(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const data = await activityService.getDrlSummary(await requireMasv(req));
+      const semester = req.query.semester;
+      if (semester !== undefined && !(typeof semester === "string" && /^\d{4}[123]$/.test(semester))) {
+        throw new AppError("Mã học kỳ không hợp lệ (ví dụ: 20261)", 400);
+      }
+      const data = await activityService.getDrlSummary(await requireMasv(req), semester);
       sendSuccess(res, data, "Lấy bảng tổng hợp điểm rèn luyện thành công");
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);

@@ -1,5 +1,6 @@
 import { DRL_CRITERIA } from "../data/drlCriteria.js";
-import { classifyDrl, gainFrom, getRule, scoreRules } from "../utils/drl.utils.js";
+import { DRL_RANKS, classifyDrl, findRule, gainFrom, getRule, scoreRules } from "../utils/drl.utils.js";
+import { inSemester, semesterOf } from "../utils/semester.js";
 import { AppError } from "../utils/response.utils.js";
 import { activityRepository } from "../repositories/activity.repository.js";
 import type { ActivityEvent, Participation } from "../data/demoActivities.js";
@@ -14,6 +15,17 @@ export interface ExtracurricularActivityData extends ActivityEvent {
 }
 
 type Statuses = Map<string, Participation>;
+
+/** Ngày hôm nay theo giờ Việt Nam (UTC+7). */
+const vnDate = (now: Date) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+
+/** Chặn mã lạ ngay lúc ghi: một mã sai trong CSDL làm hỏng cả danh sách hoạt động. */
+function requireKnownCriteria(criterionIds: unknown): void {
+  if (criterionIds === undefined) return;
+  if (!Array.isArray(criterionIds) || !criterionIds.every((id) => findRule(id))) {
+    throw new AppError("Mã tiêu chí điểm rèn luyện không hợp lệ", 400);
+  }
+}
 
 /** Các tiêu chí đạt được từ những hoạt động có trạng thái nằm trong `wanted`. */
 function ruleIds(events: ActivityEvent[], statuses: Statuses, wanted: Participation[]): number[] {
@@ -42,7 +54,15 @@ function toView(
     gain:
       !isStudent || status !== undefined
         ? 0
-        : gainFrom(ruleIds(events, statuses, ["registered", "attended"]), event.criterionIds),
+        : // Điểm chấm theo học kỳ: chỉ so với các hoạt động cùng học kỳ với hoạt động này
+          gainFrom(
+            ruleIds(
+              events.filter((e) => inSemester(e.date, semesterOf(event.date))),
+              statuses,
+              ["registered", "attended"]
+            ),
+            event.criterionIds
+          ),
   };
 }
 
@@ -99,9 +119,8 @@ class ActivityService {
     const events = await activityRepository.listEvents();
     const event = events.find((e) => e.id === activityId);
     if (!event) throw new AppError("Không tìm thấy hoạt động ngoại khóa", 404);
-    // So sánh theo ngày giờ Việt Nam (UTC+7) để hoạt động trong ngày vẫn ghi nhận được
-    const vnToday = new Date(today.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-    if (event.date > vnToday) throw new AppError("Hoạt động chưa diễn ra, chưa thể ghi nhận tham gia", 409);
+    // So sánh theo ngày giờ Việt Nam để hoạt động trong ngày vẫn ghi nhận được
+    if (event.date > vnDate(today)) throw new AppError("Hoạt động chưa diễn ra, chưa thể ghi nhận tham gia", 409);
     if (!(await activityRepository.confirmAttendance(masv, activityId, matk))) {
       throw new AppError("Bạn chưa đăng ký hoạt động này", 409);
     }
@@ -112,11 +131,13 @@ class ActivityService {
     if (user.role !== "AD") {
       throw new AppError("Chỉ quản trị viên mới được tạo hoạt động", 403);
     }
+    requireKnownCriteria(data.criterionIds);
     return activityRepository.createEvent(data, user.matk);
   }
 
   async updateActivity(id: string, data: any, user: { matk: number; role: string }) {
     await this.requireEvent(id);
+    requireKnownCriteria(data.criterionIds);
     const isAdmin = user.role === "AD";
     const updated = await activityRepository.updateEvent(id, data, user.matk, isAdmin);
     // Notify registered students
@@ -138,14 +159,20 @@ class ActivityService {
     return success;
   }
 
-  async getDrlSummary(masv: number) {
-    const { events, statuses } = await this.snapshot(masv);
+  async getDrlSummary(masv: number, requested?: string, today = new Date()) {
+    const snapshot = await this.snapshot(masv);
+    const { statuses } = snapshot;
+    const semester = requested ?? semesterOf(vnDate(today));
+    const events = snapshot.events.filter((e) => inSemester(e.date, semester));
     const attended = new Set(ruleIds(events, statuses, ["attended"]));
     const planned = new Set(ruleIds(events, statuses, ["registered", "attended"]));
     const current = scoreRules(attended);
     const projected = scoreRules(planned);
 
     return {
+      // Để trống khi chưa phân được học kỳ: điểm đang tính gộp, không được gắn nhãn một học kỳ
+      semester: semesterOf(vnDate(today)) && semester,
+      ranks: DRL_RANKS,
       totalDrl: current.total,
       projectedDrl: projected.total,
       ...classifyDrl(current.total),
@@ -157,6 +184,9 @@ class ActivityService {
         projectedScore: projected.sections[index],
         rules: section.groups.flatMap((group) =>
           group.rules.map((rule) => ({
+            groupId: group.id,
+            groupName: group.name,
+            groupMaxPoints: group.maxPoints,
             id: rule.id,
             name: rule.name,
             maxPoints: rule.maxPoints,

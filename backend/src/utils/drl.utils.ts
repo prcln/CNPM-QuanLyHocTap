@@ -6,6 +6,8 @@ const RULES = new Map(
   DRL_CRITERIA.flatMap((section) => section.groups.flatMap((group) => group.rules)).map((rule) => [rule.id, rule])
 );
 
+export const findRule = (id: number) => RULES.get(id);
+
 /** Mã tiêu chí không tồn tại là lỗi dữ liệu: báo ngay thay vì đoán. */
 export function getRule(id: number) {
   const rule = RULES.get(id);
@@ -36,7 +38,7 @@ export function gainFrom(current: Iterable<number>, additional: number[]): numbe
   return scoreRules([...base, ...additional]).total - scoreRules(base).total;
 }
 
-const RANKS = [
+export const DRL_RANKS = [
   { name: "Xuất sắc", min: 90 },
   { name: "Tốt", min: 80 },
   { name: "Khá", min: 65 },
@@ -46,10 +48,10 @@ const RANKS = [
 ] as const;
 
 export function classifyDrl(total: number) {
-  const index = RANKS.findIndex((rank) => total >= rank.min);
-  const next = index > 0 ? RANKS[index - 1] : null;
+  const index = DRL_RANKS.findIndex((rank) => total >= rank.min);
+  const next = index > 0 ? DRL_RANKS[index - 1] : null;
   return {
-    rank: RANKS[index].name,
+    rank: DRL_RANKS[index].name,
     nextRankName: next?.name ?? null,
     nextRankTarget: next?.min ?? DRL_MAX_TOTAL,
   };
