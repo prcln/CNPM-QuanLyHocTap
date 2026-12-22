@@ -475,6 +475,12 @@ paths:
                 loai:
                   type: string
                   example: 'LT+BT'
+                lichHoc:
+                  type: array
+                  maxItems: 10
+                  description: Các buổi học trong tuần (tùy chọn)
+                  items:
+                    $ref: '#/components/schemas/ScheduleCreate'
       responses:
         '201':
           description: Tạo và ghi danh lớp học phần thành công
@@ -485,24 +491,11 @@ paths:
         '400':
           description: Dữ liệu không hợp lệ
         '409':
-          description: Trùng lớp cùng học phần và loại trong học kỳ
+          description: Trùng lớp cùng học phần và loại, hoặc trùng lịch môn khác của sinh viên
 
   /students/me/classes/{malh}:
     parameters:
       - $ref: '#/components/parameters/malh'
-    post:
-      tags: [Students]
-      summary: Đăng ký lớp đang mở từ danh mục
-      x-roles: [SV]
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Đăng ký thành công
-        '404':
-          description: Lớp không tồn tại
-        '409':
-          description: Đã đăng ký hoặc trùng lịch / trùng học phần trong kỳ
     put:
       tags: [Students]
       summary: Cập nhật lớp sinh viên đang học (trongsoQt, học kỳ, tín chỉ, tên môn)
@@ -530,6 +523,12 @@ paths:
                   maximum: 1
                 loai:
                   type: string
+                lichHoc:
+                  type: array
+                  maxItems: 10
+                  description: Thay toàn bộ lịch học; bỏ qua = giữ nguyên, mảng rỗng = xóa lịch
+                  items:
+                    $ref: '#/components/schemas/ScheduleCreate'
       responses:
         '200':
           description: Cập nhật lớp học phần thành công
@@ -540,18 +539,20 @@ paths:
         '400':
           description: Dữ liệu không hợp lệ hoặc cố đổi mã học phần
         '403':
-          description: Sinh viên không tham gia lớp này
+          description: Sinh viên không tham gia lớp này, hoặc sửa lịch của lớp có sinh viên khác
         '404':
           description: Không tìm thấy lớp học
+        '409':
+          description: Trùng lịch môn khác của sinh viên
     delete:
       tags: [Students]
-      summary: Hủy đăng ký lớp học phần
+      summary: Bỏ môn học khỏi danh sách (giữ điểm đã nhập)
       x-roles: [SV]
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Hủy đăng ký thành công
+          description: Bỏ môn học thành công
         '404':
           description: Sinh viên không ở trong lớp này
 
@@ -964,28 +965,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Class'
-
-  /classes/open:
-    get:
-      tags:
-        - Classes
-      summary: Danh mục lớp đang mở để đăng ký (không kèm thành viên hay điểm)
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: query
-          name: semester
-          schema:
-            type: string
-        - in: query
-          name: search
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Danh sách lớp chưa bị xóa
-        "401":
-          description: Chưa đăng nhập
 
   /classes/{malh}:
     parameters:

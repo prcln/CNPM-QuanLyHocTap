@@ -96,10 +96,9 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | GET    | `/students/me/stats`         | SV    | Thống kê tổng quan học tập sinh viên |
 | GET    | `/students/me/schedule`      | SV    | Thời khóa biểu                   |
 | GET    | `/students/me/classes`       | SV    | Các lớp đang tham gia            |
-| POST   | `/students/me/classes`       | SV    | Tự tạo và ghi danh lớp học phần (kèm `trongso_qt`, tín chỉ, học kỳ) |
-| POST   | `/students/me/classes/{malh}` | SV   | Đăng ký lớp đang mở từ danh mục  |
-| PUT    | `/students/me/classes/{malh}` | SV   | Cập nhật lớp mình đang học (`trongso_qt`, học kỳ, tín chỉ, tên môn) |
-| DELETE | `/students/me/classes/{malh}` | SV   | Hủy đăng ký lớp                  |
+| POST   | `/students/me/classes`       | SV    | Tự tạo và ghi danh lớp học phần (kèm `trongso_qt`, tín chỉ, học kỳ, `lichHoc`) |
+| PUT    | `/students/me/classes/{malh}` | SV   | Cập nhật lớp mình đang học (`trongso_qt`, học kỳ, tín chỉ, tên môn, `lichHoc`) |
+| DELETE | `/students/me/classes/{malh}` | SV   | Bỏ môn học khỏi danh sách (giữ điểm) |
 | GET    | `/students`                  | GV/AD | Danh sách sinh viên              |
 | GET    | `/students/{masv}`           | GV/AD | Chi tiết sinh viên               |
 | POST   | `/students`                  | AD    | Tạo sinh viên                    |
@@ -123,7 +122,6 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | Method | Endpoint                                     | Role     | Description         |
 | ------ | -------------------------------------------- | -------- | ------------------- |
 | GET    | `/classes`                                   | SV/GV/AD | Lớp của người gọi (xem Phạm vi lớp) |
-| GET    | `/classes/open`                              | SV/GV/AD | Danh mục lớp đang mở để đăng ký |
 | GET    | `/classes/{malh}`                            | SV/GV/AD | Chi tiết lớp        |
 | POST   | `/classes`                                   | AD       | Tạo lớp             |
 | PUT    | `/classes/{malh}`                            | AD       | Cập nhật lớp        |
@@ -144,14 +142,14 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 - `mahp` là **học phần** (môn trong chương trình); `malh` là **một lớp** của học phần đó trong một học kỳ. `malop` chỉ duy nhất trong một `hoc_ky`.
 - Mọi endpoint lớp và học phần yêu cầu Access Token.
 - `GET /classes`: SV thấy lớp mình học hoặc làm trợ giảng, GV thấy lớp phụ trách, AD thấy tất cả. `/classes/{malh}/...` ngoài phạm vi trả `403`.
-- `GET /classes/open` chỉ trả thông tin lớp (không có thành viên, điểm) để sinh viên đăng ký.
 - Danh sách sinh viên, trợ giảng: AD và GV phụ trách lớp (quy tắc trong `canViewRoster`).
 - Điểm và bài tập của lớp: GV chỉ thao tác trên lớp mình phụ trách.
 
-#### Đăng ký, tự mở / cập nhật và hủy lớp (FR-03)
+#### Thêm, cập nhật và bỏ môn học (FR-03)
 
-- Sinh viên vừa có thể chọn đăng ký từ danh mục lớp mở bằng `POST /students/me/classes/{malh}` (hủy bằng `DELETE`), vừa có thể tự tạo lớp học phần cá nhân bằng `POST /students/me/classes` (tự tạo `hoc_phan` nếu mã chưa có, mở `lop_hoc` với `trongso_qt` 0..1, học kỳ, số tín chỉ và ghi danh ngay).
+- Sinh viên tự thêm môn học bằng `POST /students/me/classes` (tự tạo `hoc_phan` nếu mã chưa có, mở `lop_hoc` với `trongso_qt` 0..1, học kỳ, số tín chỉ và ghi danh ngay), bỏ bằng `DELETE /students/me/classes/{malh}`. Không có đăng ký vào lớp có sẵn; chỉ AD thêm được sinh viên vào lớp qua `POST /classes/{malh}/students/{masv}`.
 - Sinh viên đang học lớp `:malh` có thể cập nhật `trongso_qt`, học kỳ, loại lớp và thông tin môn qua `PUT /students/me/classes/{malh}` (không đổi `mahp` của lớp đã tạo).
+- `lichHoc` (tùy chọn, tối đa 10 buổi) dùng cùng định dạng với `POST /classes/{malh}/schedule`. Khi `PUT`: không gửi = giữ lịch cũ, mảng rỗng = xóa lịch, có phần tử = thay toàn bộ. Trùng lịch môn khác của chính sinh viên trả `409`; không so trùng phòng. Lớp có sinh viên khác thì không sửa được lịch (`403`).
 - `sv_lh` là thành viên hiện tại, `dang_ky_lop` giữ lịch sử (`DangHoc` / `DaHuy`). Lỗi: `404` lớp không tồn tại hoặc không tham gia, `403` sửa lớp mình không tham gia, `409` đã ở trong lớp hoặc đã đăng ký lớp khác cùng học phần, cùng loại, cùng học kỳ.
 
 #### Ràng buộc và soft delete

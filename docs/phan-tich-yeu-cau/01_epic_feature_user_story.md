@@ -120,7 +120,7 @@ Dữ liệu học phần, lớp học và thời khóa biểu.
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
 | US25 | Xem và quản lý học phần | Là sinh viên, tôi muốn xem, tìm, thêm, sửa, xóa học phần trong danh sách để tổ chức việc học. | Ngoài FR | Must | US02 | **Một phần** | Danh mục học phần dùng chung nhưng mọi người đăng nhập đều sửa, xóa được. |
-| US26 | Quản lý lớp học và đăng ký lớp | Là quản trị viên và sinh viên, tôi muốn quản lý lớp, phân công thành viên và đăng ký lớp để có dữ liệu cho điểm, lịch, bài tập. | Ngoài FR | Should | US25 | **Một phần** | Chỉ có API. |
+| US26 | Quản lý lớp học và thêm môn học | Là quản trị viên, tôi muốn quản lý lớp và phân công thành viên; là sinh viên, tôi muốn tự thêm môn học để có dữ liệu cho điểm, lịch, bài tập. | Ngoài FR | Should | US25 | **Một phần** | Chỉ có API. |
 
 ### F13 – Thời khóa biểu
 

@@ -318,7 +318,7 @@ Bằng chứng trong code: `CourseList.tsx`, `CourseModal.tsx`, `course.routes.t
 | AC-US25-04 | sinh viên | sửa hoặc xóa học phần dùng chung | hệ thống áp dụng đúng quyền đã thống nhất | **Chưa** | Chưa kiểm thử |
 | AC-US25-05 | người dùng xóa học phần | đọc hộp xác nhận (nói xóa cả bài tập và điểm) | hành vi thực tế khớp lời xác nhận (hiện chỉ đánh dấu xóa học phần) | **Chưa** | Chưa kiểm thử |
 
-## US26 – Quản lý lớp học và đăng ký lớp (Một phần)
+## US26 – Quản lý lớp học và thêm môn học (Một phần)
 
 EP07 · F12 · Ngoài FR · UC017
 
@@ -327,8 +327,8 @@ Bằng chứng trong code: `class.routes.ts`, `/students/me/classes/:malh`
 | AC | Given (Cho trước) | When (Khi) | Then (Thì) | Code đáp ứng | Kết quả kiểm thử |
 |---|---|---|---|---|---|
 | AC-US26-01 | người dùng AD | gọi API tạo, sửa, xóa lớp và gán sinh viên, giảng viên, trợ giảng | hệ thống thực hiện | Có | Chưa kiểm thử |
-| AC-US26-02 | sinh viên | gọi API đăng ký hoặc hủy lớp | danh sách lớp của sinh viên thay đổi | Có | Chưa kiểm thử |
-| AC-US26-03 | người dùng trên web | muốn đăng ký hoặc quản lý lớp | có giao diện tương ứng | **Chưa** | Chưa kiểm thử |
+| AC-US26-02 | sinh viên | thêm (kèm lịch học tùy chọn) hoặc bỏ môn học của mình | danh sách môn học và thời khóa biểu của sinh viên thay đổi; lịch trùng bị từ chối | Có | Chưa kiểm thử |
+| AC-US26-03 | người dùng trên web | muốn thêm môn học hoặc quản lý lớp | có giao diện tương ứng | **Chưa** | Chưa kiểm thử |
 
 ## US27 – Xem thời khóa biểu (Đã có)
 
@@ -340,5 +340,5 @@ Bằng chứng trong code: `ScheduleView.tsx`, `schedule.routes.ts`, `/students/
 |---|---|---|---|---|---|
 | AC-US27-01 | người dùng mở thời khóa biểu | chọn ngày | thấy lớp theo thứ, deadline và hoạt động trong ngày | Có | Chưa kiểm thử |
 | AC-US27-02 | sinh viên gọi API lịch của mình | hệ thống xử lý | trả lịch các lớp của sinh viên | Có | Chưa kiểm thử |
-| AC-US27-03 | sinh viên đã đăng ký lớp có lịch trong CSDL | mở thời khóa biểu trên web | lịch hiển thị đúng dữ liệu `lich_hoc` | Có | Chưa kiểm thử |
+| AC-US27-03 | sinh viên có môn học đã nhập lịch | mở thời khóa biểu trên web | lịch hiển thị đúng dữ liệu `lich_hoc` | Có | Chưa kiểm thử |
 | AC-US27-04 | người dùng mở lịch | lần đầu | lịch mở ở ngày hiện tại | Có | Chưa kiểm thử |

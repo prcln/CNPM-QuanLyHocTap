@@ -817,7 +817,7 @@ Binhdeptrai
 | 3   | Người dùng    | thêm, sửa hoặc xóa học phần       |
 | 4   | Hệ thống      | lưu thay đổi                      |
 | 5   | Quản trị viên | quản lý lớp và thành viên qua API |
-| 6   | Sinh viên     | đăng ký hoặc hủy lớp qua API      |
+| 6   | Sinh viên     | thêm (kèm lịch) hoặc bỏ môn học   |
 
 **Luồng sự kiện thay thế**
 
