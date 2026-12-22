@@ -281,9 +281,9 @@ Buổi chưa xếp phòng hoặc học trực tuyến (`ONLINE`, `TEAMS`, `ZOOM`
 | GET    | `/activities`                      | SV/GV/AD | Danh sách hoạt động (`category`, `registeredOnly`, `missingOnly`) |
 | POST   | `/activities/{id}/toggle`          | SV       | Đăng ký / Hủy đăng ký (không hủy được khi đã xác nhận tham gia) |
 | POST   | `/activities/{id}/attendance/{masv}` | GV/AD  | Xác nhận sinh viên đã tham gia                                  |
-| GET    | `/activities/drl-summary`          | SV       | Điểm rèn luyện hiện tại, dự kiến và trạng thái từng tiêu chí    |
+| GET    | `/activities/drl-summary`          | SV       | Điểm rèn luyện hiện tại, dự kiến và trạng thái từng tiêu chí (`semester`, vd `20261`) |
 
-Hoạt động và trạng thái tham gia lưu ở các bảng `hoat_dong`, `hoat_dong_tieu_chi`, `tham_gia_hoat_dong` (cài đặt: `npm run db:migrate`, dữ liệu mẫu: `npm run db:seed:activities`). Khi chưa có CSDL hoặc chưa migrate, backend dùng bộ nhớ tạm.
+Hoạt động và trạng thái tham gia lưu ở các bảng `hoat_dong`, `hoat_dong_tieu_chi`, `tham_gia_hoat_dong` (cài đặt: `npm run db:migrate`, dữ liệu mẫu: `npm run db:seed:activities`, hoạt động thật đang diễn ra từ CTSV: `npm run db:import:ctsv -- --env <file .env chứa token CTSV>`; thêm `--recent 20` để lấy 20 hoạt động mới nhất, kể cả đã kết thúc; chạy lại không tạo bản trùng, nội dung nhập từ CTSV ghi đè chỉnh sửa tay). Khi chưa có CSDL hoặc chưa migrate, backend dùng bộ nhớ tạm.
 
 Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/data/drlCriteria.ts`):
 
