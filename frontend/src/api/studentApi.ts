@@ -167,7 +167,7 @@ export const studentApi = {
     delete: async (id: string): Promise<{ success: boolean; id: string }> => {
       if (apiClient.getMode() === 'backend') {
         if (currentRole() !== 'AD') {
-          await classApi.unregister(toMalh(id))
+          await classApi.leave(toMalh(id))
           return { success: true, id }
         }
         await apiClient.request(`/courses/${id}`, { method: 'DELETE' })

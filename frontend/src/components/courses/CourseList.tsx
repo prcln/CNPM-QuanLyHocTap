@@ -19,7 +19,6 @@ import {
   Award,
   LayoutGrid,
   List,
-  LogOut,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,9 +29,8 @@ import { useCourses, useCreateCourse, useUpdateCourse, useDeleteCourse } from '@
 import { useGrades } from '@/hooks/useGrades'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useAuth } from '@/hooks/useAuth'
-import { useEnrollment } from '@/hooks/useClassEnrollment'
+import { useLeaveClass } from '@/hooks/useLeaveClass'
 import { apiClient } from '@/api/client'
-import { EnrollClassDialog } from './EnrollClassDialog'
 import { CourseModal } from './CourseModal'
 import { CourseGradeDetailModal } from './CourseGradeDetailModal'
 import type { Course, CourseStatus, GradeRecord } from '@/types/student'
@@ -64,14 +62,13 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
   const [selectedGradeForDetail, setSelectedGradeForDetail] = useState<GradeRecord | null>(null)
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
 
-  // SV vừa được chọn đăng ký từ danh mục lớp mở, vừa tự thêm/sửa lớp học phần & trọng số QT cá nhân.
+  // SV tự thêm/sửa/xóa môn học & trọng số QT của mình.
   const { user } = useAuth()
   const isBackend = apiClient.getMode() === 'backend'
   const isAdminCatalog = isBackend && user?.role === 'AD'
   const canDeleteCatalog = !isBackend || user?.role === 'AD'
-  const canEnroll = isBackend && user?.role !== 'AD'
-  const [isEnrollOpen, setIsEnrollOpen] = useState(false)
-  const { unregister } = useEnrollment()
+  const canLeaveClass = isBackend && user?.role !== 'AD'
+  const leaveClass = useLeaveClass()
   const debouncedSearch = useDebounce(searchTerm, 300)
 
   const { data: courses, isLoading, isFetching, error, refetch } = useCourses({
@@ -146,22 +143,22 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
     [confirm, deleteMutation, toast],
   )
 
-  const handleUnregister = useCallback(
+  const handleLeaveClass = useCallback(
     async (course: Course) => {
       const ok = await confirm({
-        title: 'Hủy đăng ký lớp',
-        description: `Hủy đăng ký lớp ${course.classCode} (${course.name})? Điểm đã nhập vẫn được giữ lại.`,
-        confirmText: 'Hủy đăng ký',
+        title: 'Xóa môn học',
+        description: `Xóa môn "${course.name}" khỏi danh sách của bạn? Điểm đã nhập vẫn được giữ lại.`,
+        confirmText: 'Xóa môn học',
         variant: 'danger',
       })
       if (ok && course.malh) {
-        unregister.mutate(course.malh, {
-          onSuccess: () => toast.success(`Đã hủy đăng ký lớp ${course.classCode}.`),
-          onError: (err) => toast.error(err.message || 'Hủy đăng ký thất bại.'),
+        leaveClass.mutate(course.malh, {
+          onSuccess: () => toast.success(`Đã xóa môn ${course.name}.`),
+          onError: (err) => toast.error(err.message || 'Xóa môn học thất bại.'),
         })
       }
     },
-    [confirm, unregister, toast],
+    [confirm, leaveClass, toast],
   )
 
   // Định nghĩa các cột cho TanStack Table theo phong cách QLĐT ĐHBK Hà Nội
@@ -375,15 +372,15 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               )}
-              {canEnroll && (
+              {canLeaveClass && (
                 <Button
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                  onClick={() => handleUnregister(course)}
-                  title="Hủy đăng ký lớp"
+                  onClick={() => handleLeaveClass(course)}
+                  title="Xóa môn học"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               )}
             </div>
@@ -391,7 +388,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         },
       },
     ],
-    [findGradeForCourse, handleOpenDetail, handleOpenEdit, handleDelete, handleUnregister, canDeleteCatalog, canEnroll],
+    [findGradeForCourse, handleOpenDetail, handleOpenEdit, handleDelete, handleLeaveClass, canDeleteCatalog, canLeaveClass],
   )
 
   const tableData = useMemo(() => courses ?? [], [courses])
@@ -439,7 +436,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Danh Sách Học Phần</h2>
           <p className="text-sm text-muted-foreground">
-            Quản lý các môn học, thời khóa biểu và trạng thái đăng ký tín chỉ
+            Quản lý các môn học, tín chỉ và trọng số điểm của bạn
           </p>
         </div>
 
@@ -454,11 +451,6 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
             <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin text-primary' : ''}`} />
             <span className="hidden sm:inline">Làm mới</span>
           </Button>
-          {canEnroll && (
-            <Button variant="outline" onClick={() => setIsEnrollOpen(true)} className="gap-2 shadow-xs">
-              <BookOpen className="h-4 w-4" /> Đăng Ký Lớp Mở
-            </Button>
-          )}
           <Button onClick={handleOpenAdd} className="gap-2 shadow-xs">
             <Plus className="h-4 w-4" /> Thêm Môn Học
           </Button>
@@ -682,15 +674,15 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       )}
-                      {canEnroll && (
+                      {canLeaveClass && (
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                          onClick={() => handleUnregister(course)}
-                          title="Hủy đăng ký lớp"
+                          onClick={() => handleLeaveClass(course)}
+                          title="Xóa môn học"
                         >
-                          <LogOut className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       )}
                     </div>
@@ -779,12 +771,6 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
           })}
         </div>
       )}
-
-      <EnrollClassDialog
-        isOpen={isEnrollOpen}
-        onClose={() => setIsEnrollOpen(false)}
-        enrolledIds={new Set((courses ?? []).map((c) => c.id))}
-      />
 
       {/* Course Create/Edit Modal */}
       <CourseModal

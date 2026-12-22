@@ -240,7 +240,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Chưa đăng ký lớp nào.</p>
+            <p className="text-sm text-muted-foreground">Chưa có môn học nào.</p>
           )}
         </Panel>
       </div>

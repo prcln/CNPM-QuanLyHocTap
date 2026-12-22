@@ -33,9 +33,6 @@ export const classApi = {
     return classes.map((c) => adaptClassDto(c, schedules)).filter((c) => matches(c, filters))
   },
 
-  getOpen: async (signal?: AbortSignal): Promise<Course[]> =>
-    (await getData<ApiClassDto>('/classes/open?limit=100', signal)).map((c) => adaptClassDto(c)),
-
   /** Sinh viên tự tạo và ghi danh lớp học phần (kèm `trongso_qt`, học kỳ, số tín chỉ). */
   createMine: async (payload: Record<string, unknown>): Promise<Course> => {
     const res = await apiClient.request<{ data: ApiClassDto }>('/students/me/classes', {
@@ -56,11 +53,8 @@ export const classApi = {
     throw new Error(`Cập nhật lớp học phần ${malh} thất bại`)
   },
 
-  register: async (malh: number): Promise<void> => {
-    await apiClient.request(`/students/me/classes/${malh}`, { method: 'POST' })
-  },
-
-  unregister: async (malh: number): Promise<void> => {
+  /** Bỏ môn học khỏi danh sách của mình; điểm đã nhập vẫn được giữ. */
+  leave: async (malh: number): Promise<void> => {
     await apiClient.request(`/students/me/classes/${malh}`, { method: 'DELETE' })
   },
 }
