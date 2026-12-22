@@ -190,6 +190,32 @@ export class ScheduleRepository {
     memorySessions = memorySessions.map((s) => (s.malichhoc === malichhoc ? { ...s, ...data, tuanHoc: weeks } : s));
   }
 
+  /** Thay toàn bộ buổi học của một lớp trong một giao dịch. */
+  async replaceForClass(malh: number, sessions: SessionInput[]): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        const old = await tx.select({ id: lichHoc.malichhoc }).from(lichHoc).where(eq(lichHoc.malh, malh));
+        if (old.length) {
+          await tx.delete(tuanHoc).where(inArray(tuanHoc.malichhoc, old.map((o) => o.id)));
+          await tx.delete(lichHoc).where(eq(lichHoc.malh, malh));
+        }
+        for (const { tuanHoc: weeks, ...data } of sessions) {
+          const [row] = await tx.insert(lichHoc).values({ malh, ...data }).returning();
+          if (weeks.length) {
+            await tx.insert(tuanHoc).values(weeks.map((tuanSo) => ({ malichhoc: row.malichhoc, tuanSo })));
+          }
+        }
+      });
+      return;
+    } catch (err) {
+      throwIfRejectedByDb(err);
+    }
+    memorySessions = [
+      ...memorySessions.filter((s) => s.malh !== malh),
+      ...sessions.map((s) => ({ ...s, malichhoc: ++lastSessionId, malh })),
+    ];
+  }
+
   async delete(malichhoc: number): Promise<void> {
     try {
       await db.transaction(async (tx) => {

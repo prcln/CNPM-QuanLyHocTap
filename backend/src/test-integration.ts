@@ -146,19 +146,20 @@ async function runIntegrationTests() {
       "GET /classes trả về danh sách lớp học kèm pagination"
     );
 
-    // 7. Multi-Table Registration (Atomic Class Register & Unregister)
-    console.log("\n--- 7. Đăng Ký Lớp Học Nhiều Bảng (dang_ky_lop & sv_lh) ---");
-    const regRes = await fetch(`${baseUrl}/api/v1/students/me/classes/4`, {
+    // 7. Multi-Table Write (add / remove a course)
+    console.log("\n--- 7. Thêm / Bỏ Môn Học Nhiều Bảng (dang_ky_lop & sv_lh) ---");
+    const regRes = await fetch(`${baseUrl}/api/v1/students/me/classes`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ mahp: "IT4998", ten: "Môn thử tích hợp", hocKy: "20262", trongsoQt: 0.4 }),
     }).then((r) => r.json());
-    assert(regRes.code === 200, "POST /students/me/classes/:malh đăng ký vào lớp học");
+    assert(regRes.code === 201, "POST /students/me/classes thêm môn học");
 
-    const unregRes = await fetch(`${baseUrl}/api/v1/students/me/classes/4`, {
+    const unregRes = await fetch(`${baseUrl}/api/v1/students/me/classes/${regRes.data.malh}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     }).then((r) => r.json());
-    assert(unregRes.code === 200, "DELETE /students/me/classes/:malh hủy đăng ký lớp");
+    assert(unregRes.code === 200, "DELETE /students/me/classes/:malh bỏ môn học");
 
     // 8. Assignments & Groups (SV-scoped)
     console.log("\n--- 8. Module Bài Tập & Nhóm ---");

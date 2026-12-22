@@ -10,7 +10,6 @@ const router = Router();
 
 // 1. Xem lớp học (/open phải đứng trước /:malh)
 router.get("/", authenticateToken, (req, res) => classController.getClasses(req, res));
-router.get("/open", authenticateToken, (req, res) => classController.getOpenClasses(req, res));
 router.get("/:malh", authenticateToken, requireClassAccess("view"), (req, res) => classController.getClassById(req, res));
 
 // 2. Quản trị lớp học (AD)

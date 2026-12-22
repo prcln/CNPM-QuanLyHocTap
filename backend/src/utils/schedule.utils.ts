@@ -73,6 +73,22 @@ export function cleanSession(input: Record<string, unknown>, maxWeek: number): S
   return { ngayTrongTuan, tietBatDau, tietKetThuc, diaDiem, phongHoc, tuanHoc };
 }
 
+const MAX_SESSIONS = 10;
+
+/** Toàn bộ buổi học trong tuần của một lớp; các buổi không được đè lên nhau. */
+export function cleanSessions(input: unknown, maxWeek: number): SessionInput[] {
+  if (!Array.isArray(input) || input.length > MAX_SESSIONS) {
+    throw new AppError(`lichHoc phải là mảng tối đa ${MAX_SESSIONS} buổi học`, 400);
+  }
+  const sessions = input.map((s) => cleanSession(s && typeof s === "object" ? s : {}, maxWeek));
+  sessions.forEach((s, i) => {
+    if (sessions.slice(0, i).some((earlier) => slotsOverlap(s, earlier))) {
+      throw new AppError(`Hai buổi học của môn này trùng nhau: ${describeSlot(s)}`, 400);
+    }
+  });
+  return sessions;
+}
+
 export function cleanSemester(code: string, input: Record<string, unknown>) {
   if (!/^\d{5}$/.test(code)) throw new AppError("Học kỳ phải gồm 5 chữ số, ví dụ 20261", 400);
   const ngayBatDau = String(input.ngayBatDau ?? "");

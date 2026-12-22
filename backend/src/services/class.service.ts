@@ -86,7 +86,8 @@ export class ClassService {
     return classRepository.findByMalh(created.malh);
   }
 
-  async updateClass(malh: number, body: Record<string, unknown>) {
+  /** `checkMove: false` khi người gọi đã tự kiểm tra lịch ở học kỳ mới. */
+  async updateClass(malh: number, body: Record<string, unknown>, { checkMove = true } = {}) {
     const current = await classRepository.findByMalh(malh);
     if (!current) throw new AppError("Không tìm thấy lớp học", 404);
     const changes = pickClassInput(body);
@@ -96,7 +97,7 @@ export class ClassService {
     }
     if (Object.keys(changes).length === 0) return current;
     await this.validate({ ...current, ...changes }, malh);
-    if (changes.hocKy && changes.hocKy !== current.hocKy.trim()) {
+    if (checkMove && changes.hocKy && changes.hocKy !== current.hocKy.trim()) {
       await scheduleService.assertCanMove(malh, changes.hocKy);
     }
     await classRepository.update(malh, changes);
@@ -123,7 +124,7 @@ export class ClassService {
     return classRepository.getStudentsInClass(malh);
   }
 
-  /** Dùng chung cho sinh viên tự đăng ký và quản trị viên thêm vào lớp. */
+  /** Quản trị viên thêm sinh viên vào lớp. */
   async addStudent(malh: number, masv: number) {
     const target = await this.requireClass(malh);
     await this.requireStudent(masv);

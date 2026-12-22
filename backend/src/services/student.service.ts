@@ -7,6 +7,8 @@ import { accountRepository } from "../repositories/account.repository.js";
 import { parseId, parseStudentInput } from "../utils/profile-input.js";
 import { assignmentService } from "./assignment.service.js";
 import { classService } from "./class.service.js";
+import { scheduleService } from "./schedule.service.js";
+import { SessionInput } from "../utils/schedule.utils.js";
 import { DEFAULT_PROCESS_WEIGHT } from "../shared/grading.js";
 
 function validateBirthDate(raw: unknown): string | null {
@@ -200,7 +202,7 @@ export class StudentService {
 
   /**
    * Sinh viên tự thêm lớp học phần cá nhân để theo dõi điểm (FR-03):
-   * tự tạo học phần nếu chưa có trong danh mục, mở lớp với `trongso_qt` và ghi danh ngay.
+   * tự tạo học phần nếu chưa có trong danh mục, mở lớp với `trongso_qt`, ghi danh và lưu lịch học (`lichHoc`, tùy chọn).
    */
   async createMyClass(masv: number, body: Record<string, unknown>) {
     const rawMahp = body.mahp ?? body.code;
@@ -239,6 +241,10 @@ export class StudentService {
     if (mine.some((c) => c.mahp === mahp && (c.loai || "LT+BT") === loai)) {
       throw new AppError("Đã đăng ký một lớp khác cùng học phần và loại lớp trong học kỳ này", 409);
     }
+
+    // Kiểm tra lịch trước khi ghi, để lỗi trùng giờ không để lại môn học dở dang
+    const sessions =
+      body.lichHoc === undefined ? [] : await scheduleService.cleanStudentSessions(masv, hocKy, body.lichHoc);
 
     const existingCourse = await courseRepository.findByMahp(mahp, { includeDeleted: true });
     if (!existingCourse) {
@@ -279,6 +285,7 @@ export class StudentService {
       hinhthucGiangday,
     });
     await studentRepository.registerClass(masv, created!.malh);
+    if (sessions.length) await scheduleService.replaceSessions(created!.malh, sessions);
     return classRepository.findByMalh(created!.malh);
   }
 
@@ -321,8 +328,19 @@ export class StudentService {
       }
     }
 
+    const isOnlyStudent = (await classService.getStudents(malh)).length <= 1;
+    let sessions: SessionInput[] | undefined;
+    if (body.lichHoc !== undefined) {
+      if (!isOnlyStudent) {
+        throw new AppError("Lớp này có sinh viên khác nên bạn không thể sửa lịch học", 403);
+      }
+      sessions = await scheduleService.cleanStudentSessions(masv, targetHocKy, body.lichHoc, malh);
+    } else if (isOnlyStudent && targetHocKy !== current.hocKy) {
+      await scheduleService.assertStudentFree(masv, targetHocKy, await scheduleService.getClassSchedule(malh), malh);
+    }
+
     if (Object.keys(classChanges).length > 0) {
-      await classService.updateClass(malh, classChanges);
+      await classService.updateClass(malh, classChanges, { checkMove: !isOnlyStudent });
     }
 
     const courseChanges: Partial<CourseData> = {};
@@ -352,12 +370,9 @@ export class StudentService {
     if (Object.keys(courseChanges).length > 0) {
       await courseRepository.update(current.mahp, courseChanges);
     }
+    if (sessions) await scheduleService.replaceSessions(malh, sessions);
 
     return classRepository.findByMalh(malh);
-  }
-
-  async registerClass(masv: number, malh: number) {
-    return classService.addStudent(malh, masv);
   }
 
   async unregisterClass(masv: number, malh: number) {

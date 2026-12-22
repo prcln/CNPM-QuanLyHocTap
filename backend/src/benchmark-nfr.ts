@@ -101,12 +101,17 @@ async function runSuite() {
     }
     console.log(`  ✅ [PASS] 1.4 Tải danh sách môn học (${coursesRes.data.data.length}) & lớp học (${classesRes.data.data.length})`);
 
-    // 1.5 Register for Class (multi-table transaction dang_ky_lop & sv_lh)
-    const regRes = await request("POST", "/api/v1/students/me/classes/4", token);
-    if (regRes.status !== 200) {
-      throw new Error("Class registration failed");
+    // 1.5 Add a course (multi-table transaction dang_ky_lop & sv_lh)
+    const regRes = await request("POST", "/api/v1/students/me/classes", token, {
+      mahp: "IT4997",
+      ten: "Môn thử hiệu năng",
+      hocKy: "20262",
+      trongsoQt: 0.4,
+    });
+    if (regRes.status !== 201) {
+      throw new Error("Adding course failed");
     }
-    console.log("  ✅ [PASS] 1.5 Đăng ký lớp học #4 thành công (Atomic transaction)");
+    console.log("  ✅ [PASS] 1.5 Thêm môn học thành công (Atomic transaction)");
 
     // 1.6 Fetch Schedule
     const schedRes = await request("GET", "/api/v1/students/me/schedule", token);
@@ -122,12 +127,12 @@ async function runSuite() {
     }
     console.log(`  ✅ [PASS] 1.7 Bảng điểm học phần (${gradesRes.data.data.length} môn có điểm chữ HUST)`);
 
-    // 1.8 Unregister Class
-    const unregRes = await request("DELETE", "/api/v1/students/me/classes/4", token);
+    // 1.8 Remove the course
+    const unregRes = await request("DELETE", `/api/v1/students/me/classes/${regRes.data.data.malh}`, token);
     if (unregRes.status !== 200) {
-      throw new Error("Class unregistration failed");
+      throw new Error("Removing course failed");
     }
-    console.log("  ✅ [PASS] 1.8 Hủy đăng ký lớp học #4 thành công");
+    console.log("  ✅ [PASS] 1.8 Bỏ môn học thành công");
 
     // ------------------------------------------------------------------
     // PART 2: NFR-01 LATENCY & PERFORMANCE BENCHMARK

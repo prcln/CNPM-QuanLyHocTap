@@ -22,7 +22,6 @@ router.get("/me/schedule", authenticateToken, requireRole("SV"), (req, res) => s
 router.get("/me/classes", authenticateToken, requireRole("SV"), (req, res) => studentController.getMyClasses(req, res));
 router.post("/me/classes", authenticateToken, requireRole("SV"), (req, res) => studentController.createMyClass(req, res));
 router.put("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.updateMyClass(req, res));
-router.post("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.registerClass(req, res));
 router.delete("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.unregisterClass(req, res));
 
 // 2. Endpoints quản lý sinh viên (AD)

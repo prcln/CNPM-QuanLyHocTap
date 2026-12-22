@@ -122,7 +122,7 @@ export class StudentController {
         return;
       }
       const data = await studentService.createMyClass(profile.masv, req.body || {});
-      sendSuccess(res, data, "Tạo và đăng ký lớp học phần thành công", 201);
+      sendSuccess(res, data, "Thêm môn học thành công", 201);
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);
     }
@@ -143,21 +143,6 @@ export class StudentController {
     }
   }
 
-  async registerClass(req: AuthenticatedRequest, res: Response): Promise<void> {
-    try {
-      const profile = await studentService.getMe(req.user!.matk);
-      if (!profile) {
-        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
-        return;
-      }
-      const malh = Number(req.params.malh);
-      await studentService.registerClass(profile.masv, malh);
-      sendSuccess(res, { masv: profile.masv, malh }, "Đăng ký lớp thành công");
-    } catch (err: any) {
-      sendError(res, err.statusCode || 500, err.message, err.details);
-    }
-  }
-
   async unregisterClass(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const profile = await studentService.getMe(req.user!.matk);
@@ -167,7 +152,7 @@ export class StudentController {
       }
       const malh = Number(req.params.malh);
       await studentService.unregisterClass(profile.masv, malh);
-      sendSuccess(res, { masv: profile.masv, malh }, "Hủy đăng ký lớp thành công");
+      sendSuccess(res, { masv: profile.masv, malh }, "Đã xóa môn học khỏi danh sách");
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);
     }

@@ -4,6 +4,7 @@ import { classAccessService } from "./classAccess.service.js";
 import {
   cleanSemester,
   cleanSession,
+  cleanSessions,
   describeSlot,
   MAX_WEEKS,
   roomKey,
@@ -70,15 +71,32 @@ export class ScheduleService {
   async assertCanJoin(malh: number, who: { masv: number }) {
     const target = await scheduleRepository.find({ malhIn: [malh] });
     if (target.length === 0) return;
-    const theirClasses = await classRepository.findIdsByStudent(who.masv);
-    const theirs = await scheduleRepository.find({
-      malhIn: theirClasses.filter((id) => id !== malh),
-      semester: target[0].hocKy,
-    });
-    for (const session of target) {
+    await this.assertStudentFree(who.masv, target[0].hocKy, target, malh);
+  }
+
+  /** Chỉ so với lịch của chính sinh viên; `ignoreMalh` là lớp đang được xếp lịch. */
+  async assertStudentFree(masv: number, semester: string, sessions: SessionInput[], ignoreMalh?: number) {
+    if (sessions.length === 0) return;
+    const theirClasses = await classRepository.findIdsByStudent(masv);
+    const theirs = await scheduleRepository.find({ malhIn: theirClasses.filter((id) => id !== ignoreMalh), semester });
+    for (const session of sessions) {
       const other = theirs.find((o) => slotsOverlap(session, o));
       if (other) throw clash("học của sinh viên", other);
     }
+  }
+
+  /**
+   * Lịch sinh viên tự nhập cho môn của mình. Không so trùng phòng: nhiều sinh viên có thể
+   * cùng tự thêm một lớp ngoài đời nên trùng cả giờ lẫn phòng là bình thường.
+   */
+  async cleanStudentSessions(masv: number, semester: string, input: unknown, ignoreMalh?: number) {
+    const sessions = cleanSessions(input, await this.maxWeek(semester));
+    await this.assertStudentFree(masv, semester, sessions, ignoreMalh);
+    return sessions;
+  }
+
+  async replaceSessions(malh: number, sessions: SessionInput[]) {
+    await scheduleRepository.replaceForClass(malh, sessions);
   }
 
   /** Gọi trước khi chuyển một lớp sang học kỳ khác. */

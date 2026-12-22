@@ -7,15 +7,6 @@ import { sendSuccess, sendError } from "../utils/response.utils.js";
 export class ClassController {
   /** Lớp của người đang đăng nhập: SV thấy lớp tham gia, AD thấy tất cả. */
   async getClasses(req: AuthenticatedRequest, res: Response): Promise<void> {
-    await this.list(req, res, () => classAccessService.visibleClassIds(req.user!));
-  }
-
-  /** Danh mục lớp đang mở để đăng ký; không kèm thành viên hay điểm. */
-  async getOpenClasses(req: Request, res: Response): Promise<void> {
-    await this.list(req, res, async () => undefined);
-  }
-
-  private async list(req: Request, res: Response, scope: () => Promise<number[] | undefined>): Promise<void> {
     try {
       const page = req.query.page ? Number(req.query.page) : 1;
       const limit = req.query.limit ? Number(req.query.limit) : 20;
@@ -24,7 +15,7 @@ export class ClassController {
         semester: req.query.semester as string,
         courseId: (req.query.courseId || req.query.mahp) as string,
         search: req.query.search as string,
-        malhIn: await scope(),
+        malhIn: await classAccessService.visibleClassIds(req.user!),
         page,
         limit,
       });

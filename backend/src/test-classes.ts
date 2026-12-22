@@ -1,4 +1,4 @@
-// Test cho Issue 22 (FR-03): phạm vi xem lớp, đăng ký/hủy, ràng buộc và soft delete.
+// Test cho Issue 22 (FR-03): phạm vi xem lớp, thêm/bỏ môn, ràng buộc và soft delete.
 import "./test-env.js";
 import app from "./app.js";
 import { Server } from "http";
@@ -60,15 +60,17 @@ async function run() {
     check((await call("DELETE", "/courses/MI1110", SV1)).status === 403, "SV không xóa được học phần");
     check((await call("POST", "/courses", SV1, { mahp: "XX1000", ten: "X" })).status === 403, "SV không tạo được học phần");
 
-    console.log("\n--- Đăng ký / hủy lớp ---");
-    check((await call("GET", "/classes/open", SV1)).data.length === 4, "SV xem được danh mục lớp mở");
-    check((await call("POST", "/students/me/classes/999", SV1)).status === 404, "Đăng ký lớp không tồn tại bị từ chối");
-    check((await call("POST", "/students/me/classes/1", SV1)).status === 409, "Đăng ký trùng bị từ chối");
-    check((await call("POST", "/students/me/classes/4", SV1)).status === 200, "Đăng ký lớp mới thành công");
+    console.log("\n--- Vào / rời lớp ---");
+    check((await call("GET", "/classes/open", SV1)).status === 400, "Đã gỡ API danh mục lớp mở");
+    check((await call("POST", "/students/me/classes/4", SV1)).status === 404, "Đã gỡ API sinh viên tự đăng ký lớp");
+    check((await call("POST", "/classes/4/students/20210001", SV1)).status === 403, "SV không tự thêm mình vào lớp có sẵn");
+    check((await call("POST", "/classes/999/students/20210001", AD)).status === 404, "Thêm vào lớp không tồn tại bị từ chối");
+    check((await call("POST", "/classes/1/students/20210001", AD)).status === 409, "Thêm trùng bị từ chối");
+    check((await call("POST", "/classes/4/students/20210001", AD)).status === 200, "AD thêm SV vào lớp thành công");
     check(ids((await call("GET", "/students/me/classes", SV1)).data).includes(4), "Lớp mới hiện trong lớp của tôi");
-    check((await call("GET", "/classes/4", SV1)).status === 200, "Sau đăng ký xem được chi tiết lớp");
-    check((await call("DELETE", "/students/me/classes/4", SV1)).status === 200, "Hủy đăng ký thành công");
-    check((await call("DELETE", "/students/me/classes/4", SV1)).status === 404, "Hủy lớp không tham gia bị từ chối");
+    check((await call("GET", "/classes/4", SV1)).status === 200, "Vào lớp rồi xem được chi tiết lớp");
+    check((await call("DELETE", "/students/me/classes/4", SV1)).status === 200, "SV bỏ môn học thành công");
+    check((await call("DELETE", "/students/me/classes/4", SV1)).status === 404, "Bỏ lớp không tham gia bị từ chối");
 
     console.log("\n--- Ràng buộc ---");
     const cls = { mahp: "IT3040", malop: "150001", hocKy: "20261", loai: "BT" };
@@ -83,7 +85,7 @@ async function run() {
     check((await call("PUT", "/courses/IT3040", SV1, { ten: "Hacked Course" })).status === 403, "SV không được sửa học phần dùng chung");
     check((await call("PUT", "/classes/2", SV1, { trongsoQt: 0.9 })).status === 403, "SV không được sửa trọng số lớp học dùng chung");
     const sv2GpaBefore = (await call("GET", "/students/me/gpa", SV2)).data.gpa4;
-    await call("POST", "/students/me/classes/4", SV1);
+    await call("POST", "/classes/4/students/20210001", AD);
     await call("DELETE", "/students/me/classes/4", SV1);
     const sv2GpaAfter = (await call("GET", "/students/me/gpa", SV2)).data.gpa4;
     check(sv2GpaBefore === sv2GpaAfter, "Thao tác của SV1 không làm đổi GPA/CPA của SV2");

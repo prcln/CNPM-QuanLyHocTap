@@ -83,13 +83,47 @@ async function run() {
   await expect("Mọi tuần đụng lịch theo tuần", 409, "PUT", `/schedules/${second.data.malichhoc}`, ad, { tuanHoc: [] });
   await expect("Sửa một phần, không tự trùng với chính nó", 200, "PUT", `/schedule/${second.data.malichhoc}`, ad, { phongHoc: "D9-102" });
 
-  console.log("--- Đăng ký ---");
+  console.log("--- Vào lớp ---");
   const wed = await expect("Thêm buổi lớp 4 vào thứ 4", 201, "POST", "/classes/4/schedule", ad,
     slot({ ngayTrongTuan: 4, tietBatDau: 5, tietKetThuc: 6, phongHoc: "D9-201" }));
-  const join = await expect("Không đăng ký được lớp trùng lịch", 409, "POST", "/students/me/classes/4", sv);
+  const join = await expect("Không thêm được SV vào lớp trùng lịch", 409, "POST", "/classes/4/students/20210001", ad);
   check(join.message.includes("Trùng lịch"), "Báo lý do trùng lịch", join.message);
   await expect("Xóa buổi gây trùng", 200, "DELETE", `/schedules/${wed.data.malichhoc}`, ad);
   await expect("Xóa buổi không tồn tại", 404, "DELETE", `/schedules/${wed.data.malichhoc}`, ad);
+
+  console.log("--- Sinh viên tự nhập lịch ---");
+  const sv2 = await login("sv_20210002", "123456");
+  const sunday = (over: object = {}) => slot({ ngayTrongTuan: 8, phongHoc: "D9-301", ...over });
+  const course = (mahp: string, over: object = {}) => ({ mahp, ten: "Môn tự thêm", hocKy: "20261", trongsoQt: 0.4, ...over });
+  const daysOf = async (malh: number) =>
+    (await call("GET", "/students/me/schedule", sv)).data.filter((s: any) => s.malh === malh)
+      .map((s: any) => `${s.ngayTrongTuan}:${s.tietBatDau}-${s.tietKetThuc}`).join();
+  const clashing = await expect("Lịch trùng môn khác của mình bị từ chối", 409, "POST", "/students/me/classes", sv,
+    course("ZZ1001", { lichHoc: [slot({ ngayTrongTuan: 2 })] }));
+  check(clashing.message.includes("Trùng lịch"), "Báo rõ trùng lịch với lớp nào", clashing.message);
+  const list = (await call("GET", "/students/me/classes", sv)).data;
+  check(!list.some((c: any) => c.mahp === "ZZ1001"), "Bị từ chối thì không để lại môn dở dang");
+  await expect("Hai buổi của cùng môn đè nhau bị từ chối", 400, "POST", "/students/me/classes", sv,
+    course("ZZ1001", { lichHoc: [sunday(), sunday({ tietBatDau: 2 })] }));
+  await expect("lichHoc sai kiểu bị từ chối", 400, "POST", "/students/me/classes", sv, course("ZZ1001", { lichHoc: "thứ 2" }));
+  const own = await expect("Thêm môn kèm hai buổi học", 201, "POST", "/students/me/classes", sv,
+    course("ZZ1001", { lichHoc: [sunday(), sunday({ tietBatDau: 5, tietKetThuc: 6 })] }));
+  check((await daysOf(own.data.malh)) === "8:1-2,8:5-6", "Hai buổi hiện trong thời khóa biểu", await daysOf(own.data.malh));
+  const twin = await expect("Bạn khác tự thêm cùng giờ, cùng phòng vẫn được", 201, "POST", "/students/me/classes", sv2,
+    course("ZZ1001", { lichHoc: [sunday()] }));
+  await expect("Không sửa được lịch môn của bạn khác", 403, "PUT", `/students/me/classes/${twin.data.malh}`, sv, { lichHoc: [] });
+  await expect("Không sửa được lịch lớp có sinh viên khác", 403, "PUT", "/students/me/classes/1", sv, { lichHoc: [] });
+  await expect("Sửa môn mà không gửi lịch", 200, "PUT", `/students/me/classes/${own.data.malh}`, sv, { trongsoQt: 0.5 });
+  check((await daysOf(own.data.malh)) === "8:1-2,8:5-6", "Lịch cũ được giữ nguyên");
+  await expect("Đổi giờ chồng lên giờ cũ của chính môn đó", 200, "PUT", `/students/me/classes/${own.data.malh}`, sv,
+    { lichHoc: [sunday({ tietBatDau: 2, tietKetThuc: 3 })] });
+  check((await daysOf(own.data.malh)) === "8:2-3", "Lịch mới thay lịch cũ", await daysOf(own.data.malh));
+  const other = await expect("Thêm môn ở học kỳ khác, cùng giờ", 201, "POST", "/students/me/classes", sv,
+    course("ZZ1002", { hocKy: "20253", lichHoc: [sunday()] }));
+  await expect("Chuyển sang học kỳ bị trùng lịch thì từ chối", 409, "PUT", `/students/me/classes/${other.data.malh}`, sv, { hocKy: "20261" });
+  await expect("Gửi lịch rỗng để xóa lịch", 200, "PUT", `/students/me/classes/${own.data.malh}`, sv, { lichHoc: [] });
+  check((await daysOf(own.data.malh)) === "", "Lịch đã được xóa");
+  await expect("Hết trùng thì chuyển học kỳ được", 200, "PUT", `/students/me/classes/${other.data.malh}`, sv, { hocKy: "20261" });
 
   console.log("--- Học kỳ ---");
   await expect("SV không sửa được học kỳ", 403, "PUT", "/semesters/20261", sv, {});
