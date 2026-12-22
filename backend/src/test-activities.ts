@@ -84,6 +84,30 @@ async function run() {
   });
   check(delRes.status === 200, "Xóa/hủy hoạt động thành công");
 
+  // 7. AC-US24-02: hoạt động sắp tới bị sửa hoặc hủy thì sinh viên đã đăng ký nhận thông báo
+  const api = async (method: string, path: string, token: string, body?: unknown) => {
+    const r = await fetch(`${base}${path}`, {
+      method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: r.status, data: ((await r.json()) as any).data };
+  };
+  const SV2 = tokenOf(4, "sv_20210002", "SV");
+  const titles = async (token: string) => (await api("GET", "/notifications", token)).data.items.map((n: any) => n.tieuDe as string);
+  const future = new Date(Date.now() + 60 * 86400_000).toISOString().slice(0, 10);
+  await api("POST", "/activities", AD, {
+    id: "act-test-98", title: "Hội thảo Sắp Tới", organizer: "Khoa CNTT", category: "academic", criterionIds: [121],
+    date: future, time: "09:00", location: "P.101 C9", maxParticipants: 100, description: "x",
+  });
+  await api("POST", "/activities/act-test-98/register", SV1);
+  await api("PUT", "/activities/act-test-98", AD, { description: "Chỉ đổi mô tả" });
+  check(!(await titles(SV1)).some((t: string) => t.includes("Hội thảo Sắp Tới")), "Chỉ đổi mô tả thì không gửi thông báo");
+  await api("PUT", "/activities/act-test-98", AD, { location: "Hội trường C2" });
+  check((await titles(SV1)).includes("Hoạt động thay đổi: Hội thảo Sắp Tới"), "Đổi địa điểm thì SV đã đăng ký nhận thông báo");
+  check(!(await titles(SV2)).some((t: string) => t.includes("Hội thảo Sắp Tới")), "SV chưa đăng ký không nhận thông báo");
+  await api("DELETE", "/activities/act-test-98", AD);
+  check((await titles(SV1)).includes("Hoạt động đã hủy: Hội thảo Sắp Tới"), "Hủy hoạt động thì SV đã đăng ký nhận thông báo");
+
   server.close();
   if (failed > 0) {
     console.error(`Activity tests failed: ${failed} checks failed.`);

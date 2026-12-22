@@ -196,8 +196,15 @@ export class StudentService {
     return studentRepository.softDelete(parseId(masv, "Mã số sinh viên (masv)", 8));
   }
 
+  /** Kèm cờ cho giao diện biết phần nào dùng chung với sinh viên khác nên không sửa được. */
   async getMyClasses(masv: number, semester?: string) {
-    return studentRepository.getClassesByStudent(masv, semester);
+    const classes = await studentRepository.getClassesByStudent(masv, semester);
+    const shared = await classRepository.findSharedWithOthers(masv, [...new Set(classes.map((c) => c.mahp))]);
+    return classes.map((c) => ({
+      ...c,
+      lopDungChung: shared.malh.has(c.malh),
+      hocPhanDungChung: shared.mahp.has(c.mahp),
+    }));
   }
 
   /**
@@ -264,11 +271,13 @@ export class StudentService {
         noiDung: typeof (body.noiDung ?? body.description) === "string" ? String(body.noiDung ?? body.description).trim() : "",
       });
     } else if (existingCourse.deletedAt) {
+      // Điểm cũ của sinh viên khác vẫn dùng tên và tín chỉ này nên chỉ khôi phục, không ghi đè
+      const shared = (await classRepository.findSharedWithOthers(masv, [mahp])).mahp.has(mahp);
       await courseRepository.update(mahp, {
         deletedAt: null,
         deletedBy: null,
-        ...(ten ? { ten } : {}),
-        ...(rawCredits !== undefined ? { tinChiDaoTao: credits } : {}),
+        ...(ten && !shared ? { ten } : {}),
+        ...(rawCredits !== undefined && !shared ? { tinChiDaoTao: credits } : {}),
       });
     }
 
@@ -344,7 +353,18 @@ export class StudentService {
       assertProcessWeight(nextWeight, credits, courseName);
     }
 
-    const isOnlyStudent = (await classService.getStudents(malh)).length <= 1;
+    const shared = await classRepository.findSharedWithOthers(masv, [current.mahp]);
+    const isOnlyStudent = !shared.malh.has(malh);
+    const same = (a: unknown, b: unknown) => String(a ?? "").trim() === String(b ?? "").trim();
+    if (!isOnlyStudent) {
+      const changed = Object.entries(classChanges).some(([field, value]) =>
+        field === "trongsoQt" ? Number(value) !== Number(current.trongsoQt) : !same(value, current[field as keyof typeof current]),
+      );
+      if (changed) {
+        throw new AppError("Lớp này có sinh viên khác nên bạn không thể sửa học kỳ, trọng số hay thông tin lớp", 403);
+      }
+      for (const field of Object.keys(classChanges)) delete classChanges[field];
+    }
     let sessions: SessionInput[] | undefined;
     if (body.lichHoc !== undefined) {
       if (!isOnlyStudent) {
@@ -353,10 +373,6 @@ export class StudentService {
       sessions = await scheduleService.cleanStudentSessions(masv, targetHocKy, body.lichHoc, malh);
     } else if (isOnlyStudent && targetHocKy !== current.hocKy) {
       await scheduleService.assertStudentFree(masv, targetHocKy, await scheduleService.getClassSchedule(malh), malh);
-    }
-
-    if (Object.keys(classChanges).length > 0) {
-      await classService.updateClass(malh, classChanges, { checkMove: !isOnlyStudent, checkWeight: false });
     }
 
     const courseChanges: Partial<CourseData> = {};
@@ -383,6 +399,18 @@ export class StudentService {
     const rawNoiDung = body.noiDung ?? body.description;
     if (typeof rawNoiDung === "string") courseChanges.noiDung = rawNoiDung.trim();
 
+    // Tên, tín chỉ... thuộc danh mục học phần: ảnh hưởng mọi lớp cùng mã. Xét trước khi ghi bất cứ thứ gì.
+    if (shared.mahp.has(current.mahp)) {
+      const course = await courseRepository.findByMahp(current.mahp, { includeDeleted: true });
+      if (Object.entries(courseChanges).some(([field, value]) => !same(value, course?.[field as keyof typeof course]))) {
+        throw new AppError("Học phần này có sinh viên khác đang dùng nên bạn không thể sửa tên, tín chỉ hay thông tin chung", 403);
+      }
+      for (const field of Object.keys(courseChanges)) delete courseChanges[field as keyof CourseData];
+    }
+
+    if (Object.keys(classChanges).length > 0) {
+      await classService.updateClass(malh, classChanges, { checkMove: false, checkWeight: false });
+    }
     if (Object.keys(courseChanges).length > 0) {
       await courseRepository.update(current.mahp, courseChanges);
     }

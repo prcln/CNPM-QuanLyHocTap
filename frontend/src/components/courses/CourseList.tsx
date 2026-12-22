@@ -399,10 +399,15 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
     getCoreRowModel: getCoreRowModel(),
   })
 
-  const handleFormSubmit = (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) => {
+  const handleFormSubmit = (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>, changes: Partial<Course>) => {
     if (editingCourse) {
+      if (canLeaveClass && Object.keys(changes).length === 0) {
+        setIsModalOpen(false)
+        toast.info('Không có thay đổi nào để lưu.')
+        return
+      }
       updateMutation.mutate(
-        { id: editingCourse.id, updates: data },
+        { id: editingCourse.id, updates: canLeaveClass ? changes : data },
         {
           onSuccess: () => {
             setIsModalOpen(false)

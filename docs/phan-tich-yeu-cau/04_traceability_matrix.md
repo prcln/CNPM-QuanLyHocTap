@@ -1,6 +1,6 @@
 # QLHT – Ma trận truy vết yêu cầu
 
-> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409`) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
+> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409` và các bản sửa cùng ngày) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
 >
 > **Phạm vi:** US15 (xếp hạng) để giai đoạn sau, không tính vào tỷ lệ AC đạt. Mã US10 không sử dụng.
 
@@ -19,7 +19,7 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-07 | Xếp hạng sinh viên | EP04 | US15 | AC-US15-01…02 | UC012 | — | Ngoài phạm vi |
 | FR-08 | Quản lý deadline | EP05 | US16, US17, US18 | AC-US16-01…03, AC-US17-01…05, AC-US18-01…03 | UC013 | 11/11 | Đã có |
 | FR-09 | Nhắc nhở deadline | EP05 | US19, US20 | AC-US19-01…02, AC-US20-01…03 | UC015 | 5/5 | Đã có |
-| FR-10 | Quản lý hoạt động | EP06 | US22, US23, US24 | AC-US22-01…04, AC-US23-01…04, AC-US24-01…02 | UC016 | 9/10 | Một phần |
+| FR-10 | Quản lý hoạt động | EP06 | US22, US23, US24 | AC-US22-01…04, AC-US23-01…04, AC-US24-01…02 | UC016 | 10/10 | Đã có |
 | FR-11 | Trợ lý học tập AI | EP08 | US28 | AC-US28-01…06 | UC019 | 6/6 | Đã có |
 
 ## 2. Chi tiết theo tiêu chí
@@ -90,8 +90,8 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-10 | EP06 | F11 | US23 | AC-US23-02 | UC016 | `POST /activities/:id/toggle`, `activity.repository.ts#toggleRegistration` | Có |
 | FR-10 | EP06 | F11 | US23 | AC-US23-03 | UC016 | `POST /activities/:id/toggle`, `activity.repository.ts#toggleRegistration` | Có |
 | FR-10 | EP06 | F11 | US23 | AC-US23-04 | UC016 | `POST /activities/:id/toggle`, `activity.repository.ts#toggleRegistration` | Có |
-| FR-10 | EP06 | F11 | US24 | AC-US24-01 | UC016 | `activity.service.ts#attend`, `reminder.scheduler.ts`, `ExtracurricularView.tsx` | Có |
-| FR-10 | EP06 | F11 | US24 | AC-US24-02 | UC016 | `activity.service.ts#attend`, `reminder.scheduler.ts`, `ExtracurricularView.tsx` | Chưa |
+| FR-10 | EP06 | F11 | US24 | AC-US24-01 | UC016 | `activity.service.ts`, `reminder.scheduler.ts`, `ExtracurricularView.tsx` | Có |
+| FR-10 | EP06 | F11 | US24 | AC-US24-02 | UC016 | `activity.service.ts`, `reminder.scheduler.ts`, `ExtracurricularView.tsx` | Có |
 | FR-11 | EP08 | F14 | US28 | AC-US28-01 | UC019 | `ai.service.ts`, `ai.tools.ts`, `AIChatbot.tsx` | Có |
 | FR-11 | EP08 | F14 | US28 | AC-US28-02 | UC019 | `ai.tools.ts`, `ai.controller.ts` | Có |
 | FR-11 | EP08 | F14 | US28 | AC-US28-03 | UC019 | `ai.routes.ts` | Có |
@@ -110,8 +110,8 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | Ngoài FR | EP05 | F10 | US21 | AC-US21-04 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
 | Ngoài FR | EP07 | F12 | US25 | AC-US25-01 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
 | Ngoài FR | EP07 | F12 | US25 | AC-US25-02 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-03 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Chưa |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-04 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Chưa |
+| Ngoài FR | EP07 | F12 | US25 | AC-US25-03 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
+| Ngoài FR | EP07 | F12 | US25 | AC-US25-04 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
 | Ngoài FR | EP07 | F12 | US25 | AC-US25-05 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
 | Ngoài FR | EP07 | F12 | US26 | AC-US26-01 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
 | Ngoài FR | EP07 | F12 | US26 | AC-US26-02 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
@@ -126,7 +126,7 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | NFR | Thuộc tính | User story liên quan | Đánh giá |
 |---|---|---|---|
 | NFR-01 | Hiệu năng | US20 | Một phần |
-| NFR-02 | Bảo mật | US01, US02, US03, US04, US05, US06, US07, US08, US09, US15, US16, US17, US18, US21, US23, US24, US25, US26, US28 | Một phần: còn lỗi quyền ở AC-US25-04 |
+| NFR-02 | Bảo mật | US01, US02, US03, US04, US05, US06, US07, US08, US09, US15, US16, US17, US18, US21, US23, US24, US25, US26, US28 | Đã có: test phân quyền ở `test-security.ts`, `test-classes.ts` |
 | NFR-03 | Tính chính xác | US08, US09, US11, US12, US13, US14, US22 | Một phần |
 | NFR-04 | Khả dụng | US16, US19, US27 | Cần kiểm chứng |
 | NFR-05 | Khả năng bảo trì | — | Một phần |

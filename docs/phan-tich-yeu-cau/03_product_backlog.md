@@ -1,6 +1,6 @@
 # QLHT – Product Backlog đã sắp ưu tiên
 
-> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409`) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
+> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409` và các bản sửa cùng ngày) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
 >
 > **Phạm vi:** US15 (xếp hạng) để giai đoạn sau, không tính vào tỷ lệ AC đạt. Mã US10 không sử dụng.
 
@@ -22,14 +22,14 @@ MoSCoW, story point và release là **đề xuất của người soạn tài li
 | 12 | US19 | EP05 | F09 | Cảnh báo deadline khi mở ứng dụng | Must | 2 | R1 – Hoàn thiện lõi MVP | US16 | FR-09 | 2/2 | Đã có |
 | 13 | US22 | EP06 | F11 | Xem và lọc hoạt động | Must | 3 | R1 – Hoàn thiện lõi MVP | — | FR-10 | 4/4 | Đã có |
 | 14 | US23 | EP06 | F11 | Đăng ký, hủy đăng ký hoạt động | Must | 3 | R1 – Hoàn thiện lõi MVP | US22 | FR-10 | 4/4 | Đã có |
-| 15 | US25 | EP07 | F12 | Xem và quản lý học phần | Must | 5 | R1 – Hoàn thiện lõi MVP | US02 | Ngoài FR | 3/5 | Một phần |
+| 15 | US25 | EP07 | F12 | Xem và quản lý học phần | Must | 5 | R1 – Hoàn thiện lõi MVP | US02 | Ngoài FR | 5/5 | Đã có |
 | 16 | US14 | EP04 | F06 | Tính điểm cuối kỳ cần đạt | Should | 2 | R1 – Hoàn thiện lõi MVP | US11 | FR-06 | 2/2 | Đã có |
 | 17 | US20 | EP05 | F09 | Cấu hình và nhận nhắc nhở | Must | 8 | R2 – Bổ sung chức năng | US17, US19 | FR-09 | 3/3 | Đã có |
 | 18 | US04 | EP01 | F02 | Xem và cập nhật hồ sơ | Should | 2 | R2 – Bổ sung chức năng | US02 | Ngoài FR | 3/3 | Đã có |
 | 19 | US05 | EP01 | F02 | Quản trị tài khoản và sinh viên | Should | 5 | R2 – Bổ sung chức năng | US02 | Ngoài FR | 3/3 | Đã có |
 | 20 | US06 | EP02 | F03 | Tải lên và lưu tài liệu | Should | 8 | R2 – Bổ sung chức năng | US02, US25 | FR-02 | 2/2 | Đã có |
 | 21 | US07 | EP02 | F03 | Xem, sửa, xóa tài liệu | Should | 5 | R2 – Bổ sung chức năng | US06 | FR-02 | 3/3 | Đã có |
-| 22 | US24 | EP06 | F11 | Trạng thái và thông báo hoạt động | Should | 8 | R2 – Bổ sung chức năng | US23 | FR-10 | 1/2 | Một phần |
+| 22 | US24 | EP06 | F11 | Trạng thái và thông báo hoạt động | Should | 8 | R2 – Bổ sung chức năng | US23 | FR-10 | 2/2 | Đã có |
 | 23 | US26 | EP07 | F12 | Quản lý lớp học và thêm môn học | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 3/3 | Đã có |
 | 25 | US27 | EP07 | F13 | Xem thời khóa biểu | Should | 5 | R2 – Bổ sung chức năng | US25 | Ngoài FR | 4/4 | Đã có |
 | 26 | US21 | EP05 | F10 | Quản lý nhóm bài tập | Could | 5 | R2 – Bổ sung chức năng | US16 | Ngoài FR | 4/4 | Đã có |
@@ -40,7 +40,4 @@ US28 phát sinh sau khi chốt R2 nên chưa ước lượng story point.
 
 ## Việc còn lại theo thứ tự ưu tiên
 
-| Hạng | US | Tiêu chí chưa đạt cần làm |
-|---|---|---|
-| 15 | US25 | AC-US25-03: lịch và học kỳ được lưu; trạng thái chọn trên form không được lưu<br>AC-US25-04: danh mục đã chặn, nhưng `PUT /students/me/classes/:malh` vẫn cho sinh viên đổi tên, tín chỉ, trọng số của lớp có sinh viên khác |
-| 22 | US24 | AC-US24-02: mới nhắc khi sắp diễn ra; sửa hoặc hủy hoạt động chưa tạo thông báo cho sinh viên |
+Mọi tiêu chí trong phạm vi đã đạt. US15 (xếp hạng) để giai đoạn sau.

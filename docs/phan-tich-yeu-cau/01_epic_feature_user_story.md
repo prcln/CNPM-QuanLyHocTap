@@ -1,12 +1,12 @@
 # QLHT – Bản đồ Epic / Feature / User Story
 
-> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409`) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
+> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409` và các bản sửa cùng ngày) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
 >
 > **Phạm vi:** US15 (xếp hạng) để giai đoạn sau, không tính vào tỷ lệ AC đạt. Mã US10 không sử dụng.
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng: 8 epic, 14 feature, 27 user story (Đã có 24, Một phần 2, Ngoài phạm vi 1).
+Tổng: 8 epic, 14 feature, 27 user story (Đã có 26, Một phần 0, Ngoài phạm vi 1).
 
 Story ghi *Ngoài FR* xuất phát từ mục Phạm vi của `requirements.md` hoặc từ code, chưa có mã FR. Nhóm cần quyết định bổ sung FR hay loại bỏ.
 
@@ -110,7 +110,7 @@ Theo dõi và đăng ký hoạt động học tập, ngoại khóa.
 |---|---|---|---|---|---|---|---|
 | US22 | Xem và lọc hoạt động | Là sinh viên, tôi muốn xem hoạt động theo loại, tìm kiếm và xem điểm rèn luyện để chọn hoạt động phù hợp. | FR-10 | Must | — | **Đã có** | Quản trị viên thêm, sửa hoạt động qua API; giao diện chưa có. |
 | US23 | Đăng ký, hủy đăng ký hoạt động | Là sinh viên, tôi muốn đăng ký hoặc hủy đăng ký hoạt động để tham gia và theo dõi. | FR-10 | Must | US22 | **Đã có** | — |
-| US24 | Trạng thái và thông báo hoạt động | Là sinh viên, tôi muốn theo dõi trạng thái tham gia và nhận thông báo về hoạt động để không bỏ lỡ hoạt động đã đăng ký. | FR-10 | Should | US23 | **Một phần** | Đã nhắc khi sắp diễn ra; sửa hoặc hủy hoạt động chưa tạo thông báo. |
+| US24 | Trạng thái và thông báo hoạt động | Là sinh viên, tôi muốn theo dõi trạng thái tham gia và nhận thông báo về hoạt động để không bỏ lỡ hoạt động đã đăng ký. | FR-10 | Should | US23 | **Đã có** | — |
 
 ## EP07 – Học phần, lớp và lịch học
 
@@ -120,7 +120,7 @@ Dữ liệu học phần, lớp học và thời khóa biểu.
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US25 | Xem và quản lý học phần | Là sinh viên, tôi muốn xem, tìm, thêm, sửa, xóa học phần trong danh sách để tổ chức việc học. | Ngoài FR | Must | US02 | **Một phần** | Trạng thái môn học không được lưu; sinh viên còn sửa được thông tin của lớp dùng chung. |
+| US25 | Xem và quản lý học phần | Là sinh viên, tôi muốn xem, tìm, thêm, sửa, xóa học phần trong danh sách để tổ chức việc học. | Ngoài FR | Must | US02 | **Đã có** | — |
 | US26 | Quản lý lớp học và thêm môn học | Là quản trị viên, tôi muốn quản lý lớp và phân công thành viên; là sinh viên, tôi muốn tự thêm môn học để có dữ liệu cho điểm, lịch, bài tập. | Ngoài FR | Should | US25 | **Đã có** | — |
 
 ### F13 – Thời khóa biểu

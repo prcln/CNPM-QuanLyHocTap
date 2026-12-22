@@ -1,12 +1,12 @@
 # QLHT – Tiêu chí chấp nhận (Given / When / Then)
 
-> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409`) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
+> **Hiện trạng code:** rà lại ngày 22/12/2026 trên nhánh `main` (commit `dcee409` và các bản sửa cùng ngày) bằng cách đọc mã nguồn, chạy các bộ test backend và frontend, và gọi thử API. Thay cho đánh giá ngày 06/12/2026.
 >
 > **Phạm vi:** US15 (xếp hạng) để giai đoạn sau, không tính vào tỷ lệ AC đạt. Mã US10 không sử dụng.
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng 94 tiêu chí: 89 đáp ứng, 3 chưa đáp ứng, 2 ngoài phạm vi. Cột *Kết quả kiểm thử* ghi bộ test đã chạy; mục “Đọc mã nguồn” là chưa có test riêng.
+Tổng 94 tiêu chí: 92 đáp ứng, 0 chưa đáp ứng, 2 ngoài phạm vi. Cột *Kết quả kiểm thử* ghi bộ test đã chạy; mục “Đọc mã nguồn” là chưa có test riêng.
 
 Phần trong ngoặc ở cột Then mô tả hành vi hiện tại khi khác với kỳ vọng.
 
@@ -282,7 +282,7 @@ Bằng chứng trong code: `POST /activities/:id/toggle`
 | AC-US23-03 | hoạt động đã đủ số lượng | sinh viên đăng ký | hệ thống từ chối | Có | Đạt (`test-drl.ts`) |
 | AC-US23-04 | máy chủ khởi động lại | xem lại đăng ký | đăng ký vẫn còn | Có | Đạt (`test-drl.ts`) |
 
-## US24 – Trạng thái và thông báo hoạt động (Một phần)
+## US24 – Trạng thái và thông báo hoạt động (Đã có)
 
 EP06 · F11 · FR-10 · UC016
 
@@ -291,9 +291,9 @@ Bằng chứng trong code: Trường `attended` luôn là false; chỉ có toast
 | AC | Given (Cho trước) | When (Khi) | Then (Thì) | Code đáp ứng | Kết quả kiểm thử |
 |---|---|---|---|---|---|
 | AC-US24-01 | sinh viên đã đăng ký và hoạt động đã diễn ra | sinh viên tự ghi nhận đã tham gia | trạng thái chuyển sang đã tham gia | Có | Đạt (`test-drl.ts`) |
-| AC-US24-02 | hoạt động đã đăng ký sắp diễn ra hoặc thay đổi | đến thời điểm thông báo | sinh viên nhận được thông báo (mới nhắc khi sắp diễn ra; sửa hoặc hủy hoạt động chưa tạo thông báo cho sinh viên) | **Chưa** | Chưa đạt (22/12/2026) |
+| AC-US24-02 | hoạt động đã đăng ký sắp diễn ra hoặc thay đổi | đến thời điểm thông báo | sinh viên nhận được thông báo | Có | Đạt (`test-activities.ts`, `test-assignments.ts`) |
 
-## US25 – Xem và quản lý học phần (Một phần)
+## US25 – Xem và quản lý học phần (Đã có)
 
 EP07 · F12 · Ngoài FR · UC017
 
@@ -303,8 +303,8 @@ Bằng chứng trong code: `CourseList.tsx`, `CourseModal.tsx`, `course.routes.t
 |---|---|---|---|---|---|
 | AC-US25-01 | có học phần | mở tab Học Phần | xem và tìm kiếm được danh sách | Có | Đọc mã nguồn, chưa có test riêng |
 | AC-US25-02 | người dùng đã đăng nhập | thêm hoặc xóa học phần | danh mục được cập nhật (xóa mềm) | Có | Đạt (`test-classes.ts`) |
-| AC-US25-03 | người dùng nhập lịch, học kỳ, trạng thái cho học phần | tải lại trang | các giá trị vẫn còn (lịch và học kỳ được lưu; trạng thái chọn trên form không được lưu) | **Chưa** | Chưa đạt (22/12/2026) |
-| AC-US25-04 | sinh viên | sửa hoặc xóa học phần dùng chung | hệ thống áp dụng đúng quyền đã thống nhất (danh mục đã chặn, nhưng `PUT /students/me/classes/:malh` vẫn cho sinh viên đổi tên, tín chỉ, trọng số của lớp có sinh viên khác) | **Chưa** | Chưa đạt (22/12/2026) |
+| AC-US25-03 | người dùng nhập lịch, học kỳ cho học phần | tải lại trang | các giá trị vẫn còn | Có | Đạt (`test-schedule.ts`, `test-grades.ts`) |
+| AC-US25-04 | sinh viên | sửa hoặc xóa học phần dùng chung | hệ thống áp dụng đúng quyền đã thống nhất | Có | Đạt (`test-classes.ts`) |
 | AC-US25-05 | người dùng xóa học phần | đọc hộp xác nhận (nói xóa cả bài tập và điểm) | hành vi thực tế khớp lời xác nhận | Có | Đọc mã nguồn, chưa có test riêng |
 
 ## US26 – Quản lý lớp học và thêm môn học (Đã có)

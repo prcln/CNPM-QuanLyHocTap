@@ -3,6 +3,8 @@ import { DRL_RANKS, classifyDrl, findRule, gainFrom, getRule, scoreRules } from 
 import { inSemester, semesterOf } from "../utils/semester.js";
 import { AppError } from "../utils/response.utils.js";
 import { activityRepository } from "../repositories/activity.repository.js";
+import { notificationRepository } from "../repositories/notification.repository.js";
+import { studentRepository } from "../repositories/student.repository.js";
 import type { ActivityEvent, Participation } from "../data/demoActivities.js";
 
 export interface ExtracurricularActivityData extends ActivityEvent {
@@ -24,6 +26,30 @@ function requireKnownCriteria(criterionIds: unknown): void {
   if (criterionIds === undefined) return;
   if (!Array.isArray(criterionIds) || !criterionIds.every((id) => findRule(id))) {
     throw new AppError("Mã tiêu chí điểm rèn luyện không hợp lệ", 400);
+  }
+}
+
+/** Báo cho sinh viên đã đăng ký khi hoạt động bị sửa hoặc hủy (AC-US24-02), theo cài đặt nhắc của từng người. */
+async function notifyRegistered(event: ActivityEvent, students: number[], tieuDe: string, noiDung: string) {
+  const dedupeKey = `hd:${event.id}:doi:${Date.now()}`;
+  for (const masv of students) {
+    try {
+      const student = await studentRepository.findByMasv(masv);
+      if (!student) continue;
+      const settings = await notificationRepository.getSettings(student.matk);
+      if (!settings.remindersEnabled || !settings.remindActivities) continue;
+      await notificationRepository.createIfNotExists({
+        matk: student.matk,
+        loai: "activity_upcoming",
+        tieuDe: tieuDe.slice(0, 255),
+        noiDung,
+        mahd: event.id,
+        dedupeKey,
+      });
+    } catch (err) {
+      // Lỗi gửi thông báo của một người không làm hỏng việc sửa hoạt động
+      console.error("[Notification]", (err as Error).message);
+    }
   }
 }
 
@@ -139,11 +165,19 @@ class ActivityService {
     await this.requireEvent(id);
     requireKnownCriteria(data.criterionIds);
     const isAdmin = user.role === "AD";
+    const before = (await activityRepository.listEvents()).find((e) => e.id === id)!;
     const updated = await activityRepository.updateEvent(id, data, user.matk, isAdmin);
-    // Notify registered students
-    const students = await activityRepository.getRegisteredStudents(id);
-    if (students.length > 0) {
-      console.log(`[Notification] Hoạt động "${updated.title}" đã được cập nhật. Đã gửi thông báo cho ${students.length} sinh viên.`);
+    const changes = [
+      before.title !== updated.title && `tên mới: ${updated.title}`,
+      before.date !== updated.date && `ngày: ${before.date} → ${updated.date}`,
+      before.time !== updated.time && `giờ: ${before.time} → ${updated.time}`,
+      before.location !== updated.location && `địa điểm: ${before.location} → ${updated.location}`,
+    ].filter(Boolean);
+    // Chỉ báo khi thông tin tham dự đổi và hoạt động chưa qua
+    const today = vnDate(new Date());
+    if (changes.length > 0 && (before.date >= today || updated.date >= today)) {
+      const students = await activityRepository.getRegisteredStudents(id);
+      await notifyRegistered(updated, students, `Hoạt động thay đổi: ${before.title}`, `Thông tin mới – ${changes.join("; ")}.`);
     }
     return updated;
   }
@@ -151,10 +185,11 @@ class ActivityService {
   async deleteActivity(id: string, user: { matk: number; role: string }) {
     await this.requireEvent(id);
     const isAdmin = user.role === "AD";
+    const event = (await activityRepository.listEvents()).find((e) => e.id === id)!;
     const students = await activityRepository.getRegisteredStudents(id);
     const success = await activityRepository.deleteEvent(id, user.matk, isAdmin);
-    if (success && students.length > 0) {
-      console.log(`[Notification] Hoạt động "${id}" đã bị hủy. Đã gửi thông báo cho ${students.length} sinh viên.`);
+    if (success && event.date >= vnDate(new Date())) {
+      await notifyRegistered(event, students, `Hoạt động đã hủy: ${event.title}`, `Hoạt động dự kiến ngày ${event.date} tại ${event.location} đã bị hủy.`);
     }
     return success;
   }

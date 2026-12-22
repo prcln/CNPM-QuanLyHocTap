@@ -84,6 +84,23 @@ async function run() {
     console.log("\n--- Kiểm tra bảo mật và toàn vẹn dữ liệu (Issue #41) ---");
     check((await call("PUT", "/courses/IT3040", SV1, { ten: "Hacked Course" })).status === 403, "SV không được sửa học phần dùng chung");
     check((await call("PUT", "/classes/2", SV1, { trongsoQt: 0.9 })).status === 403, "SV không được sửa trọng số lớp học dùng chung");
+    const mineOf = async (token: string, malh: number) => (await call("GET", "/students/me/classes", token)).data.find((c: any) => c.malh === malh);
+    const sv2Class = await mineOf(SV2, 1);
+    for (const [body, label] of [
+      [{ trongsoQt: 0.5 }, "trọng số"], [{ ten: "Tên bị sửa" }, "tên học phần"], [{ tinChiDaoTao: 5 }, "tín chỉ"],
+      [{ hocKy: "20262" }, "học kỳ"], [{ noiDung: "x" }, "mô tả"],
+    ] as const) {
+      check((await call("PUT", "/students/me/classes/1", SV1, body)).status === 403, `SV không sửa được ${label} của lớp có sinh viên khác (AC-US25-04)`);
+    }
+    check(JSON.stringify(await mineOf(SV2, 1)) === JSON.stringify(sv2Class), "Lớp của SV2 không đổi sau các lần sửa bị chặn");
+    check((await call("PUT", "/students/me/classes/1", SV1, { ten: sv2Class.tenHocPhan, trongsoQt: 0.4 })).status === 200, "Gửi lại đúng giá trị cũ thì không bị chặn");
+    check(sv2Class.lopDungChung === true && (await mineOf(SV1, 2)).lopDungChung === false, "Danh sách lớp báo đúng lớp nào dùng chung");
+    check((await call("PUT", "/students/me/classes/2", SV1, { trongsoQt: 0.5 })).status === 200, "Lớp chỉ có mình SV1 thì vẫn sửa được trọng số");
+    const sv2Own = await call("POST", "/students/me/classes", SV2, { mahp: "IT3080", hocKy: "20262", trongsoQt: 0.4 });
+    check(sv2Own.status === 201, "SV2 tự mở lớp riêng của học phần có sẵn", sv2Own.data);
+    check((await call("PUT", "/students/me/classes/2", SV1, { ten: "Mạng 2" })).status === 403, "Học phần đã có SV2 dùng thì SV1 không đổi được tên");
+    check((await call("PUT", "/students/me/classes/2", SV1, { trongsoQt: 0.4 })).status === 200, "...nhưng vẫn sửa được trọng số lớp riêng");
+    await call("DELETE", `/students/me/classes/${sv2Own.data.malh}`, SV2);
     const sv2GpaBefore = (await call("GET", "/students/me/gpa", SV2)).data.gpa4;
     await call("POST", "/classes/4/students/20210001", AD);
     await call("DELETE", "/students/me/classes/4", SV1);
