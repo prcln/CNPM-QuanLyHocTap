@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { scheduleService } from "../services/schedule.service.js";
 import { studentService } from "../services/student.service.js";
-import { lecturerService } from "../services/lecturer.service.js";
 import { AuthenticatedRequest } from "../types/auth.types.js";
 import { AppError, sendSuccess } from "../utils/response.utils.js";
 
@@ -10,28 +9,15 @@ const semesterOf = (req: Request) => (req.query.semester ? String(req.query.seme
 // Express 5 tự chuyển lỗi từ hàm async sang errorHandler
 export class ScheduleController {
   async getMySchedule(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const { matk, role } = req.user!;
-    if (role === "SV") {
-      const student = await studentService.getMe(matk);
-      if (!student) throw new AppError("Không tìm thấy hồ sơ sinh viên", 404);
-      const data = await scheduleService.getStudentSchedule(student.masv, semesterOf(req));
-      sendSuccess(res, data, "Lấy thời khóa biểu sinh viên thành công");
-      return;
-    }
-    const lecturer = await lecturerService.getMe(matk);
-    if (!lecturer) throw new AppError("Không tìm thấy hồ sơ giảng viên", 404);
-    const data = await scheduleService.getLecturerSchedule(lecturer.magv, semesterOf(req));
-    sendSuccess(res, data, "Lấy lịch giảng dạy thành công");
+    const student = await studentService.getMe(req.user!.matk);
+    if (!student) throw new AppError("Không tìm thấy hồ sơ sinh viên", 404);
+    const data = await scheduleService.getStudentSchedule(student.masv, semesterOf(req));
+    sendSuccess(res, data, "Lấy thời khóa biểu sinh viên thành công");
   }
 
   async getStudentSchedule(req: Request, res: Response): Promise<void> {
     const data = await scheduleService.getStudentSchedule(Number(req.params.masv), semesterOf(req));
     sendSuccess(res, data, "Lấy thời khóa biểu sinh viên thành công");
-  }
-
-  async getLecturerSchedule(req: Request, res: Response): Promise<void> {
-    const data = await scheduleService.getLecturerSchedule(Number(req.params.magv), semesterOf(req));
-    sendSuccess(res, data, "Lấy lịch giảng dạy thành công");
   }
 
   async getClassSchedule(req: Request, res: Response): Promise<void> {

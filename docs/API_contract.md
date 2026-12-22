@@ -42,7 +42,7 @@ Hệ thống đã triển khai đầy đủ cơ chế **JWT Dual-Token** (Access
    - Role Guard: `SV`, `GV`, `AD`.
    - Middleware `authenticateToken` kiểm tra tính hợp lệ và hạn dùng của JWT (thiếu/hết hạn trả `401`).
    - Middleware `requireRole(...)` chặn các role không hợp lệ (trả `403`).
-   - Tất cả các endpoint cá nhân (`/students/me/*`, `/lecturers/me/*`, `/accounts/me`) bắt buộc định danh dựa trên `req.user.matk` lấy từ token đã xác thực; **không tin tưởng** và không cho phép can thiệp `masv`/`matk` gửi từ client.
+   - Tất cả các endpoint cá nhân (`/students/me/*`, `/accounts/me`) bắt buộc định danh dựa trên `req.user.matk` lấy từ token đã xác thực; **không tin tưởng** và không cho phép can thiệp `masv`/`matk` gửi từ client.
 
 Note 2: Có thể xem format request / response trong Swagger rồi định nghĩa type tương ứng cho request / response trong frontend
 
@@ -107,22 +107,7 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | DELETE | `/students/{masv}`           | AD    | Xóa/disable sinh viên            |
 
 
-### 3. Module giảng viên
-
-| Method | Endpoint                 | Role | Description                      |
-| ------ | ------------------------ | ---- | -------------------------------- |
-| GET    | `/lecturers/me`          | GV   | Thông tin giảng viên hiện tại    |
-| PUT    | `/lecturers/me`          | GV   | Cập nhật thông tin được phép sửa |
-| GET    | `/lecturers/me/classes`  | GV   | Các lớp đang phụ trách           |
-| GET    | `/lecturers/me/schedule` | GV   | Thời khóa biểu                   |
-| GET    | `/lecturers`             | AD   | Danh sách giảng viên             |
-| GET    | `/lecturers/{magv}`      | AD   | Chi tiết giảng viên              |
-| POST   | `/lecturers`             | AD   | Tạo giảng viên                   |
-| PUT    | `/lecturers/{magv}`      | AD   | Cập nhật giảng viên              |
-| DELETE | `/lecturers/{magv}`      | AD   | Xóa/disable giảng viên           |
-
-
-### 4. Module học phần
+### 3. Module học phần
 
 | Method | Endpoint          | Role     | Description        |
 | ------ | ----------------- | -------- | ------------------ |
@@ -133,7 +118,7 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 | DELETE | `/courses/{mahp}` | AD       | Xóa học phần       |
 
 
-### 5. Module lớp học
+### 4. Module lớp học
 
 | Method | Endpoint                                     | Role     | Description         |
 | ------ | -------------------------------------------- | -------- | ------------------- |
@@ -176,7 +161,7 @@ Mỗi module tương ứng với từng Table trong [ERD](./ERD.png)
 - Không đổi được `mahp` của lớp đã tạo.
 - Xóa học phần/lớp chỉ ghi `deleted_at`, `deleted_by`. Điểm, đăng ký, bài tập giữ nguyên.
 
-### 6. Module điểm
+### 5. Module điểm
 
 > **Quyết định phạm vi**: Hệ thống quản lý điểm học tập cá nhân cho sinh viên (`SV`). Đã loại bỏ các API chấm/xem/xóa điểm của vai trò `GV` và `AD`; chỉ chính sinh viên sở hữu tài khoản (`req.user.matk`) được đọc, ghi, xóa và mô phỏng điểm của mình.
 
@@ -224,14 +209,12 @@ Theo Quy chế đào tạo ĐHBK Hà Nội, QĐ 4600/QĐ-ĐHBK (2023), Điều 5
 - `POST /students/me/grades/simulate`: chỉ đọc, không ghi; điểm giả định 0..10 (không bắt buộc bước 0,5).
 
 
-### 7. Module lịch học
+### 6. Module lịch học
 
 | Method | Endpoint                     | Role     | Description                         |
 | ------ | ---------------------------- | -------- | ----------------------------------- |
 | GET    | `/students/me/schedule`      | SV       | Lịch học                            |
 | GET    | `/students/{masv}/schedule`  | AD       | Lịch học của SV                     |
-| GET    | `/lecturers/me/schedule`     | GV       | Lịch giảng dạy                      |
-| GET    | `/lecturers/{magv}/schedule` | AD       | Lịch giảng dạy                      |
 | GET    | `/classes/{malh}/schedule`   | Theo lớp | Lịch của lớp                        |
 | POST   | `/classes/{malh}/schedule`   | AD       | Tạo lịch                            |
 | GET    | `/schedules`                 | SV/GV/AD | Lịch các lớp người gọi được thấy    |
@@ -260,7 +243,7 @@ Hai buổi trùng khi cùng học kỳ, cùng thứ, giao nhau về tiết và v
 
 Buổi chưa xếp phòng hoặc học trực tuyến (`ONLINE`, `TEAMS`, `ZOOM`) không tính trùng phòng. Trợ giảng chưa được xét.
 
-### 8. Module bài tập và chia nhóm (FR-08)
+### 7. Module bài tập và chia nhóm (FR-08)
 
 > **Quyết định phạm vi**: Gỡ quyền `GV`/`AD` ở module này; mọi endpoint yêu cầu Access Token role `SV` và giới hạn chặt trong các lớp sinh viên đang học (`sv_lh`).
 
@@ -291,7 +274,7 @@ Buổi chưa xếp phòng hoặc học trực tuyến (`ONLINE`, `TEAMS`, `ZOOM`
 - Bài tập có `now > deadline` và `status !== 'completed'` được gắn cờ `isOverdue: true` mà vẫn giữ nguyên `pending` / `in_progress`.
 
 
-### 9. Module hoạt động ngoại khóa & điểm rèn luyện (DRL)
+### 8. Module hoạt động ngoại khóa & điểm rèn luyện (DRL)
 
 | Method | Endpoint                           | Role     | Description                                                     |
 | ------ | ---------------------------------- | -------- | --------------------------------------------------------------- |
@@ -308,7 +291,7 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
 - Mỗi tiêu chí tính một lần, áp điểm trần theo nhóm, theo phần và tổng 100.
 - `gain` là số điểm tăng thêm nếu đăng ký hoạt động đó; `missingOnly=true` chỉ trả hoạt động có `gain > 0`.
 
-### 10. Module tài liệu học tập
+### 9. Module tài liệu học tập
 
 | Method | Endpoint | Role | Description |
 | ------ | -------- | ---- | ----------- |
@@ -331,7 +314,7 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
 - Thư mục chỉ có một cấp. Giao diện xem trước PDF, ảnh, txt, md qua `/download`; file Office chỉ tải xuống.
 - Thiếu CSDL hoặc chưa cấu hình kho file thì trả 503, không lưu tạm vào bộ nhớ.
 
-### 11. Module thông báo, nhắc hạn & cấu hình múi giờ (FR-09, một phần FR-10)
+### 10. Module thông báo, nhắc hạn & cấu hình múi giờ (FR-09, một phần FR-10)
 
 | Method | Endpoint                  | Role | Description                                                                 |
 | ------ | ------------------------- | ---- | --------------------------------------------------------------------------- |
