@@ -1,6 +1,7 @@
-import React, { createContext, useState, useCallback, useEffect } from 'react'
-import { AlertTriangle, AlertCircle, Info, CheckCircle2, Loader2, X } from 'lucide-react'
+import React, { createContext, useState, useCallback } from 'react'
+import { AlertTriangle, AlertCircle, Info, CheckCircle2, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 
 export type ConfirmVariant = 'danger' | 'warning' | 'info' | 'primary'
 
@@ -57,63 +58,25 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const config = VARIANT_CONFIGS[variant]
   const Icon = config.icon
 
-  // Handle ESC key to dismiss
-  useEffect(() => {
-    if (!isOpen) return
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isLoading) {
-        onClose()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, isLoading, onClose])
-
-  if (!isOpen) return null
-
+  // Dùng chung Dialog để hộp xác nhận bấm được khi mở chồng lên một dialog khác
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isLoading) {
-          onClose()
-        }
-      }}
-    >
-      <div className="relative w-full max-w-md rounded-2xl border border-border/80 bg-card p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
-        {/* Close Button */}
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={isLoading}
-          className="absolute top-4 right-4 p-1 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer disabled:opacity-50"
-          aria-label="Đóng"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
+      <DialogContent className="max-w-md gap-5">
         {/* Modal Header */}
         <div className="flex items-start gap-3.5 pr-6">
           <div className={`p-2.5 rounded-xl border shrink-0 ${config.iconContainer}`}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="space-y-1">
-            <h3 id="confirm-modal-title" className="text-base font-bold text-foreground">
-              {title}
-            </h3>
-            <div className="text-xs text-muted-foreground leading-relaxed">
-              {description}
-            </div>
+            <DialogTitle className="text-base">{title}</DialogTitle>
+            <DialogDescription asChild>
+              <div className="leading-relaxed">{description}</div>
+            </DialogDescription>
           </div>
         </div>
 
         {/* Modal Actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border/40">
+        <DialogFooter className="gap-2.5 border-border/40 pt-2">
           <Button
             type="button"
             variant="outline"
@@ -133,9 +96,9 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             <span>{confirmText}</span>
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

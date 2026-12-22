@@ -10,7 +10,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Sparkles,
-  X,
+  ChevronLeft,
+  ChevronRight,
   PlusCircle,
   BookmarkCheck,
 } from 'lucide-react'
@@ -19,6 +20,15 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useToast, useConfirm } from '@/components/shared'
 import {
   useActivities,
@@ -26,11 +36,26 @@ import {
   useToggleActivityRegistration,
   useAttendActivity,
 } from '@/hooks/useActivities'
-import type { ActivityCategory, ExtracurricularActivity } from '@/types/student'
+import type { ActivityCategory, DrlRuleStatus, ExtracurricularActivity } from '@/types/student'
+
+/** Gom tiêu chí theo nhóm, vì điểm trần áp theo từng nhóm. */
+function groupRules(rules: DrlRuleStatus[]) {
+  const groups = new Map<string, { name: string; maxPoints?: number; rules: DrlRuleStatus[] }>()
+  for (const rule of rules) {
+    const name = rule.groupName ?? ''
+    const group = groups.get(name) ?? { name, maxPoints: rule.groupMaxPoints, rules: [] }
+    group.rules.push(rule)
+    groups.set(name, group)
+  }
+  return [...groups.values()]
+}
+
+const PAGE_SIZE = 6
 
 export function ExtracurricularView() {
   const [selectedCategory, setSelectedCategory] = useState<ActivityCategory | 'all' | 'registered' | 'missing'>('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(1)
   const [showCriteriaDetail, setShowCriteriaDetail] = useState(false)
   const [activeModalActivity, setActiveModalActivity] = useState<ExtracurricularActivity | null>(null)
 
@@ -84,8 +109,18 @@ export function ExtracurricularView() {
     })
   }
 
+  const selectCategory = (category: typeof selectedCategory) => {
+    setSelectedCategory(category)
+    setPage(1)
+  }
+  const search = (query: string) => {
+    setSearchQuery(query)
+    setPage(1)
+  }
+
   // Filter activities
   const filteredActivities = useMemo(() => {
+    // Mới nhất đứng trước; filter trả về mảng mới nên sort không đụng tới cache
     return activities.filter((act) => {
       // Category filter
       if (selectedCategory === 'registered' && !act.registered) return false
@@ -111,8 +146,13 @@ export function ExtracurricularView() {
       }
 
       return true
-    })
+    }).sort((a, b) => b.date.localeCompare(a.date))
   }, [activities, selectedCategory, searchQuery])
+
+  const totalPages = Math.max(1, Math.ceil(filteredActivities.length / PAGE_SIZE))
+  // Danh sách có thể ngắn lại (hủy đăng ký ở tab "Đã đăng ký") nên trang phải được kẹp lại
+  const currentPage = Math.min(page, totalPages)
+  const pageActivities = filteredActivities.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   const registeredCount = activities.filter((a) => a.registered).length
   const missingCount = activities.filter((a) => a.gain).length
@@ -158,9 +198,8 @@ export function ExtracurricularView() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-sky-600 text-white uppercase tracking-wider shadow-xs">
-                Điểm Rèn Luyện (ĐRL) • Học kỳ II
+                Điểm Rèn Luyện (ĐRL){drlSummary?.semester ? ` • Học kỳ ${drlSummary.semester}` : ''}
               </span>
-              <span className="text-xs text-muted-foreground">• Chuẩn CTSV ĐHBK Hà Nội</span>
             </div>
 
             <div className="flex items-baseline gap-3 pt-1">
@@ -189,6 +228,26 @@ export function ExtracurricularView() {
                 <> Dự kiến đạt <span className="font-bold text-foreground">{drlSummary.projectedDrl} điểm</span> nếu tham gia đủ các hoạt động đã đăng ký.</>
               )}
             </p>
+            {/* Thang xếp loại: các mốc đã đạt được tô đậm */}
+            {drlSummary?.ranks && (
+              <ol aria-label="Các mốc xếp loại" className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+                {drlSummary.ranks
+                  .filter((r) => r.min > 0)
+                  .toReversed()
+                  .map((r) => (
+                    <li
+                      key={r.name}
+                      className={`rounded-full border px-2 py-0.5 ${
+                        drlSummary.totalDrl >= r.min
+                          ? 'border-sky-600 bg-sky-600 text-white'
+                          : 'border-border/70 text-muted-foreground'
+                      }`}
+                    >
+                      {r.name} ≥ {r.min}
+                    </li>
+                  ))}
+              </ol>
+            )}
           </div>
 
           {/* Right quick stats */}
@@ -248,14 +307,37 @@ export function ExtracurricularView() {
                       <summary className="cursor-pointer text-muted-foreground">
                         {item.rules.filter((r) => r.status === 'missing').length} tiêu chí chưa đạt
                       </summary>
-                      <ul className="mt-1.5 max-h-48 space-y-1 overflow-y-auto">
-                        {item.rules.map((rule) => (
-                          <li key={rule.id} className={rule.status === 'missing' ? 'text-muted-foreground' : 'font-semibold text-foreground'}>
-                            {rule.status === 'earned' ? '✓ ' : rule.status === 'planned' ? '◷ ' : '○ '}
-                            {rule.name} ({rule.maxPoints}đ)
-                          </li>
+                      <div className="mt-1.5 max-h-72 space-y-2 overflow-y-auto">
+                        {groupRules(item.rules).map((group) => (
+                          <div key={group.name}>
+                            {group.name && (
+                              <p className="font-bold text-foreground">
+                                {group.name} <span className="font-normal text-muted-foreground">(tối đa {group.maxPoints}đ)</span>
+                              </p>
+                            )}
+                            <ul className="space-y-1">
+                              {group.rules.map((rule) => (
+                                <li key={rule.id} className={rule.status === 'missing' ? 'text-muted-foreground' : 'font-semibold text-foreground'}>
+                                  {rule.status === 'earned' ? '✓ ' : rule.status === 'planned' ? '◷ ' : '○ '}
+                                  {rule.name} ({rule.maxPoints}đ)
+                                  {rule.status === 'missing' && activities.some((a) => a.drlCriterion.includes(rule.name)) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        selectCategory('all')
+                                        search(rule.name)
+                                      }}
+                                      className="ml-1 font-semibold text-sky-600 dark:text-sky-400 underline"
+                                    >
+                                      Xem hoạt động
+                                    </button>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
                         ))}
-                      </ul>
+                      </div>
                     </details>
                   )}
                 </div>
@@ -272,7 +354,7 @@ export function ExtracurricularView() {
           <Button
             variant={selectedCategory === 'all' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setSelectedCategory('all')}
+            onClick={() => selectCategory('all')}
             className={`rounded-full h-8 text-xs font-semibold px-3.5 ${
               selectedCategory === 'all'
                 ? 'bg-sky-600 hover:bg-sky-700 text-white shadow-xs'
@@ -285,7 +367,7 @@ export function ExtracurricularView() {
           <Button
             variant={selectedCategory === 'registered' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setSelectedCategory('registered')}
+            onClick={() => selectCategory('registered')}
             className={`rounded-full h-8 text-xs font-semibold px-3.5 gap-1.5 ${
               selectedCategory === 'registered'
                 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
@@ -300,7 +382,7 @@ export function ExtracurricularView() {
             <Button
               variant={selectedCategory === 'missing' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setSelectedCategory('missing')}
+              onClick={() => selectCategory('missing')}
               className={`rounded-full h-8 text-xs font-semibold px-3.5 whitespace-nowrap ${
                 selectedCategory === 'missing' ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs' : 'text-muted-foreground'
               }`}
@@ -316,7 +398,7 @@ export function ExtracurricularView() {
                 key={catKey}
                 variant={isAct ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setSelectedCategory(catKey)}
+                onClick={() => selectCategory(catKey)}
                 className={`rounded-full h-8 text-xs font-semibold px-3.5 whitespace-nowrap ${
                   isAct
                     ? 'bg-sky-600 hover:bg-sky-700 text-white shadow-xs'
@@ -334,7 +416,7 @@ export function ExtracurricularView() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => search(e.target.value)}
             placeholder="Tìm sự kiện, địa điểm, tiêu chí..."
             className="pl-9 h-9 rounded-xl text-xs bg-card"
           />
@@ -359,8 +441,8 @@ export function ExtracurricularView() {
             variant="outline"
             size="sm"
             onClick={() => {
-              setSelectedCategory('all')
-              setSearchQuery('')
+              selectCategory('all')
+              search('')
             }}
             className="rounded-xl text-xs mt-2"
           >
@@ -369,7 +451,7 @@ export function ExtracurricularView() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredActivities.map((act) => {
+          {pageActivities.map((act) => {
             const catInfo = categoryConfig[act.category]
             const isReg = act.registered
 
@@ -506,19 +588,27 @@ export function ExtracurricularView() {
         </div>
       )}
 
-      {/* 4. MODAL CHI TIẾT SỰ KIỆN NGOẠI KHÓA */}
-      {activeModalActivity && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-2xl border border-border/80 bg-card p-6 shadow-2xl space-y-5">
-            <button
-              onClick={() => setActiveModalActivity(null)}
-              className="absolute right-4 top-4 p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
-            >
-              <X className="h-5 w-5" />
-            </button>
+      {!isLoading && totalPages > 1 && (
+        <nav aria-label="Phân trang hoạt động" className="flex items-center justify-center gap-3 text-xs">
+          <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="rounded-xl gap-1">
+            <ChevronLeft className="h-4 w-4" />
+            Trang trước
+          </Button>
+          <span aria-live="polite" className="text-muted-foreground">
+            Trang {currentPage} / {totalPages}
+          </span>
+          <Button variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} className="rounded-xl gap-1">
+            Trang sau
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </nav>
+      )}
 
-            {/* Header info */}
-            <div className="space-y-2 pr-6">
+      {/* 4. MODAL CHI TIẾT SỰ KIỆN NGOẠI KHÓA */}
+      <Dialog open={activeModalActivity !== null} onOpenChange={(open) => !open && setActiveModalActivity(null)}>
+        {activeModalActivity && (
+          <DialogContent>
+            <DialogHeader>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className={`text-xs font-semibold ${categoryConfig[activeModalActivity.category].badgeClass}`}>
                   {categoryConfig[activeModalActivity.category].label}
@@ -527,20 +617,17 @@ export function ExtracurricularView() {
                   +{activeModalActivity.drlPoints} ĐRL
                 </Badge>
               </div>
-
-              <h3 className="text-xl font-bold text-foreground">
-                {activeModalActivity.title}
-              </h3>
-              <p className="text-xs text-muted-foreground">
+              <DialogTitle>{activeModalActivity.title}</DialogTitle>
+              <DialogDescription>
                 Đơn vị tổ chức: <span className="font-semibold text-foreground">{activeModalActivity.organizer}</span>
-              </p>
-            </div>
+              </DialogDescription>
+            </DialogHeader>
 
-            {/* Content specifics */}
-            <div className="p-4 rounded-xl bg-muted/30 border border-border/60 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Thời gian:</span>
-                <span className="font-bold text-foreground">
+            <DialogBody className="space-y-4">
+              {/* Content specifics */}
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4 rounded-xl bg-muted/30 border border-border/60 text-xs">
+                <dt className="text-muted-foreground">Thời gian:</dt>
+                <dd className="text-right font-bold text-foreground">
                   {new Date(activeModalActivity.date).toLocaleDateString('vi-VN', {
                     weekday: 'long',
                     day: 'numeric',
@@ -548,39 +635,34 @@ export function ExtracurricularView() {
                     year: 'numeric',
                   })}
                   {' • '}{activeModalActivity.time}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Địa điểm:</span>
-                <span className="font-bold text-foreground">{activeModalActivity.location}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Mục tiêu ĐRL:</span>
-                <span className="font-medium text-sky-600 dark:text-sky-400">{activeModalActivity.drlCriterion}</span>
-              </div>
-            </div>
+                </dd>
+                <dt className="text-muted-foreground">Địa điểm:</dt>
+                <dd className="text-right font-bold text-foreground">{activeModalActivity.location}</dd>
+                <dt className="text-muted-foreground">Mục tiêu ĐRL:</dt>
+                <dd className="text-right font-medium text-sky-600 dark:text-sky-400">{activeModalActivity.drlCriterion}</dd>
+              </dl>
 
-            {/* Description */}
-            <div className="space-y-1.5 text-xs">
-              <h4 className="font-bold text-foreground">Mô tả chương trình:</h4>
-              <p className="text-muted-foreground leading-relaxed whitespace-pre-line">
-                {activeModalActivity.description}
-              </p>
-            </div>
-
-            {/* Tags */}
-            {activeModalActivity.tags && activeModalActivity.tags.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                {activeModalActivity.tags.map((tag, idx) => (
-                  <Badge key={idx} variant="secondary" className="text-[10px]">
-                    #{tag}
-                  </Badge>
-                ))}
+              {/* Description */}
+              <div className="space-y-1.5 text-xs">
+                <h4 className="font-bold text-foreground">Mô tả chương trình:</h4>
+                <p className="text-muted-foreground leading-relaxed whitespace-pre-line break-words">
+                  {activeModalActivity.description}
+                </p>
               </div>
-            )}
 
-            {/* Footer action */}
-            <div className="pt-2 border-t border-border/60 flex items-center justify-end gap-3">
+              {/* Tags */}
+              {activeModalActivity.tags && activeModalActivity.tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeModalActivity.tags.map((tag, idx) => (
+                    <Badge key={idx} variant="secondary" className="text-[10px]">
+                      #{tag}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </DialogBody>
+
+            <DialogFooter>
               <Button
                 variant="outline"
                 size="sm"
@@ -602,10 +684,10 @@ export function ExtracurricularView() {
               >
                 {activeModalActivity.attended ? 'Đã tham gia' : activeModalActivity.registered ? 'Hủy đăng ký' : 'Xác nhận đăng ký'}
               </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   )
 }

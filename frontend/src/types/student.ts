@@ -336,6 +336,9 @@ export interface DrlRuleStatus {
   name: string
   maxPoints: number
   status: 'earned' | 'planned' | 'missing'
+  groupId?: number
+  groupName?: string
+  groupMaxPoints?: number
 }
 
 export interface DrlCriteriaScore {
@@ -348,6 +351,9 @@ export interface DrlCriteriaScore {
 }
 
 export interface DrlSummary {
+  /** Mã học kỳ (vd "20261"); không có khi điểm đang tính gộp */
+  semester?: string
+  ranks?: { name: string; min: number }[]
   totalDrl: number
   projectedDrl?: number
   nextRankName?: string | null
