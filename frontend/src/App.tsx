@@ -113,13 +113,6 @@ export default function App() {
     navigate('landing')
   }
 
-  const handleNavigateSection = (sectionId: 'quyche' | 'faq') => {
-    navigate('landing')
-    setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
-    }, 50)
-  }
-
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors flex flex-col">
       {/* Universal Top Navbar */}
@@ -144,10 +137,7 @@ export default function App() {
               onNavigateLogin={() => navigate('login')}
             />
           </main>
-          <Footer
-            onSelectTab={(tab) => handleEnterPortal(tab)}
-            onNavigateSection={handleNavigateSection}
-          />
+          <Footer />
         </>
       )}
 
@@ -161,10 +151,7 @@ export default function App() {
               onSwitchToRegister={() => navigate('register')}
             />
           </main>
-          <Footer
-            onSelectTab={(tab) => handleEnterPortal(tab)}
-            onNavigateSection={handleNavigateSection}
-          />
+          <Footer />
         </>
       )}
 
@@ -177,10 +164,7 @@ export default function App() {
               onSwitchToLogin={() => navigate('login')}
             />
           </main>
-          <Footer
-            onSelectTab={(tab) => handleEnterPortal(tab)}
-            onNavigateSection={handleNavigateSection}
-          />
+          <Footer />
         </>
       )}
 
@@ -213,10 +197,7 @@ export default function App() {
               </div>
             </div>
           </main>
-          <Footer
-            onSelectTab={(tab) => handleEnterPortal(tab)}
-            onNavigateSection={handleNavigateSection}
-          />
+          <Footer />
         </>
       )}
 
@@ -241,17 +222,14 @@ export default function App() {
                 <GradeSimulator onSwitchToRealGrades={() => handleSelectTab('grades')} />
               )}
               {user?.role !== 'AD' && activeTab === 'schedule' && (
-                <ScheduleView onNavigateActivities={() => handleSelectTab('activities')} />
+                <ScheduleView />
               )}
               {user?.role !== 'AD' && activeTab === 'activities' && <ExtracurricularView />}
               {user?.role !== 'AD' && activeTab === 'ai' && <AIChatbot key={user?.username} />}
             </div>
           </main>
 
-          <Footer
-            onSelectTab={(tab) => handleEnterPortal(tab)}
-            onNavigateSection={handleNavigateSection}
-          />
+          <Footer />
         </>
       )}
 
@@ -267,10 +245,7 @@ export default function App() {
             </div>
           </main>
 
-          <Footer
-            onSelectTab={(tab) => handleEnterPortal(tab)}
-            onNavigateSection={handleNavigateSection}
-          />
+          <Footer />
         </>
       )}
     </div>

@@ -5,11 +5,7 @@ import {
   Clock,
   BookOpen,
   CalendarDays,
-  Layers,
   Flame,
-  ArrowRight,
-  MapPin,
-  Calendar,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -24,13 +20,9 @@ import { useActivities, useToggleActivityRegistration } from '@/hooks/useActivit
 import { InDevelopmentBadge } from '@/components/shared/InDevelopment'
 
 type ViewMode = 'calendar' | 'detail'
-type SubTab = 'schedule' | 'teaching_assistants' | 'textbooks' | 'manage'
+type SubTab = 'schedule' | 'manage'
 
-interface ScheduleViewProps {
-  onNavigateActivities?: () => void
-}
-
-export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
+export function ScheduleView() {
   const { user } = useAuth()
   const { data: sessions = [], error: scheduleError, refetch } = useSchedule(user?.role)
   const { data: semesters = [] } = useSemesters()
@@ -154,7 +146,7 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
 
   return (
     <div className="space-y-8">
-      {/* Top Tabs - HUST Style: [Thời khoá biểu] [Lớp trợ giảng] [Sách giáo trình] */}
+      {/* Tab: Thời khoá biểu, và Quản lý lịch (chỉ AD) */}
       <div className="flex items-center gap-8 border-b border-border/80 text-sm font-semibold">
         <button
           onClick={() => setActiveSubTab('schedule')}
@@ -165,26 +157,6 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
           }`}
         >
           Thời khoá biểu
-        </button>
-        <button
-          onClick={() => setActiveSubTab('teaching_assistants')}
-          className={`relative pb-3 transition-colors ${
-            activeSubTab === 'teaching_assistants'
-              ? 'text-sky-600 dark:text-sky-400 font-bold border-b-2 border-sky-600 dark:border-sky-400'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Lớp trợ giảng
-        </button>
-        <button
-          onClick={() => setActiveSubTab('textbooks')}
-          className={`relative pb-3 transition-colors ${
-            activeSubTab === 'textbooks'
-              ? 'text-sky-600 dark:text-sky-400 font-bold border-b-2 border-sky-600 dark:border-sky-400'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Sách giáo trình
         </button>
         {user?.role === 'AD' && (
           <button
@@ -200,31 +172,12 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
         )}
       </div>
 
-      {/* Subtab: Lớp trợ giảng / Sách giáo trình placeholder */}
       {scheduleError && (
         <ErrorState message={(scheduleError as Error).message} onRetry={() => refetch()} />
       )}
 
       {activeSubTab === 'manage' ? (
         <ScheduleAdmin />
-      ) : activeSubTab !== 'schedule' ? (
-        <div className="p-12 text-center rounded-2xl border bg-card/60 space-y-3">
-          <Layers className="h-10 w-10 text-muted-foreground/40 mx-auto" />
-          <h3 className="font-bold text-base text-foreground">
-            {activeSubTab === 'teaching_assistants' ? 'Danh sách Lớp trợ giảng' : 'Tài liệu & Sách giáo trình'}
-          </h3>
-          <p className="text-xs text-muted-foreground max-w-md mx-auto">
-            Học kỳ hiện tại chưa có thông tin bổ sung cho mục này. Vui lòng quay lại tab Thời khoá biểu.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setActiveSubTab('schedule')}
-            className="rounded-xl mt-2 text-xs"
-          >
-            Quay lại Thời khoá biểu
-          </Button>
-        </div>
       ) : (
         <>
           {/* Subheader Controls: Radio (Lịch / Chi tiết) & Dropdown */}
@@ -605,96 +558,6 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
               </div>
             </div>
           )}
-
-          {/* 4. TÍCH HỢP SỰ KIỆN NGOẠI KHÓA & HOẠT ĐỘNG RÈN LUYỆN BÊN DƯỚI THỜI KHÓA BIỂU */}
-          <div className="rounded-2xl border border-border/80 bg-card p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/60">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Flame className="h-5 w-5 text-sky-600 dark:text-sky-400" />
-                  <h3 className="text-lg font-bold text-foreground">
-                    Sự Kiện Ngoại Khóa & Hoạt Động Rèn Luyện Sắp Tới
-                  </h3>
-                  <InDevelopmentBadge />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Đối chiếu lịch học để đăng ký tham gia săn Điểm Rèn Luyện (ĐRL) không bị trùng ca học
-                </p>
-              </div>
-
-              {onNavigateActivities && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onNavigateActivities}
-                  className="rounded-xl text-xs font-semibold gap-1.5 self-start sm:self-auto border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40"
-                >
-                  <span>Mở Trang Hoạt Động & Săn ĐRL</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              )}
-            </div>
-
-            {/* Activities Preview Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {activities.slice(0, 3).map((act) => (
-                <div
-                  key={act.id}
-                  className="p-4 rounded-xl border border-border/70 bg-muted/20 hover:bg-card hover:border-sky-500/40 transition-all space-y-3 flex flex-col justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
-                        +{act.drlPoints} ĐRL
-                      </span>
-                      <span className="text-[11px] text-muted-foreground font-medium">
-                        {act.registeredCount} SV đã đăng ký
-                      </span>
-                    </div>
-
-                    <h4 className="font-bold text-sm text-foreground line-clamp-2">
-                      {act.title}
-                    </h4>
-
-                    <div className="space-y-1 text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-                        <span>
-                          {new Date(act.date).toLocaleDateString('vi-VN', {
-                            weekday: 'short',
-                            day: 'numeric',
-                            month: 'numeric',
-                          })}
-                          {' • '}{act.time}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-muted-foreground/70" />
-                        <span className="truncate">{act.location}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-border/50 flex items-center justify-between">
-                    <Button
-                      variant={act.registered ? 'secondary' : 'default'}
-                      size="sm"
-                      disabled={toggleActivityMutation.isPending}
-                      onClick={() => toggleActivityMutation.mutate(act.id)}
-                      className={`w-full rounded-lg text-xs font-semibold h-8 transition-colors ${
-                        act.registered
-                          ? 'border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600'
-                          : 'bg-sky-600 hover:bg-sky-700 text-white'
-                      }`}
-                      title={act.registered ? 'Bấm để hủy đăng ký' : 'Bấm để đăng ký tham gia'}
-                    >
-                      {act.registered ? '✓ Đã lưu (Hủy)' : 'Đăng ký tham gia'}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </>
       )}
     </div>
