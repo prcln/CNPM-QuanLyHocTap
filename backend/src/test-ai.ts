@@ -46,7 +46,7 @@ async function run() {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/ai`;
 
   const sv1 = { matk: 3, username: "sv_20210001", role: "SV" };
-  const gv = { matk: 2, username: "gv_huong", role: "GV" };
+  const admin = { matk: 1, username: "admin", role: "AD" };
   const post = (path: string, body: object, user: typeof sv1 | null = sv1, signal?: AbortSignal) =>
     fetch(`${url}${path}`, {
       method: "POST",
@@ -110,10 +110,9 @@ async function run() {
 
   // Phân quyền tool và dữ liệu
   respond = (_body, res) => sse(res, [text("ok")]);
-  await post("/chat", { message: "hi" }, gv);
-  const gvTools = requests.at(-1).tools.map((t: any) => t.function.name);
-  check(gvTools.length === 1 && gvTools[0] === "get_my_schedule", "Giảng viên chỉ có tool lịch dạy");
-  check((await runTool("get_my_grades", gv)).includes("không khả dụng"), "Giảng viên gọi tool điểm sinh viên bị chặn");
+  await post("/chat", { message: "hi" }, admin);
+  check(!requests.at(-1).tools?.length, "Quản trị viên không có tool dữ liệu sinh viên");
+  check((await runTool("get_my_grades", admin)).includes("không khả dụng"), "Quản trị viên gọi tool điểm sinh viên bị chặn");
   check((await runTool("constructor", sv1)).includes("không khả dụng"), "Tên tool lạ bị chặn");
   const assignments = await runTool("get_my_assignments", sv1);
   check(assignments.includes("Bài tập lớn") && assignments.includes("hanNop"), "Tool bài tập có hạn nộp");
@@ -156,7 +155,7 @@ async function run() {
   let limited = false;
   for (let i = 0; i < 45 && !limited; i++) limited = (await post("/chat", { message: "hi" })).status === 429;
   check(limited, "Vượt giới hạn câu hỏi trả về 429");
-  check((await post("/chat", { message: "hi" }, gv)).status === 200, "Giới hạn tính riêng từng tài khoản");
+  check((await post("/chat", { message: "hi" }, admin)).status === 200, "Giới hạn tính riêng từng tài khoản");
 
   if (failed > 0) {
     console.error(`AI tests failed: ${failed} checks failed.`);

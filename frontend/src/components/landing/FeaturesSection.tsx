@@ -53,7 +53,7 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
   ]
 
   return (
-    <section id="features" className="py-16 md:py-24 border-b bg-muted/15">
+    <section id="features" className="scroll-mt-20 py-16 md:py-24 border-b bg-muted/15">
       <div className="container mx-auto max-w-7xl px-4 sm:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">

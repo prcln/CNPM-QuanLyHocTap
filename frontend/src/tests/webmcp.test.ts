@@ -31,7 +31,7 @@ describe('WebMCP tools', () => {
 
     await context.executeTool!({ name: 'app_open_tab' }, { tab: 'grades' })
     expect(window.location.hash).toBe('#/portal/grades')
-    await expect(context.executeTool!({ name: 'app_open_tab' }, { tab: 'admin' })).rejects.toThrow('Tab không hợp lệ')
+    await expect(context.executeTool!({ name: 'app_open_tab' }, { tab: 'khong-ton-tai' })).rejects.toThrow('Tab không hợp lệ')
   })
 
   it('unregisters tools when the signal aborts', async () => {

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { documentApi, type DocumentInput } from '@/api/documentApi'
+import { documentApi, type DocumentInput, type LinkInput } from '@/api/documentApi'
 import { studentQueryKeys } from './queryKeys'
 
 export const useDocumentFolders = () =>
@@ -24,12 +24,13 @@ export const useDocumentMutations = () => {
       mutationFn: ({ file, input }: { file: File; input: DocumentInput }) => documentApi.create(file, input),
       onSuccess,
     }),
+    createLink: useMutation({ mutationFn: (input: LinkInput) => documentApi.createLink(input), onSuccess }),
     addVersion: useMutation({
       mutationFn: ({ matl, file }: { matl: number; file: File }) => documentApi.addVersion(matl, file),
       onSuccess,
     }),
     update: useMutation({
-      mutationFn: ({ matl, input }: { matl: number; input: DocumentInput }) => documentApi.update(matl, input),
+      mutationFn: ({ matl, input }: { matl: number; input: DocumentInput & { lienKet?: string } }) => documentApi.update(matl, input),
       onSuccess,
     }),
     remove: useMutation({ mutationFn: (matl: number) => documentApi.remove(matl), onSuccess }),

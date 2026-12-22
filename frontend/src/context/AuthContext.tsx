@@ -13,6 +13,7 @@ export interface AuthContextType {
   register: (data: RegisterCredentials) => Promise<void>
   logout: () => Promise<void>
   switchDemoAccount: (demo: DemoAccount) => Promise<void>
+  syncUserProfile: (patch: Partial<AuthUser>) => void
   clearError: () => void
 }
 
@@ -121,6 +122,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await login({ username: demo.username, password: demo.password }, true)
   }, [login])
 
+  const syncUserProfile = useCallback((patch: Partial<AuthUser>) => {
+    setUser((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...patch }
+      if (localStorage.getItem(USER_STORAGE_KEY)) {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(next))
+      }
+      if (sessionStorage.getItem(USER_STORAGE_KEY)) {
+        sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(next))
+      }
+      return next
+    })
+  }, [])
+
   const clearError = useCallback(() => setError(null), [])
 
   const value: AuthContextType = {
@@ -132,6 +147,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     register,
     logout,
     switchDemoAccount,
+    syncUserProfile,
     clearError,
   }
 

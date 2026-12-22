@@ -1,3 +1,5 @@
+// Import đầu tiên: không bao giờ dùng CSDL trong .env, chỉ TEST_DATABASE_URL hoặc bộ nhớ tạm
+import "./test-env.js";
 process.env.NODE_ENV = "test";
 
 import http from "http";
@@ -116,6 +118,31 @@ async function run() {
   check(folders[0].ten === "Giải tích" && folders[0].soTaiLieu === 1, "Đổi tên thư mục, đếm đúng số tài liệu");
   check((await call("DELETE", `/documents/folders/${folder.matm}`, owner)).status === 200, "Xóa thư mục");
   check((await listIn("none")).includes(inside.matl), "Xóa thư mục không làm mất tài liệu");
+
+  // Tài liệu dạng liên kết
+  const linkRes = await call("POST", "/documents/links", owner, { lienKet: "https://example.com/slide?id=1", moTa: "Slide chung" });
+  const link = ((await linkRes.json()) as any).data;
+  check(linkRes.status === 201 && link.lienKet === "https://example.com/slide?id=1" && link.ten === "example.com", "Lưu liên kết, tên mặc định theo tên miền");
+  check(link.latest === undefined && link.versions.length === 0, "Liên kết không có phiên bản tệp");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://a.com/x", "khong-phai-url", "https://user:pw@a.com/", ""]) {
+    check((await call("POST", "/documents/links", owner, { lienKet: bad })).status === 400, `Từ chối liên kết "${bad}"`);
+  }
+  check((await call("POST", "/documents/links", owner, { lienKet: "https://a.com/" + "x".repeat(2100) })).status === 400, "Từ chối liên kết quá 2048 ký tự");
+  check((await call("GET", `/documents/${link.matl}/download`, owner)).status === 400, "Liên kết không tải xuống được");
+  check((await call("POST", `/documents/${link.matl}/versions?filename=a.pdf`, owner, pdf)).status === 400, "Liên kết không thêm phiên bản tệp");
+  const fileDoc = ((await (await call("POST", "/documents?filename=tep.pdf", owner, pdf)).json()) as any).data;
+  check((await call("PATCH", `/documents/${fileDoc.matl}`, owner, { lienKet: "https://a.com/" })).status === 400, "Tài liệu tệp không đổi được URL");
+  const edited = ((await (await call("PATCH", `/documents/${link.matl}`, owner, { lienKet: "https://example.org/moi" })).json()) as any).data;
+  check(edited.lienKet === "https://example.org/moi", "Sửa URL của liên kết");
+  const foundLink = ((await (await call("GET", "/documents?search=example.org", owner)).json()) as any).data;
+  check(foundLink.length === 1 && foundLink[0].matl === link.matl, "Tìm thấy liên kết theo URL");
+  const foreignLink = await Promise.all([
+    call("GET", `/documents/${link.matl}`, other),
+    call("PATCH", `/documents/${link.matl}`, other, { lienKet: "https://hack.com/" }),
+    call("DELETE", `/documents/${link.matl}`, other),
+  ]);
+  check(foreignLink.every((r) => r.status === 404), "Người khác không xem/sửa/xóa được liên kết");
+  check((await call("POST", "/documents/links", undefined, { lienKet: "https://a.com/" })).status === 401, "Lưu liên kết cần đăng nhập");
 
   // Adapter Supabase: kiểm tra hình dạng request với máy chủ giả (không phải Supabase thật)
   const seen: string[] = [];

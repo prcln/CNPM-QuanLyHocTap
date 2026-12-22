@@ -113,8 +113,8 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | Ngoài FR | EP07 | F12 | US26 | AC-US26-03 | UC017 | `class.routes.ts`, `/students/me/classes/:malh` | Chưa |
 | Ngoài FR | EP07 | F13 | US27 | AC-US27-01 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
 | Ngoài FR | EP07 | F13 | US27 | AC-US27-02 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
-| Ngoài FR | EP07 | F13 | US27 | AC-US27-03 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Chưa |
-| Ngoài FR | EP07 | F13 | US27 | AC-US27-04 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Chưa |
+| Ngoài FR | EP07 | F13 | US27 | AC-US27-03 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
+| Ngoài FR | EP07 | F13 | US27 | AC-US27-04 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
 
 ## 3. NFR
 

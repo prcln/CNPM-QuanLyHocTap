@@ -1,210 +1,119 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import { assignmentService } from "../services/assignment.service.js";
+import { AuthenticatedRequest } from "../types/auth.types.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
 
+type Handler = (req: AuthenticatedRequest, res: Response) => Promise<void>;
+
+const handle = (fn: Handler): Handler => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (err: any) {
+    sendError(res, err.statusCode || 500, err.message, err.details);
+  }
+};
+
 export class AssignmentController {
-  async getAllAssignments(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = req.query.malh ? Number(req.query.malh) : undefined;
-      const search = req.query.search ? String(req.query.search) : undefined;
-      const data = await assignmentService.getAllAssignments({ malh, search });
-      sendSuccess(res, data, "Lấy danh sách bài tập thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getAllAssignments = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const malh = req.query.malh !== undefined && req.query.malh !== "" ? Number(req.query.malh) : undefined;
+    const search = req.query.search ? String(req.query.search) : undefined;
+    const status = req.query.status ? String(req.query.status) : undefined;
+    const priority = req.query.priority ? String(req.query.priority) : undefined;
+    const overdue = req.query.overdue === "true";
+    const data = await assignmentService.listForStudent(caller, { malh, search, status, priority, overdue });
+    sendSuccess(res, data, "Lấy danh sách bài tập thành công");
+  });
 
-  async getAssignmentsByClass(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const data = await assignmentService.getAssignmentsByClass(malh);
-      sendSuccess(res, data, "Lấy danh sách bài tập thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getAssignmentsByClass = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.listByClassForStudent(caller, req.params.malh);
+    sendSuccess(res, data, "Lấy danh sách bài tập theo lớp thành công");
+  });
 
-  async getAssignmentById(req: Request, res: Response): Promise<void> {
-    try {
-      const mabt = Number(req.params.mabt);
-      const data = await assignmentService.getAssignmentById(mabt);
-      if (!data) {
-        sendError(res, 404, "Không tìm thấy bài tập");
-        return;
-      }
-      sendSuccess(res, data, "Lấy chi tiết bài tập thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getAssignmentById = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.getByIdForStudent(caller, req.params.mabt);
+    sendSuccess(res, data, "Lấy chi tiết bài tập thành công");
+  });
 
-  async createAssignment(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh || req.body.malh || req.body.courseId || 1);
-      const { loai, noi_dung, noiDung, deadline, due_date, dueDate, title, tieu_de, description, mo_ta } = req.body;
-      const data = await assignmentService.createAssignment({
-        malh,
-        loai: loai || title || tieu_de || "Bài tập lớn",
-        noiDung: noiDung || noi_dung || description || mo_ta || "",
-        deadline: deadline || due_date || dueDate ? new Date(deadline || due_date || dueDate) : undefined,
-      });
-      sendSuccess(res, data, "Tạo bài tập thành công", 201);
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  createAssignment = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.createForStudent(caller, req.body || {}, req.params.malh);
+    sendSuccess(res, data, "Tạo bài tập thành công", 201);
+  });
 
-  async updateAssignment(req: Request, res: Response): Promise<void> {
-    try {
-      const mabt = Number(req.params.mabt);
-      const { loai, noi_dung, noiDung, deadline, due_date, dueDate, title, tieu_de, description, mo_ta, malh, courseId } = req.body;
-      const updateData: any = {};
-      if (loai !== undefined || title !== undefined || tieu_de !== undefined) {
-        updateData.loai = loai || title || tieu_de;
-      }
-      if (noiDung !== undefined || noi_dung !== undefined || description !== undefined || mo_ta !== undefined) {
-        updateData.noiDung = noiDung || noi_dung || description || mo_ta;
-      }
-      if (deadline !== undefined || due_date !== undefined || dueDate !== undefined) {
-        updateData.deadline = deadline || due_date || dueDate ? new Date(deadline || due_date || dueDate) : null;
-      }
-      if (malh !== undefined || courseId !== undefined) {
-        updateData.malh = Number(malh || courseId);
-      }
-      const data = await assignmentService.updateAssignment(mabt, Object.keys(updateData).length > 0 ? updateData : req.body);
-      if (!data) {
-        sendError(res, 404, "Không tìm thấy bài tập");
-        return;
-      }
-      sendSuccess(res, data, "Cập nhật bài tập thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  updateAssignment = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.updateForStudent(caller, req.params.mabt, req.body || {});
+    sendSuccess(res, data, "Cập nhật bài tập thành công");
+  });
 
-  async deleteAssignment(req: Request, res: Response): Promise<void> {
-    try {
-      const mabt = Number(req.params.mabt);
-      await assignmentService.deleteAssignment(mabt);
-      sendSuccess(res, { mabt }, "Xóa bài tập thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  updateStatus = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.updatePersonalProgress(caller, req.params.mabt, req.body || {}, false);
+    sendSuccess(res, data, "Cập nhật tiến độ bài tập thành công");
+  });
 
-  async toggleStatus(req: Request, res: Response): Promise<void> {
-    try {
-      const mabt = Number(req.params.mabt);
-      const data = await assignmentService.toggleStatus(mabt);
-      if (!data) {
-        sendError(res, 404, "Không tìm thấy bài tập");
-        return;
-      }
-      sendSuccess(res, data, "Cập nhật trạng thái bài tập thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  toggleStatus = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.updatePersonalProgress(caller, req.params.mabt, req.body || {}, true);
+    sendSuccess(res, data, "Cập nhật trạng thái bài tập thành công");
+  });
 
-  async getGroups(req: Request, res: Response): Promise<void> {
-    try {
-      const mabt = Number(req.params.mabt);
-      const data = await assignmentService.getGroups(mabt);
-      sendSuccess(res, data, "Lấy danh sách nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  deleteAssignment = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    await assignmentService.deleteForStudent(caller, req.params.mabt);
+    sendSuccess(res, { mabt: Number(req.params.mabt) }, "Xóa bài tập thành công");
+  });
 
-  async getGroupById(req: Request, res: Response): Promise<void> {
-    try {
-      const manhom = Number(req.params.manhom);
-      const data = await assignmentService.getGroupById(manhom);
-      if (!data) {
-        sendError(res, 404, "Không tìm thấy nhóm");
-        return;
-      }
-      sendSuccess(res, data, "Lấy chi tiết nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getGroups = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.getGroups(caller, req.params.mabt);
+    sendSuccess(res, data, "Lấy danh sách nhóm thành công");
+  });
 
-  async createGroup(req: Request, res: Response): Promise<void> {
-    try {
-      const mabt = Number(req.params.mabt);
-      const data = await assignmentService.createGroup({
-        mabt,
-        deTai: req.body.deTai || req.body.de_tai,
-      });
-      const masv = req.body.masv || (req as any).user?.studentId || (req as any).user?.masv;
-      if (masv && data?.manhom) {
-        await assignmentService.addMember(data.manhom, Number(masv));
-      }
-      const full = await assignmentService.getGroupById(data.manhom);
-      sendSuccess(res, full || data, "Tạo nhóm thành công", 201);
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getGroupById = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.getGroupById(caller, req.params.manhom);
+    sendSuccess(res, data, "Lấy chi tiết nhóm thành công");
+  });
 
-  async updateGroup(req: Request, res: Response): Promise<void> {
-    try {
-      const manhom = Number(req.params.manhom);
-      const data = await assignmentService.updateGroup(manhom, {
-        deTai: req.body.deTai || req.body.de_tai,
-      });
-      if (!data) {
-        sendError(res, 404, "Không tìm thấy nhóm");
-        return;
-      }
-      sendSuccess(res, data, "Cập nhật nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  createGroup = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.createGroup(caller, req.params.mabt, req.body || {});
+    sendSuccess(res, data, "Tạo nhóm thành công", 201);
+  });
 
-  async deleteGroup(req: Request, res: Response): Promise<void> {
-    try {
-      const manhom = Number(req.params.manhom);
-      await assignmentService.deleteGroup(manhom);
-      sendSuccess(res, { manhom }, "Xóa nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  updateGroup = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.updateGroup(caller, req.params.manhom, req.body || {});
+    sendSuccess(res, data, "Cập nhật nhóm thành công");
+  });
 
-  async getGroupMembers(req: Request, res: Response): Promise<void> {
-    try {
-      const manhom = Number(req.params.manhom);
-      const data = await assignmentService.getGroupMembers(manhom);
-      sendSuccess(res, data, "Lấy danh sách thành viên nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  deleteGroup = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    await assignmentService.deleteGroup(caller, req.params.manhom);
+    sendSuccess(res, { manhom: Number(req.params.manhom) }, "Xóa nhóm thành công");
+  });
 
-  async addMember(req: Request, res: Response): Promise<void> {
-    try {
-      const manhom = Number(req.params.manhom);
-      const masv = Number(req.params.masv);
-      await assignmentService.addMember(manhom, masv);
-      sendSuccess(res, { manhom, masv }, "Thêm thành viên vào nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  getGroupMembers = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.getGroupMembers(caller, req.params.manhom);
+    sendSuccess(res, data, "Lấy danh sách thành viên nhóm thành công");
+  });
 
-  async removeMember(req: Request, res: Response): Promise<void> {
-    try {
-      const manhom = Number(req.params.manhom);
-      const masv = Number(req.params.masv);
-      await assignmentService.removeMember(manhom, masv);
-      sendSuccess(res, { manhom, masv }, "Xóa thành viên khỏi nhóm thành công");
-    } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
-    }
-  }
+  addMember = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.addMember(caller, req.params.manhom, req.params.masv);
+    sendSuccess(res, data, "Tham gia nhóm thành công");
+  });
+
+  removeMember = handle(async (req, res) => {
+    const caller = await assignmentService.resolveStudent(req.user!.matk);
+    const data = await assignmentService.removeMember(caller, req.params.manhom, req.params.masv);
+    sendSuccess(res, data, "Rời khỏi nhóm thành công");
+  });
 }
 
 export const assignmentController = new AssignmentController();

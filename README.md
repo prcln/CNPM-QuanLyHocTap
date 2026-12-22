@@ -92,8 +92,12 @@ JWT_REFRESH_SECRET=supersecretrefreshjwtkey67890_cnpm_qlht
 ALLOWED_ORIGINS="http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
 RATE_LIMIT_MAX=300
 RATE_LIMIT_WINDOW_MS=900000
+LOGIN_MAX_FAILURES_PER_ACCOUNT=5
+LOGIN_MAX_FAILURES_PER_IP=30
+TRUST_PROXY=1            # số lớp reverse proxy tin cậy; bỏ trống nếu chạy trực tiếp
+# ALLOW_MEMORY_FALLBACK=true   # chỉ để demo khi không có CSDL
 ```
-> **Cơ chế Circuit Breaker**: Khi CSDL từ xa offline, hệ thống tự động ngắt kết nối và phục vụ các tác vụ đọc qua High-Fidelity Fallback Store trong < 2ms. Đối với các tác vụ ghi (write operations), hệ thống yêu cầu kết nối CSDL và trả về lỗi `503 Service Unavailable` (hoặc `409 Conflict` khi vi phạm ràng buộc) thay vì lưu tạm âm thầm vào bộ nhớ.
+> **Cơ chế Circuit Breaker**: Khi CSDL offline, thao tác đọc có thể dùng dữ liệu mẫu trong bộ nhớ. Thao tác **ghi** trả `503` thay vì báo thành công giả; chỉ khi chạy test (`NODE_ENV=test`) hoặc bật rõ `ALLOW_MEMORY_FALLBACK=true` (chế độ demo, dữ liệu mất khi khởi động lại) thì mới ghi tạm vào bộ nhớ.
 
 #### Chạy Migration & Seed CSDL:
 ```bash

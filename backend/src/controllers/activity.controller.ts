@@ -35,14 +35,10 @@ export class ActivityController {
     }
   }
 
-  async confirmAttendance(req: AuthenticatedRequest, res: Response): Promise<void> {
+  async attend(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const data = await activityService.confirmAttendance(
-        Number(req.params.masv),
-        String(req.params.id),
-        req.user!
-      );
-      sendSuccess(res, data, "Xác nhận tham gia thành công");
+      const data = await activityService.attend(await requireMasv(req), String(req.params.id), req.user!.matk);
+      sendSuccess(res, data, "Đã ghi nhận tham gia hoạt động");
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);
     }

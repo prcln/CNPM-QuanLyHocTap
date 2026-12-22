@@ -14,7 +14,7 @@ export interface ChatHistoryMessage {
 const MAX_TOOL_ROUNDS = 3;
 const MAX_HISTORY_CHARS = 4000;
 
-const ROLE_LABEL: Record<string, string> = { SV: "sinh viên", GV: "giảng viên", AD: "quản trị viên" };
+const ROLE_LABEL: Record<string, string> = { SV: "sinh viên", AD: "quản trị viên" };
 
 const WEBSITE_GUIDE: Record<string, string> = {
   "Tổng quan": "bấm logo; xem nhanh tiến độ, lịch học và deadline",

@@ -16,6 +16,23 @@ export function checkFile(file: { name: string; size: number }): string | null {
   return null
 }
 
+/** Cùng quy tắc với backend: chỉ http/https, không kèm tên đăng nhập, tối đa 2048 ký tự. Trả về lỗi hoặc null. */
+export function checkLink(raw: string): string | null {
+  const text = raw.trim()
+  if (!text) return 'Hãy nhập liên kết'
+  if (text.length > 2048) return 'Liên kết tối đa 2048 ký tự'
+  let url: URL
+  try {
+    url = new URL(text)
+  } catch {
+    return 'Liên kết không hợp lệ'
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    return 'Chỉ chấp nhận liên kết http/https, không kèm tên đăng nhập'
+  }
+  return null
+}
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`

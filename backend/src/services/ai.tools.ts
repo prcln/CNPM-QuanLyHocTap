@@ -1,7 +1,6 @@
 import { activityService } from "./activity.service.js";
 import { assignmentService } from "./assignment.service.js";
 import { gradeService } from "./grade.service.js";
-import { lecturerService } from "./lecturer.service.js";
 import { scheduleService } from "./schedule.service.js";
 import { studentService } from "./student.service.js";
 import type { JwtUserPayload } from "../types/auth.types.js";
@@ -51,27 +50,13 @@ async function requireStudent(user: JwtUserPayload) {
   return profile;
 }
 
-async function requireLecturer(user: JwtUserPayload) {
-  const profile = await lecturerService.getMe(user.matk);
-  if (!profile) throw new Error("Không tìm thấy hồ sơ giảng viên");
-  return profile;
-}
-
 async function getSchedule(user: JwtUserPayload) {
-  let rows;
-  let semesterOf = new Map<number, string>();
-  if (user.role === "SV") {
-    const { masv } = await requireStudent(user);
-    const [schedule, classes] = await Promise.all([
-      scheduleService.getStudentSchedule(masv),
-      studentService.getMyClasses(masv),
-    ]);
-    rows = schedule;
-    semesterOf = new Map(classes.map((c) => [c.malh, c.hocKy]));
-  } else {
-    const { magv } = await requireLecturer(user);
-    rows = await scheduleService.getLecturerSchedule(magv);
-  }
+  const { masv } = await requireStudent(user);
+  const [rows, classes] = await Promise.all([
+    scheduleService.getStudentSchedule(masv),
+    studentService.getMyClasses(masv),
+  ]);
+  const semesterOf = new Map(classes.map((c) => [c.malh, c.hocKy]));
 
   return [...rows]
     .sort((a, b) => a.ngayTrongTuan - b.ngayTrongTuan || a.tietBatDau - b.tietBatDau)
@@ -104,26 +89,18 @@ async function getClasses(user: JwtUserPayload) {
 
 async function getAssignments(user: JwtUserPayload) {
   const { masv } = await requireStudent(user);
-  const [classes, assignments] = await Promise.all([
-    studentService.getMyClasses(masv),
-    assignmentService.getAllAssignments(),
-  ]);
-  const mine = new Set(classes.map((c) => c.malh));
-  const now = Date.now();
+  // Service đã lọc theo lớp của sinh viên và sắp theo hạn nộp
+  const assignments = await assignmentService.listForStudent({ matk: user.matk, masv });
 
-  return assignments
-    .filter((a) => mine.has(Number(a.malh)))
-    .map((a) => ({ item: a, due: a.deadline ? new Date(a.deadline) : null }))
-    .sort((a, b) => (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity))
-    .map(({ item, due }) => ({
-      tieuDe: clip(item.loai),
-      noiDung: clip(item.noiDung),
-      hocPhan: item.tenHocPhan,
-      maLop: item.malop,
-      hanNop: due ? formatDateTime(due) : "Chưa có hạn nộp",
-      quaHan: due ? due.getTime() < now : false,
-      trangThai: item.status === "completed" ? "Đã hoàn thành" : "Chưa hoàn thành",
-    }));
+  return assignments.map((a) => ({
+    tieuDe: clip(a.title),
+    noiDung: clip(a.noiDung),
+    hocPhan: a.tenHocPhan,
+    maLop: a.malop,
+    hanNop: a.deadline ? formatDateTime(new Date(a.deadline)) : "Chưa có hạn nộp",
+    quaHan: a.isOverdue,
+    trangThai: a.status === "completed" ? "Đã hoàn thành" : "Chưa hoàn thành",
+  }));
 }
 
 async function getGrades(user: JwtUserPayload) {
@@ -162,7 +139,6 @@ async function getActivities(user: JwtUserPayload) {
     activityService.getDrlSummary(masv),
   ]);
   return {
-    luuY: "Chức năng ngoại khóa đang phát triển, dữ liệu chỉ mang tính minh họa",
     diemRenLuyen: { hienTai: drl.totalDrl, duKien: drl.projectedDrl },
     hoatDong: activities.map((a) => ({
       ten: clip(a.title),
@@ -175,8 +151,8 @@ async function getActivities(user: JwtUserPayload) {
 
 const TOOLS: Record<string, AiTool> = {
   get_my_schedule: {
-    description: "Thời khóa biểu hằng tuần của người dùng: môn, thứ, tiết, giờ, phòng.",
-    roles: ["SV", "GV"],
+    description: "Thời khóa biểu hằng tuần của sinh viên: môn, thứ, tiết, giờ, phòng.",
+    roles: ["SV"],
     run: getSchedule,
   },
   get_my_classes: {

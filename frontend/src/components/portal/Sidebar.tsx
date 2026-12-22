@@ -25,6 +25,7 @@ export type PortalTab =
   | 'schedule'
   | 'activities'
   | 'ai'
+  | 'admin'
 
 interface SidebarProps {
   activeTab: PortalTab

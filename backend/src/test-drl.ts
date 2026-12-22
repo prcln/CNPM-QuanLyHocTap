@@ -65,12 +65,22 @@ async function run() {
 
     assert.equal((await call("POST", "/activities/act-1/toggle", student)).status, 409, "đã tham gia thì không hủy");
 
-    assert.equal((await call("POST", "/activities/act-2/attendance/20210001", student)).status, 403);
-    assert.equal((await call("POST", "/activities/act-2/attendance/20210001", lecturer)).status, 409, "chưa đăng ký");
+    // Ghi nhận tham gia do chính sinh viên thực hiện; giảng viên/quản trị không có quyền này
+    assert.equal((await call("POST", "/activities/act-2/attend", lecturer)).status, 403);
+    assert.equal((await call("POST", "/activities/act-2/attend", undefined)).status, 401);
+    assert.equal((await call("POST", "/activities/act-2/attend", student)).status, 409, "chưa đăng ký");
+    assert.equal((await call("POST", "/activities/khong-co/attend", student)).status, 404);
     assert.equal((await call("POST", "/activities/act-2/toggle", student)).status, 200);
-    assert.equal((await call("POST", "/activities/act-2/attendance/20210001", lecturer)).status, 200);
+    assert.equal((await call("POST", "/activities/act-2/attend", student)).status, 200);
     const after = (await call("GET", "/activities/drl-summary", student)).body.data;
     assert.equal(after.totalDrl, 15);
+
+    // Chưa tới ngày diễn ra thì chưa ghi nhận được (truyền ngày giả định để không phụ thuộc đồng hồ máy)
+    const { activityService } = await import("./services/activity.service.js");
+    await assert.rejects(
+      () => activityService.attend(20210001, "act-6", 3, new Date("2026-01-01T00:00:00Z")),
+      (e: any) => e.statusCode === 409 && /chưa diễn ra/.test(e.message)
+    );
 
     // Từ chối nghiệp vụ không được làm sập kết nối CSDL
     assert.equal((await call("POST", "/activities/act-2/toggle", student)).status, 409);

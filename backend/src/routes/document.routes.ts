@@ -11,6 +11,8 @@ const fileBody = express.raw({ type: "application/octet-stream", limit: MAX_FILE
 
 router.get("/", documentController.list);
 router.post("/", fileBody, documentController.create);
+// Liên kết gửi JSON, khai báo trước "/:matl"
+router.post("/links", documentController.createLink);
 // Khai báo trước "/:matl" để "folders" không bị hiểu là mã tài liệu
 router.get("/folders", documentController.listFolders);
 router.post("/folders", documentController.createFolder);

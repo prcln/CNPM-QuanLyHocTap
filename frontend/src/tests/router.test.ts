@@ -12,6 +12,7 @@ describe('Simple Router Utility', () => {
     expect(buildRouteUrl('landing')).toBe('#/')
     expect(buildRouteUrl('login')).toBe('#/login')
     expect(buildRouteUrl('register')).toBe('#/register')
+    expect(buildRouteUrl('profile')).toBe('#/profile')
     expect(buildRouteUrl('portal', 'courses')).toBe('#/portal/courses')
     expect(buildRouteUrl('portal', 'grades')).toBe('#/portal/grades')
     expect(buildRouteUrl('portal', 'simulator')).toBe('#/portal/simulator')
@@ -33,6 +34,14 @@ describe('Simple Router Utility', () => {
 
     window.location.hash = '#/register'
     expect(parseRoute()).toEqual({ view: 'register' })
+
+    window.location.hash = '#/profile'
+    expect(parseRoute()).toEqual({ view: 'profile' })
+
+    window.location.hash = ''
+    window.history.replaceState(null, '', '/profile')
+    expect(parseRoute()).toEqual({ view: 'profile' })
+    window.history.replaceState(null, '', '/')
 
     window.location.hash = '#/'
     expect(parseRoute()).toEqual({ view: 'landing' })

@@ -12,6 +12,8 @@ import {
   RefreshCw,
   Sparkles,
   Users,
+  Globe2,
+  PlayCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -21,10 +23,18 @@ import {
   useAssignments,
   useCreateAssignment,
   useUpdateAssignment,
+  useUpdateAssignmentStatus,
   useToggleAssignmentStatus,
   useDeleteAssignment,
 } from '@/hooks/useAssignments'
 import { useCourses } from '@/hooks/useCourses'
+import { useReminderSettings } from '@/hooks/useNotifications'
+import { useDebounce } from '@/hooks/useDebounce'
+import {
+  DEFAULT_TIMEZONE,
+  formatDeadlineInTimezone,
+  getDeadlineBadgeInfo,
+} from '@/lib/deadline.utils'
 import { AssignmentModal } from './AssignmentModal'
 import { AssignmentGroupModal } from './AssignmentGroupModal'
 import type { Assignment, AssignmentPriority, AssignmentStatus } from '@/types/student'
@@ -38,16 +48,22 @@ export function AssignmentList() {
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null)
   const [groupModalAssignment, setGroupModalAssignment] = useState<Assignment | null>(null)
 
+  const debouncedSearch = useDebounce(searchTerm, 300)
+
   const { data: assignments, isLoading, isFetching, error, refetch } = useAssignments({
     classId: selectedCourseId,
     status: statusFilter,
     priority: priorityFilter,
-    search: searchTerm,
+    search: debouncedSearch,
   })
 
   const { data: courses } = useCourses()
+  const { data: reminderSettings } = useReminderSettings()
+  const timezone = reminderSettings?.timezone ?? DEFAULT_TIMEZONE
+
   const createMutation = useCreateAssignment()
   const updateMutation = useUpdateAssignment()
+  const updateStatusMutation = useUpdateAssignmentStatus()
   const toggleMutation = useToggleAssignmentStatus()
   const deleteMutation = useDeleteAssignment()
   const { toast } = useToast()
@@ -66,14 +82,14 @@ export function AssignmentList() {
   const handleDelete = async (id: string, title: string) => {
     const ok = await confirm({
       title: 'Xóa Bài Tập',
-      description: `Bạn có chắc muốn xóa bài tập "${title}"? Thao tác này sẽ xóa vĩnh viễn nhiệm vụ khỏi danh sách theo dõi.`,
+      description: `Bạn có chắc muốn xóa bài tập "${title}"? Thao tác này sẽ xóa nhiệm vụ khỏi lớp học phần.`,
       confirmText: 'Xóa bài tập',
       variant: 'danger',
     })
     if (ok) {
       deleteMutation.mutate(id, {
         onSuccess: () => toast.success(`Đã xóa bài tập "${title}" thành công.`),
-        onError: () => toast.error('Không thể xóa bài tập. Vui lòng thử lại.'),
+        onError: (err) => toast.error(err.message || 'Không thể xóa bài tập. Vui lòng thử lại.'),
       })
     }
   }
@@ -81,8 +97,18 @@ export function AssignmentList() {
   const handleToggle = (id: string) => {
     toggleMutation.mutate(id, {
       onSuccess: () => toast.info('Đã cập nhật trạng thái bài tập.'),
-      onError: () => toast.error('Cập nhật trạng thái thất bại.'),
+      onError: (err) => toast.error(err.message || 'Cập nhật trạng thái thất bại.'),
     })
+  }
+
+  const handleChangeStatus = (id: string, status: AssignmentStatus) => {
+    updateStatusMutation.mutate(
+      { id, status },
+      {
+        onSuccess: () => toast.info('Đã lưu tiến độ cá nhân.'),
+        onError: (err) => toast.error(err.message || 'Cập nhật tiến độ thất bại.'),
+      },
+    )
   }
 
   const handleFormSubmit = (data: Omit<Assignment, 'id' | 'createdAt'>) => {
@@ -94,7 +120,7 @@ export function AssignmentList() {
             setIsModalOpen(false)
             toast.success(`Cập nhật bài tập "${data.title}" thành công.`)
           },
-          onError: () => toast.error('Cập nhật bài tập thất bại.'),
+          onError: (err) => toast.error(err.message || 'Cập nhật bài tập thất bại.'),
         },
       )
     } else {
@@ -103,59 +129,11 @@ export function AssignmentList() {
           setIsModalOpen(false)
           toast.success(`Thêm mới bài tập "${data.title}" thành công.`)
         },
-        onError: () => toast.error('Thêm mới bài tập thất bại.'),
+        onError: (err) => toast.error(err.message || 'Thêm mới bài tập thất bại.'),
       })
     }
   }
 
-  // Format due date badge & countdown
-  const getDueDateInfo = (dueDateStr: string, isCompleted: boolean, referenceTime: number) => {
-    if (isCompleted) {
-      return {
-        label: 'Đã hoàn thành',
-        isUrgent: false,
-        isOverdue: false,
-        colorClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
-      }
-    }
-
-    const due = new Date(dueDateStr).getTime()
-    const diffHours = Math.round((due - referenceTime) / (1000 * 60 * 60))
-    const diffDays = Math.ceil(diffHours / 24)
-
-    if (diffHours < 0) {
-      return {
-        label: `Quá hạn ${Math.abs(diffDays)} ngày`,
-        isUrgent: true,
-        isOverdue: true,
-        colorClass: 'text-destructive bg-destructive/10 border-destructive/30',
-      }
-    }
-    if (diffDays === 0) {
-      return {
-        label: `Hôm nay (còn ${diffHours}h)`,
-        isUrgent: true,
-        isOverdue: false,
-        colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30',
-      }
-    }
-    if (diffDays <= 3) {
-      return {
-        label: `Còn ${diffDays} ngày`,
-        isUrgent: true,
-        isOverdue: false,
-        colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30',
-      }
-    }
-    return {
-      label: `Còn ${diffDays} ngày`,
-      isUrgent: false,
-      isOverdue: false,
-      colorClass: 'text-muted-foreground bg-muted border-border',
-    }
-  }
-
-  const [currentTimestamp] = useState(() => Date.now())
   const courseMap = new Map(courses?.map((c) => [c.id, c]))
 
   return (
@@ -164,8 +142,12 @@ export function AssignmentList() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Bài Tập & Nhiệm Vụ Deadline</h2>
-          <p className="text-sm text-muted-foreground">
-            Theo dõi tiến độ bài tập lớn, đồ án và các hạn nộp học phần
+          <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-2">
+            <span>Theo dõi tiến độ cá nhân, làm bài tập nhóm theo lớp và nhận nhắc hạn tự động</span>
+            <Badge variant="outline" className="font-mono text-[11px] gap-1 py-0">
+              <Globe2 className="h-3 w-3 text-primary" />
+              {timezone}
+            </Badge>
           </p>
         </div>
 
@@ -199,14 +181,14 @@ export function AssignmentList() {
           />
         </div>
 
-        {/* Filter by course */}
+        {/* Filter by class */}
         <div>
           <select
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
             className="w-full h-9 rounded-md border bg-background px-3 text-xs shadow-xs focus:ring-1 focus:ring-ring"
           >
-            <option value="all">Tất cả môn học</option>
+            <option value="all">Tất cả lớp học phần</option>
             {courses?.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.code} - {c.name}
@@ -248,7 +230,7 @@ export function AssignmentList() {
       {error && (
         <ErrorState
           title="Không thể tải danh sách bài tập"
-          message={error.message || 'Lỗi kết nối khi lấy dữ liệu bài tập và nhiệm vụ.'}
+          message={error.message || 'Lỗi kết nối máy chủ khi lấy dữ liệu bài tập và nhiệm vụ.'}
           onRetry={() => refetch()}
           isRetrying={isFetching}
         />
@@ -257,19 +239,22 @@ export function AssignmentList() {
       {/* Loading Skeleton */}
       {isLoading ? (
         <LoadingState type="skeleton" count={4} />
-      ) : (
+      ) : !error ? (
         <div className="space-y-3">
           {assignments?.map((item) => {
             const course = courseMap.get(item.classId)
             const isCompleted = item.status === 'completed'
-            const dueInfo = getDueDateInfo(item.dueDate, isCompleted, currentTimestamp)
+            const isInProgress = item.status === 'in_progress'
+            const dueInfo = getDeadlineBadgeInfo(item.dueDate, item.status)
             const isToggling = toggleMutation.isPending && toggleMutation.variables === item.id
             const isDeleting = deleteMutation.isPending && deleteMutation.variables === item.id
+            const canEditDefinition = item.canEdit !== false
+            const courseCode = course?.code || item.courseCode
 
             return (
               <div
                 key={item.id}
-                className={`group flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border bg-card p-4 transition-all duration-200 hover:shadow-xs ${
+                className={`group flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border bg-card p-4 transition-all duration-200 hover:shadow-xs ${
                   isCompleted ? 'bg-muted/20 opacity-80' : ''
                 } ${isDeleting ? 'opacity-40 pointer-events-none' : ''}`}
                 style={{
@@ -277,22 +262,24 @@ export function AssignmentList() {
                 }}
               >
                 {/* Left: Checkbox + Content */}
-                <div className="flex items-start gap-3 flex-1">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
                   <button
                     type="button"
                     onClick={() => handleToggle(item.id)}
                     disabled={isToggling}
-                    className="mt-0.5 rounded-full p-0.5 text-muted-foreground hover:text-primary transition-colors shrink-0"
+                    className="mt-0.5 rounded-full p-0.5 text-muted-foreground hover:text-primary transition-colors shrink-0 cursor-pointer"
                     title={isCompleted ? 'Đánh dấu chưa hoàn thành' : 'Đánh dấu hoàn thành'}
                   >
                     {isCompleted ? (
                       <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                    ) : isInProgress ? (
+                      <PlayCircle className="h-5 w-5 text-sky-500" />
                     ) : (
                       <Circle className="h-5 w-5 text-muted-foreground hover:border-primary" />
                     )}
                   </button>
 
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`text-sm font-semibold transition-all ${
@@ -302,14 +289,13 @@ export function AssignmentList() {
                         {item.title}
                       </span>
 
-                      {/* Course badge */}
-                      {course && (
+                      {courseCode && (
                         <Badge variant="outline" className="text-xs font-mono py-0 px-2">
-                          {course.code}
+                          {courseCode}
+                          {(course?.classCode || item.classCode) ? ` • ${course?.classCode || item.classCode}` : ''}
                         </Badge>
                       )}
 
-                      {/* Priority badge */}
                       <Badge
                         variant="outline"
                         className={`text-xs py-0 px-2 ${
@@ -336,8 +322,20 @@ export function AssignmentList() {
                   </div>
                 </div>
 
-                {/* Right: Deadline info & Actions */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0">
+                {/* Right: Personal Status + Timezone Deadline + Actions */}
+                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0">
+                  {/* Personal progress selector (pending / in_progress / completed) */}
+                  <select
+                    aria-label={`Trạng thái của ${item.title}`}
+                    value={item.status}
+                    onChange={(e) => handleChangeStatus(item.id, e.target.value as AssignmentStatus)}
+                    className="h-8 rounded-lg border bg-background px-2 text-xs font-medium shadow-2xs cursor-pointer"
+                  >
+                    <option value="pending">Chưa làm</option>
+                    <option value="in_progress">Đang làm</option>
+                    <option value="completed">Đã xong</option>
+                  </select>
+
                   <div className="flex items-center gap-2">
                     <div
                       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium ${dueInfo.colorClass}`}
@@ -348,7 +346,7 @@ export function AssignmentList() {
                         <Calendar className="h-3 w-3" />
                       )}
                       <span>
-                        {new Date(item.dueDate).toLocaleDateString('vi-VN')} ({dueInfo.label})
+                        {item.dueDate ? `${formatDeadlineInTimezone(item.dueDate, timezone)} (${dueInfo.label})` : dueInfo.label}
                       </span>
                     </div>
 
@@ -369,24 +367,28 @@ export function AssignmentList() {
                     >
                       <Users className="h-3.5 w-3.5" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      onClick={() => handleOpenEdit(item)}
-                      title="Chỉnh sửa nhiệm vụ"
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => handleDelete(item.id, item.title)}
-                      title="Xóa bài tập"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {canEditDefinition && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          onClick={() => handleOpenEdit(item)}
+                          title="Chỉnh sửa nhiệm vụ"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDelete(item.id, item.title)}
+                          title="Xóa bài tập"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -403,7 +405,7 @@ export function AssignmentList() {
             />
           )}
         </div>
-      )}
+      ) : null}
 
       {/* Assignment Modal */}
       <AssignmentModal

@@ -19,6 +19,17 @@ export const useDrlSummary = () => {
   })
 }
 
+export const useAttendActivity = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => studentApi.activities.attend(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: studentQueryKeys.activities.all })
+    },
+  })
+}
+
 export const useToggleActivityRegistration = () => {
   const queryClient = useQueryClient()
 

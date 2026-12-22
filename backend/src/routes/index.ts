@@ -2,7 +2,6 @@ import { Router } from "express";
 import authRoutes from "./auth.routes.js";
 import accountRoutes from "./account.routes.js";
 import studentRoutes from "./student.routes.js";
-import lecturerRoutes from "./lecturer.routes.js";
 import courseRoutes from "./course.routes.js";
 import classRoutes from "./class.routes.js";
 import scheduleRoutes from "./schedule.routes.js";
@@ -13,6 +12,9 @@ import activityRoutes from "./activity.routes.js";
 import documentRoutes from "./document.routes.js";
 import aiRoutes from "./ai.routes.js";
 
+import semesterRoutes from "./semester.routes.js";
+import notificationRoutes from "./notification.routes.js";
+
 const apiV1Router = Router();
 
 // 1. Module Tài khoản
@@ -21,9 +23,6 @@ apiV1Router.use("/accounts", accountRoutes);
 
 // 2. Module Sinh viên
 apiV1Router.use("/students", studentRoutes);
-
-// 3. Module Giảng viên
-apiV1Router.use("/lecturers", lecturerRoutes);
 
 // 4. Module Học phần
 apiV1Router.use("/courses", courseRoutes);
@@ -45,7 +44,12 @@ apiV1Router.use("/activities", activityRoutes);
 // 9. Module Tài liệu học tập
 apiV1Router.use("/documents", documentRoutes);
 
-// 10. Module Trợ lý học tập AI
+// 12. Module Trợ lý học tập AI
 apiV1Router.use("/ai", aiRoutes);
+// 10. Mốc ngày học kỳ cho thời khóa biểu
+apiV1Router.use("/semesters", semesterRoutes);
+
+// 11. Hộp thư thông báo & Cấu hình nhắc hạn / múi giờ (FR-09, FR-10)
+apiV1Router.use("/notifications", notificationRoutes);
 
 export default apiV1Router;

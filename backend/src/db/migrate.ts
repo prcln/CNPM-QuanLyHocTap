@@ -6,10 +6,12 @@ export async function runMigrations() {
   try {
     console.log("=== Running ERD Database Migrations ===");
     // G2: Luôn dùng path.resolve(__dirname, ...) thay vì process.cwd()
-    const dir = path.resolve(__dirname, "./migrations");
+    const localDir = path.resolve(__dirname, "./migrations");
+    const srcFallbackDir = path.resolve(__dirname, "../../src/db/migrations");
+    const dir = fs.existsSync(localDir) ? localDir : srcFallbackDir;
 
     if (!fs.existsSync(dir)) {
-      throw new Error(`Migration directory not found at: ${dir}`);
+      throw new Error(`Migration directory not found at: ${localDir}`);
     }
 
     // Mọi file đều dùng IF NOT EXISTS nên chạy lại an toàn

@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Download, Eye, FileText, History, Pencil, Search, Trash2, Upload } from 'lucide-react'
+import { Download, ExternalLink, Eye, FileText, History, Link2, Pencil, Search, Trash2, Upload } from 'lucide-react'
 import { documentApi, type StudyDocument } from '@/api/documentApi'
 import { apiClient } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -68,7 +68,9 @@ export function DocumentList() {
   const removeDocument = async (doc: StudyDocument) => {
     const ok = await confirm({
       title: 'Xóa tài liệu',
-      description: `Xóa "${doc.ten}" cùng ${doc.versions.length} phiên bản khỏi danh sách của bạn?`,
+      description: doc.lienKet
+        ? `Xóa liên kết "${doc.ten}" khỏi danh sách của bạn?`
+        : `Xóa "${doc.ten}" cùng ${doc.versions.length} phiên bản khỏi danh sách của bạn?`,
       confirmText: 'Xóa',
       variant: 'danger',
     })
@@ -88,11 +90,11 @@ export function DocumentList() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Tài liệu học tập</h1>
-          <p className="text-sm text-muted-foreground">Chỉ mình bạn xem và tải được các tài liệu này.</p>
+          <p className="text-sm text-muted-foreground">Tệp hoặc liên kết học tập, chỉ mình bạn xem được.</p>
         </div>
         <Button onClick={() => setEditing(null)} className="gap-1.5">
           <Upload className="h-4 w-4" />
-          Tải lên
+          Thêm tài liệu
         </Button>
       </div>
 
@@ -110,7 +112,7 @@ export function DocumentList() {
           <Input
             type="search"
             aria-label="Tìm tài liệu"
-            placeholder="Tìm theo tên, mô tả hoặc tên file"
+            placeholder="Tìm theo tên, mô tả, tên file hoặc liên kết"
             className="pl-8"
             onChange={(e) => onSearch(e.target.value)}
           />
@@ -141,7 +143,7 @@ export function DocumentList() {
             isFiltered ? 'Không tìm thấy tài liệu phù hợp' : folder ? 'Thư mục này đang trống' : 'Bạn chưa có tài liệu nào'
           }
           description={
-            isFiltered ? 'Thử từ khóa khác hoặc bỏ bộ lọc lớp.' : 'Tải lên giáo trình, slide hoặc ghi chú của bạn.'
+            isFiltered ? 'Thử từ khóa khác hoặc bỏ bộ lọc lớp.' : 'Tải lên hoặc lưu liên kết giáo trình, slide, ghi chú của bạn.'
           }
         />
       ) : (
@@ -149,47 +151,67 @@ export function DocumentList() {
           {documents.map((doc) => (
             <li key={doc.matl} className="space-y-2 p-3 sm:px-4">
               <div className="flex flex-wrap items-center gap-3">
-                <FileText className="h-5 w-5 shrink-0 text-primary" />
+                {doc.lienKet ? (
+                  <Link2 className="h-5 w-5 shrink-0 text-primary" />
+                ) : (
+                  <FileText className="h-5 w-5 shrink-0 text-primary" />
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{doc.ten}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[!folder && folders.find((f) => f.matm === doc.matm)?.ten, classCode(doc.malh), doc.latest.tenFile, formatSize(doc.latest.kichThuoc), formatDate(doc.updatedAt)]
+                    {[!folder && folders.find((f) => f.matm === doc.matm)?.ten, classCode(doc.malh), ...(doc.latest ? [doc.latest.tenFile, formatSize(doc.latest.kichThuoc)] : [doc.lienKet]), formatDate(doc.updatedAt)]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
                   {doc.moTa && <p className="truncate text-xs text-muted-foreground">{doc.moTa}</p>}
                 </div>
                 <div className="flex items-center gap-1">
-                  {previewType(doc.latest.tenFile) && (
+                  {doc.lienKet && (
+                    <Button variant="ghost" size="icon" asChild title="Mở liên kết">
+                      <a
+                        href={doc.lienKet}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Mở liên kết ${doc.ten}`}
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    </Button>
+                  )}
+                  {doc.latest && previewType(doc.latest.tenFile) && (
                     <Button
                       variant="ghost"
                       size="icon"
                       aria-label={`Xem trước ${doc.ten}`}
                       title="Xem trước"
-                      onClick={() => setPreview({ matl: doc.matl, ten: doc.ten, version: doc.latest })}
+                      onClick={() => setPreview({ matl: doc.matl, ten: doc.ten, version: doc.latest! })}
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Tải xuống ${doc.ten}`}
-                    title="Tải xuống"
-                    onClick={() => download(doc.matl, doc.latest.soPhienBan, doc.latest.tenFile)}
-                  >
-                    <Download className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1"
-                    aria-expanded={historyOf === doc.matl}
-                    title="Lịch sử phiên bản"
-                    onClick={() => setHistoryOf(historyOf === doc.matl ? null : doc.matl)}
-                  >
-                    <History className="h-4 w-4" />v{doc.latest.soPhienBan}
-                  </Button>
+                  {doc.latest && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Tải xuống ${doc.ten}`}
+                        title="Tải xuống"
+                        onClick={() => download(doc.matl, doc.latest!.soPhienBan, doc.latest!.tenFile)}
+                      >
+                        <Download className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1"
+                        aria-expanded={historyOf === doc.matl}
+                        title="Lịch sử phiên bản"
+                        onClick={() => setHistoryOf(historyOf === doc.matl ? null : doc.matl)}
+                      >
+                        <History className="h-4 w-4" />v{doc.latest.soPhienBan}
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
@@ -211,7 +233,7 @@ export function DocumentList() {
                 </div>
               </div>
 
-              {historyOf === doc.matl && (
+              {doc.latest && historyOf === doc.matl && (
                 <div className="space-y-1 rounded-xl bg-muted/50 p-3 text-xs">
                   {doc.versions.map((v) => (
                     <div key={v.soPhienBan} className="flex items-center justify-between gap-2">

@@ -15,7 +15,10 @@ export interface StudyDocument {
   malh: number | null
   matm: number | null
   updatedAt: string
-  latest: DocumentVersion
+  /** URL khi tài liệu là liên kết; null khi là tệp tải lên */
+  lienKet: string | null
+  /** Không có với tài liệu dạng liên kết */
+  latest?: DocumentVersion
   /** Mới nhất đứng đầu */
   versions: DocumentVersion[]
 }
@@ -25,6 +28,10 @@ export interface DocumentInput {
   moTa: string
   malh: number | null
   matm: number | null
+}
+
+export interface LinkInput extends DocumentInput {
+  lienKet: string
 }
 
 export interface DocumentFolder {
@@ -120,7 +127,7 @@ export const documentApi = {
       (d) =>
         (!classId || String(d.malh) === classId) &&
         (!folder || String(d.matm ?? 'none') === folder) &&
-        [d.ten, d.moTa, d.latest.tenFile].some((v) => v.toLowerCase().includes(keyword))
+        [d.ten, d.moTa, d.latest?.tenFile ?? '', d.lienKet ?? ''].some((v) => v.toLowerCase().includes(keyword))
     )
   },
 
@@ -139,9 +146,27 @@ export const documentApi = {
         matl,
         ...input,
         ten: input.ten || file.name.replace(/\.[^.]+$/, ''),
+        lienKet: null,
         updatedAt: version.createdAt,
         latest: version,
         versions: [version],
+      },
+      ...mockDocs,
+    ]
+  },
+
+  createLink: async (input: LinkInput) => {
+    if (isBackend()) {
+      await apiClient.request('/documents/links', { method: 'POST', body: JSON.stringify(input) })
+      return
+    }
+    mockDocs = [
+      {
+        ...input,
+        matl: ++mockId,
+        ten: input.ten || new URL(input.lienKet).hostname,
+        updatedAt: new Date().toISOString(),
+        versions: [],
       },
       ...mockDocs,
     ]
@@ -153,12 +178,12 @@ export const documentApi = {
       return
     }
     mockChange(matl, (d) => {
-      const version = mockVersion(matl, d.latest.soPhienBan + 1, file)
+      const version = mockVersion(matl, (d.latest?.soPhienBan ?? 0) + 1, file)
       return { latest: version, versions: [version, ...d.versions] }
     })
   },
 
-  update: async (matl: number, input: DocumentInput) => {
+  update: async (matl: number, input: DocumentInput & { lienKet?: string }) => {
     if (isBackend()) {
       await apiClient.request(`/documents/${matl}`, { method: 'PATCH', body: JSON.stringify(input) })
       return

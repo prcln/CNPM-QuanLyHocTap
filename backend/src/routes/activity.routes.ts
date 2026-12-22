@@ -16,9 +16,7 @@ router.delete("/:id", authenticateToken, requireRole("GV", "AD"), (req, res) => 
 router.post("/:id/toggle", authenticateToken, requireRole("SV"), (req, res) => activityController.toggleRegister(req, res));
 router.post("/:id/register", authenticateToken, requireRole("SV"), (req, res) => activityController.toggleRegister(req, res));
 
-// Xác nhận sinh viên đã tham gia (chỉ người phụ trách hoặc quản trị viên)
-router.post("/:id/attendance/:masv", authenticateToken, requireRole("GV", "AD"), (req, res) =>
-  activityController.confirmAttendance(req, res)
-);
+// Sinh viên tự ghi nhận đã tham gia (chỉ khi đó mới được tính điểm), sau ngày hoạt động diễn ra
+router.post("/:id/attend", authenticateToken, requireRole("SV"), (req, res) => activityController.attend(req, res));
 
 export default router;

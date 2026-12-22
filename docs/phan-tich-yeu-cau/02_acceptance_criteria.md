@@ -4,7 +4,7 @@
 
 **Quy ước trạng thái story:** *Đã có* = mọi tiêu chí đều được code đáp ứng; *Một phần* = chỉ đáp ứng một số tiêu chí; *Thiếu* = chưa tiêu chí nào được đáp ứng.
 
-Tổng 92 tiêu chí; code đáp ứng 43, chưa đáp ứng 49. Cột *Code đáp ứng* là kết quả đọc code, **không phải kết quả kiểm thử**; cột *Kết quả kiểm thử* để nhóm điền.
+Tổng 92 tiêu chí; code đáp ứng 45, chưa đáp ứng 47. Cột *Code đáp ứng* là kết quả đọc code, **không phải kết quả kiểm thử**; cột *Kết quả kiểm thử* để nhóm điền.
 
 Phần trong ngoặc ở cột Then mô tả hành vi hiện tại khi khác với kỳ vọng.
 
@@ -330,7 +330,7 @@ Bằng chứng trong code: `class.routes.ts`, `/students/me/classes/:malh`
 | AC-US26-02 | sinh viên | gọi API đăng ký hoặc hủy lớp | danh sách lớp của sinh viên thay đổi | Có | Chưa kiểm thử |
 | AC-US26-03 | người dùng trên web | muốn đăng ký hoặc quản lý lớp | có giao diện tương ứng | **Chưa** | Chưa kiểm thử |
 
-## US27 – Xem thời khóa biểu (Một phần)
+## US27 – Xem thời khóa biểu (Đã có)
 
 EP07 · F13 · Ngoài FR · UC018
 
@@ -340,5 +340,5 @@ Bằng chứng trong code: `ScheduleView.tsx`, `schedule.routes.ts`, `/students/
 |---|---|---|---|---|---|
 | AC-US27-01 | người dùng mở thời khóa biểu | chọn ngày | thấy lớp theo thứ, deadline và hoạt động trong ngày | Có | Chưa kiểm thử |
 | AC-US27-02 | sinh viên gọi API lịch của mình | hệ thống xử lý | trả lịch các lớp của sinh viên | Có | Chưa kiểm thử |
-| AC-US27-03 | sinh viên đã đăng ký lớp có lịch trong CSDL | mở thời khóa biểu trên web | lịch hiển thị đúng dữ liệu `lich_hoc` | **Chưa** | Chưa kiểm thử |
-| AC-US27-04 | người dùng mở lịch | lần đầu | lịch mở ở ngày hiện tại (hiện cố định tháng 9/2026) | **Chưa** | Chưa kiểm thử |
+| AC-US27-03 | sinh viên đã đăng ký lớp có lịch trong CSDL | mở thời khóa biểu trên web | lịch hiển thị đúng dữ liệu `lich_hoc` | Có | Chưa kiểm thử |
+| AC-US27-04 | người dùng mở lịch | lần đầu | lịch mở ở ngày hiện tại | Có | Chưa kiểm thử |
