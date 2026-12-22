@@ -43,7 +43,6 @@ function CourseModalForm({
   const [code, setCode] = useState(initialData?.code ?? '')
   const [name, setName] = useState(initialData?.name ?? '')
   const [departmentCode, setDepartmentCode] = useState(initialData?.departmentCode || 'Trường CNTT & TT')
-  const [instructor, setInstructor] = useState(initialData?.instructor ?? '')
   const [credits, setCredits] = useState<number>(initialData?.credits ?? 3)
   const [tuitionCredits, setTuitionCredits] = useState<number>(
     initialData?.tuitionCredits ?? initialData?.credits ?? 3,
@@ -79,7 +78,6 @@ function CourseModalForm({
       code: code.trim().toUpperCase(),
       name: name.trim(),
       departmentCode: departmentCode.trim() || 'Trường CNTT & TT',
-      instructor: instructor.trim() || departmentCode.trim() || 'Bộ môn phân công',
       credits: Number(credits) || 3,
       tuitionCredits: Number(tuitionCredits) || Number(credits) || 3,
       trongSoQt: Math.round(normalizedWeight * 100) / 100,
@@ -147,22 +145,14 @@ function CourseModalForm({
             </div>
           </div>
 
-          {/* Khoa/Viện quản lý (truong) & Giảng viên phụ trách */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Khoa/Viện quản lý (truong) */}
+          <div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-muted-foreground">Khoa / Viện quản lý</label>
               <Input
                 placeholder="VD: Trường CNTT & TT"
                 value={departmentCode}
                 onChange={(e) => setDepartmentCode(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Giảng viên phụ trách</label>
-              <Input
-                placeholder="VD: TS. Nguyễn Thu Hường"
-                value={instructor}
-                onChange={(e) => setInstructor(e.target.value)}
               />
             </div>
           </div>

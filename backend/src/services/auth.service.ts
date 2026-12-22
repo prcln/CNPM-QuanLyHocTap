@@ -16,6 +16,7 @@ import { refreshTokenRepository, RefreshTokenRecord } from "../repositories/refr
 import { studentRepository } from "../repositories/student.repository.js";
 import { AppError } from "../utils/response.utils.js";
 import { createAccountWithProfile } from "../repositories/registration.repository.js";
+import { ROLES } from "../utils/profile-input.js";
 
 export interface RegisterInput {
   username: string;
@@ -148,6 +149,10 @@ export class AuthService {
   }
 
   private async issueSession(user: AccountData, clientMeta: AuthClientMeta) {
+    // Tài khoản cũ có vai trò đã bỏ (vd GV) không được cấp phiên mới
+    if (!(ROLES as readonly string[]).includes(user.role.trim())) {
+      throw new AppError("Vai trò của tài khoản này không còn được hỗ trợ", 403);
+    }
     const payload: JwtUserPayload = { matk: user.matk, username: user.username, role: user.role };
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);

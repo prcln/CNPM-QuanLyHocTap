@@ -140,7 +140,6 @@ export const mockDb = {
         (c) =>
           c.code.toLowerCase().includes(q) ||
           c.name.toLowerCase().includes(q) ||
-          c.instructor.toLowerCase().includes(q) ||
           c.schedule.room.toLowerCase().includes(q),
       )
     }

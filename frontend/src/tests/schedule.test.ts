@@ -7,7 +7,7 @@ const semester = { hocKy: '20261', ngayBatDau: '2026-09-07', soTuan: 20 }
 const session = (over: Partial<ScheduleSession>): ScheduleSession => ({
   malichhoc: 1, malh: 1, ngayTrongTuan: 2, tietBatDau: 1, tietKetThuc: 3, gioBatDau: '06:45', gioKetThuc: '09:10',
   diaDiem: 'D3', phongHoc: 'D3-201', tuanHoc: [], malop: '145678', mahp: 'IT3040', tenHocPhan: 'KTPM',
-  loai: 'LT', hocKy: '20261', giangVien: [], ...over,
+  loai: 'LT', hocKy: '20261', ...over,
 })
 
 describe('schedule', () => {

@@ -28,7 +28,6 @@ async function run() {
     (await call("POST", "/auth/login", undefined, { username, password })).token as string;
 
   const sv = await login("sv_20210001", "123456");
-  const gv = await login("gv_huong", "123456");
   const ad = await login("admin", "admin123");
   const classes = (list: any[]) => [...new Set(list.map((s) => s.malh))].sort();
   const expect = async (label: string, status: number, ...args: Parameters<typeof call>) => {
@@ -42,11 +41,8 @@ async function run() {
   const mine = await call("GET", "/students/me/schedule", sv);
   check(String(classes(mine.data)) === "1,2,3", "SV chỉ thấy lớp đang học", classes(mine.data));
   check(mine.data[0].gioBatDau === "06:45" && mine.data[0].gioKetThuc === "09:10", "Đổi tiết ra giờ");
-  const teaching = await call("GET", "/schedules", gv);
-  check(String(classes(teaching.data)) === "1,2,4", "GV chỉ thấy lớp phụ trách", classes(teaching.data));
   check(String(classes((await call("GET", "/schedules", sv)).data)) === "1,2,3", "/schedules cũng giới hạn theo quyền");
   await expect("SV không xem được lịch lớp khác", 404, "GET", "/schedules/4", sv);
-  await expect("GV không xem được lịch của sinh viên", 403, "GET", "/students/20210001/schedule", gv);
   await expect("SV không xem được lịch của sinh viên khác", 403, "GET", "/students/20210002/schedule", sv);
   await expect("AD xem được lịch của sinh viên", 200, "GET", "/students/20210001/schedule", ad);
   await expect("SV không tạo được lịch", 403, "POST", "/classes/3/schedule", sv, {});
@@ -73,8 +69,6 @@ async function run() {
   console.log("--- Trùng lịch ---");
   await expect("Trùng phòng", 409, "POST", "/classes/3/schedule", ad,
     slot({ ngayTrongTuan: 5, tietBatDau: 2, tietKetThuc: 4, diaDiem: "TC", phongHoc: "tc-101" }));
-  const lec = await expect("Trùng giảng viên", 409, "POST", "/classes/4/schedule", ad, slot({ ngayTrongTuan: 3, tietBatDau: 8, tietKetThuc: 8 }));
-  check(lec.message.includes("giảng viên"), "Báo đúng lý do giảng viên", lec.message);
   const stu = await expect("Trùng lịch sinh viên", 409, "POST", "/classes/3/schedule", ad, slot({ ngayTrongTuan: 3, tietBatDau: 9, tietKetThuc: 10 }));
   check(stu.message.includes("sinh viên"), "Báo đúng lý do sinh viên", stu.message);
   await expect("Trùng trong cùng lớp", 409, "POST", "/classes/1/schedule", ad, slot({ ngayTrongTuan: 2, tietBatDau: 3, tietKetThuc: 4 }));
@@ -89,12 +83,11 @@ async function run() {
   await expect("Mọi tuần đụng lịch theo tuần", 409, "PUT", `/schedules/${second.data.malichhoc}`, ad, { tuanHoc: [] });
   await expect("Sửa một phần, không tự trùng với chính nó", 200, "PUT", `/schedule/${second.data.malichhoc}`, ad, { phongHoc: "D9-102" });
 
-  console.log("--- Đăng ký và phân công ---");
+  console.log("--- Đăng ký ---");
   const wed = await expect("Thêm buổi lớp 4 vào thứ 4", 201, "POST", "/classes/4/schedule", ad,
     slot({ ngayTrongTuan: 4, tietBatDau: 5, tietKetThuc: 6, phongHoc: "D9-201" }));
   const join = await expect("Không đăng ký được lớp trùng lịch", 409, "POST", "/students/me/classes/4", sv);
   check(join.message.includes("Trùng lịch"), "Báo lý do trùng lịch", join.message);
-  await expect("Không phân công giảng viên bị trùng", 409, "POST", "/classes/3/lecturers/82", ad);
   await expect("Xóa buổi gây trùng", 200, "DELETE", `/schedules/${wed.data.malichhoc}`, ad);
   await expect("Xóa buổi không tồn tại", 404, "DELETE", `/schedules/${wed.data.malichhoc}`, ad);
 

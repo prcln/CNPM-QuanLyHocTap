@@ -49,6 +49,7 @@ const PORTAL_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean 
   { id: 'grades', label: 'Bảng điểm' },
   { id: 'schedule', label: 'Thời khóa biểu' },
   { id: 'activities', label: 'Ngoại khóa' },
+  { id: 'ai', label: 'Trợ lý AI' },
 ]
 
 // Quản trị viên chỉ quản lý người dùng (UC005)
@@ -165,8 +166,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     switch (role) {
       case 'AD':
         return { label: 'Quản trị', color: 'text-amber-600 dark:text-amber-400' }
-      case 'GV':
-        return { label: 'Giảng viên', color: 'text-emerald-600 dark:text-emerald-400' }
       case 'SV':
       default:
         return { label: 'Sinh viên', color: 'text-sky-600 dark:text-sky-400' }
@@ -201,8 +200,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     return activeTab === itemId
   }
 
-  const getDesktopItemClass = (isActive: boolean) =>
-    `relative inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-xs uppercase tracking-[0.07em] transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+  const getDesktopItemClass = (isActive: boolean, padding = 'px-3.5') =>
+    `relative inline-flex items-center justify-center ${padding} py-1.5 rounded-full text-xs uppercase tracking-[0.07em] transition-colors duration-150 whitespace-nowrap cursor-pointer ${
       isActive
         ? 'font-bold text-primary bg-primary/10 dark:bg-primary/15'
         : 'font-semibold text-muted-foreground hover:text-foreground hover:bg-accent/60'
@@ -298,7 +297,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {(activeView === 'portal' || activeView === 'profile') && isAuthenticated && (
-          <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-2xl mx-auto px-2">
+          <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-3xl mx-auto px-2">
             {portalItems.map((item) => {
               const isActive = isPortalItemActive(item.id)
               return (
@@ -306,7 +305,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={getDesktopItemClass(isActive)}
+                  className={getDesktopItemClass(isActive, 'px-2')}
                 >
                   {renderStableLabel(item.label)}
                   {item.inDevelopment && <span className="ml-1"><InDevelopmentBadge /></span>}
@@ -376,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <p className="text-[10px] text-muted-foreground leading-none mt-0.5">
                       <span className={`font-semibold ${roleInfo.color}`}>{roleInfo.label}</span>
                       {' • '}
-                      <span>{user.studentId || user.lecturerId || user.username}</span>
+                      <span>{user.studentId || user.username}</span>
                     </p>
                   </div>
                   <ChevronDown
@@ -397,7 +396,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
                         <span className={`font-semibold ${roleInfo.color}`}>{roleInfo.label}</span>
                         {' • '}
-                        <span>{user.studentId || user.lecturerId || user.username}</span>
+                        <span>{user.studentId || user.username}</span>
                       </p>
                     </div>
 

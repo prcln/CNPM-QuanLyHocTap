@@ -127,7 +127,7 @@ function GradeForm({
             </div>
             <h2 className="text-xl font-bold text-foreground leading-tight">{course.name}</h2>
             <p className="text-xs text-muted-foreground flex items-center gap-2">
-              <span>Đơn vị: {course.departmentCode || course.instructor}</span>
+              <span>Đơn vị: {course.departmentCode || 'Trường CNTT&TT'}</span>
               <span>•</span>
               <span>Học kỳ: {course.semester}</span>
             </p>

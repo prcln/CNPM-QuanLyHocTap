@@ -13,6 +13,7 @@ import { GradeTracker } from '@/components/grades/GradeTracker'
 import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
+import { AIChatbot } from '@/components/ai/AIChatbot'
 import { ProfileSetting } from '@/components/profile/ProfileSetting'
 import { AdminUsers } from '@/components/admin/AdminUsers'
 import { useAuth } from '@/context/AuthContext'
@@ -243,6 +244,7 @@ export default function App() {
                 <ScheduleView onNavigateActivities={() => handleSelectTab('activities')} />
               )}
               {user?.role !== 'AD' && activeTab === 'activities' && <ExtracurricularView />}
+              {user?.role !== 'AD' && activeTab === 'ai' && <AIChatbot key={user?.username} />}
             </div>
           </main>
 

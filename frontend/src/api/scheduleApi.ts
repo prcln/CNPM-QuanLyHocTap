@@ -54,16 +54,15 @@ const mockSessions = async (): Promise<ScheduleSession[]> => {
       tenHocPhan: c.name,
       loai: c.classType ?? null,
       hocKy: c.semester,
-      giangVien: [c.instructor],
     }
   })
 }
 
 export const scheduleApi = {
-  /** SV: lớp đang học; GV: lớp phụ trách; AD: toàn bộ. */
+  /** SV: lớp đang học; AD: toàn bộ. */
   getSchedule: async (role: UserRole | undefined): Promise<ScheduleSession[]> => {
     if (!isBackend()) return mockSessions()
-    const path = role === 'AD' ? '/schedules' : role === 'GV' ? '/lecturers/me/schedule' : '/students/me/schedule'
+    const path = role === 'AD' ? '/schedules' : '/students/me/schedule'
     return getData<ScheduleSession[]>(path)
   },
 

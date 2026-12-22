@@ -10,6 +10,7 @@ import groupRoutes from "./group.routes.js";
 import activityRoutes from "./activity.routes.js";
 
 import documentRoutes from "./document.routes.js";
+import aiRoutes from "./ai.routes.js";
 
 import semesterRoutes from "./semester.routes.js";
 import notificationRoutes from "./notification.routes.js";
@@ -26,7 +27,7 @@ apiV1Router.use("/students", studentRoutes);
 // 4. Module Học phần
 apiV1Router.use("/courses", courseRoutes);
 
-// 5. Module Lớp học (Bao gồm điểm lớp, sinh viên lớp, giảng viên lớp, lịch học lớp, bài tập lớp)
+// 5. Module Lớp học (Bao gồm điểm lớp, sinh viên lớp, lịch học lớp, bài tập lớp)
 apiV1Router.use("/classes", classRoutes);
 
 // 6. Module Lịch học
@@ -43,6 +44,8 @@ apiV1Router.use("/activities", activityRoutes);
 // 9. Module Tài liệu học tập
 apiV1Router.use("/documents", documentRoutes);
 
+// 12. Module Trợ lý học tập AI
+apiV1Router.use("/ai", aiRoutes);
 // 10. Mốc ngày học kỳ cho thời khóa biểu
 apiV1Router.use("/semesters", semesterRoutes);
 

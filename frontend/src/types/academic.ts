@@ -12,7 +12,6 @@ export interface ApiClassDto {
   malhLt?: number | null
   tenHocPhan?: string | null
   tinChi?: number | null
-  giangVien?: string[]
 }
 
 export interface ApiClassScheduleDto {

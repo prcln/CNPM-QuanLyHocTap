@@ -458,10 +458,6 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                                   {s.malop} {classTypeLabel(s.loai) && `(${classTypeLabel(s.loai)})`}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-foreground">Giảng viên:</span>
-                                <span className="font-medium">{s.giangVien.join(', ') || 'Chưa phân công'}</span>
-                              </div>
                             </div>
                           </div>
                         </div>
@@ -569,13 +565,12 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                       <th className="py-3 px-4">Tiết / Giờ</th>
                       <th className="py-3 px-4">Phòng Học</th>
                       <th className="py-3 px-4">Tuần</th>
-                      <th className="py-3 px-4">Giảng Viên</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
                     {listSessions.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-8 px-4 text-center text-muted-foreground">
+                        <td colSpan={6} className="py-8 px-4 text-center text-muted-foreground">
                           Chưa có lịch học trong học kỳ này
                         </td>
                       </tr>
@@ -603,9 +598,6 @@ export function ScheduleView({ onNavigateActivities }: ScheduleViewProps) {
                           </span>
                         </td>
                         <td className="py-3 px-4">{formatWeeks(s.tuanHoc)}</td>
-                        <td className="py-3 px-4 text-blue-600 dark:text-blue-400 font-medium">
-                          {s.giangVien.join(', ') || 'Chưa phân công'}
-                        </td>
                       </tr>
                     ))}
                   </tbody>

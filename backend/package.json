@@ -22,7 +22,8 @@
     "test:security": "tsx src/test-security.ts",
     "test:admin": "tsx src/test-admin.ts",
     "test:profile": "tsx src/test-profile.ts",
-    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/test-schedule.ts && tsx src/test-documents.ts && tsx src/test-grades.ts && tsx src/test-assignments.ts && tsx src/test-security.ts && tsx src/test-admin.ts && tsx src/test-profile.ts && tsx src/benchmark-nfr.ts"
+    "test:ai": "tsx src/test-ai.ts",
+    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-drl.ts && tsx src/test-schedule.ts && tsx src/test-documents.ts && tsx src/test-grades.ts && tsx src/test-assignments.ts && tsx src/test-security.ts && tsx src/test-admin.ts && tsx src/test-profile.ts && tsx src/test-ai.ts && tsx src/benchmark-nfr.ts"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +31,7 @@
   "type": "commonjs",
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "cnpm-quan-ly-hoc-tap": "file:..",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

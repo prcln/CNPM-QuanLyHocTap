@@ -1,13 +1,13 @@
 import { AppError } from "./response.utils.js";
 
-export const ROLES = ["SV", "GV", "AD"] as const;
+export const ROLES = ["SV", "AD"] as const;
 export type Role = (typeof ROLES)[number];
 
 type Body = Record<string, unknown>;
 
 export function parseRole(raw: unknown): Role {
   if (typeof raw === "string" && (ROLES as readonly string[]).includes(raw)) return raw as Role;
-  throw new AppError("Vai trò (role) chỉ nhận SV, GV hoặc AD", 400);
+  throw new AppError("Vai trò (role) chỉ nhận SV hoặc AD", 400);
 }
 
 /** Số nguyên dương, tùy chọn đúng `digits` chữ số (MSSV: 8). */
@@ -91,28 +91,5 @@ export function parseStudentInput(body: Body, mode: "create" | "update"): Studen
   if (body.lop !== undefined) out.lop = text(body.lop, "Lớp", 255, true);
   if (body.khoa !== undefined) out.khoa = khoa(body.khoa);
   if (body.trangThai !== undefined) out.trangThai = text(body.trangThai, "Trạng thái", 255, true);
-  return out;
-}
-
-export interface LecturerInput {
-  magv?: number;
-  matk?: number;
-  hoten?: string;
-  gioiTinh?: string | null;
-  email?: string | null;
-  truong?: string | null;
-}
-
-export function parseLecturerInput(body: Body, mode: "create" | "update"): LecturerInput {
-  const out: LecturerInput = {};
-  const create = mode === "create";
-  if (create) {
-    out.magv = parseId(body.magv, "Mã giảng viên (magv)");
-    out.matk = parseId(body.matk, "Mã tài khoản (matk)");
-  }
-  if (create || body.hoten !== undefined) out.hoten = text(body.hoten, "Họ tên", 255, false)!;
-  if (body.gioiTinh !== undefined) out.gioiTinh = text(body.gioiTinh, "Giới tính", 15, true);
-  if (body.email !== undefined) out.email = email(body.email);
-  if (body.truong !== undefined) out.truong = text(body.truong, "Trường", 255, true);
   return out;
 }

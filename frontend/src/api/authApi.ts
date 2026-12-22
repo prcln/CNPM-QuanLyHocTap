@@ -5,7 +5,7 @@ import type { AuthUser, LoginCredentials, RegisterCredentials, AuthLoginResponse
 export interface DemoAccount {
   username: string
   password: string
-  role: 'SV' | 'GV' | 'AD'
+  role: 'SV' | 'AD'
   roleLabel: string
   fullName: string
   badgeColor: string
@@ -21,15 +21,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     fullName: 'Nguyễn Văn An',
     badgeColor: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-300 dark:border-sky-800',
     subtitle: 'MSSV: 20210001 • K66 - CNPM 01',
-  },
-  {
-    username: 'gv_huong',
-    password: '123456',
-    role: 'GV',
-    roleLabel: 'Giảng Viên',
-    fullName: 'TS. Nguyễn Thu Hường',
-    badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800',
-    subtitle: 'Mã GV: GV082 • BM Công Nghệ Phần Mềm',
   },
   {
     username: 'admin',
@@ -49,12 +40,6 @@ const MOCK_PROFILES: Record<string, Partial<AuthUser>> = {
     email: 'an.nv210001@sis.hust.edu.vn',
     faculty: 'Trường Công Nghệ Thông Tin & Truyền Thông',
   },
-  gv_huong: {
-    fullName: 'TS. Nguyễn Thu Hường',
-    lecturerId: 'GV082',
-    email: 'huong.nt@soict.hust.edu.vn',
-    faculty: 'Bộ môn Công Nghệ Phần Mềm - SOICT',
-  },
   admin: {
     fullName: 'Quản Trị Viên Hệ Thống',
     email: 'admin@hust.edu.vn',
@@ -73,7 +58,6 @@ async function buildUser(account: Account): Promise<AuthUser> {
     role: account.role,
     fullName: extra.fullName || account.username,
     studentId: extra.studentId,
-    lecturerId: extra.lecturerId,
     email: extra.email,
     faculty: extra.faculty,
     createdAt: account.createdAt,
@@ -130,12 +114,11 @@ export const authApi = {
 
     const extra = MOCK_PROFILES[match.username] || {}
     const mockUser: AuthUser = {
-      matk: match.role === 'AD' ? 1 : match.role === 'GV' ? 2 : 3,
+      matk: match.role === 'AD' ? 1 : 3,
       username: match.username,
       role: match.role,
       fullName: match.fullName,
       studentId: extra.studentId,
-      lecturerId: extra.lecturerId,
       email: extra.email,
       faculty: extra.faculty,
     }

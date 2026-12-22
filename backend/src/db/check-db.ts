@@ -48,11 +48,10 @@ async function setupTables() {
       await client`
         INSERT INTO tai_khoan (username, password, role) VALUES
           ('admin', ${adminHash}, 'AD'),
-          ('gv_huong', ${userHash}, 'GV'),
           ('sv_20210001', ${userHash}, 'SV')
         ON CONFLICT (username) DO NOTHING;
       `;
-      console.log("Seed accounts created: admin/admin123, gv_huong/123456, sv_20210001/123456");
+      console.log("Seed accounts created: admin/admin123, sv_20210001/123456");
     } else {
       console.log(`tai_khoan already has ${existing[0].count} records.`);
     }

@@ -1,8 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { lichHoc, lopHoc, hocPhan, svLh, gvLh, giangVien, tietHoc, tuanHoc, kyHoc } from "../db/schema.js";
+import { lichHoc, lopHoc, hocPhan, svLh, tietHoc, tuanHoc, kyHoc } from "../db/schema.js";
 import { academicMemory } from "./academic.memory.js";
-import { lecturerRepository } from "./lecturer.repository.js";
 import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { DEFAULT_PERIODS, SessionInput } from "../utils/schedule.utils.js";
 
@@ -15,7 +14,6 @@ export interface ScheduleItem extends SessionInput {
   loai: string | null;
   hocKy: string;
   malhLt: number | null;
-  giangVien: string[];
   gioBatDau: string;
   gioKetThuc: string;
 }
@@ -92,17 +90,12 @@ export class ScheduleRepository {
         );
       if (rows.length === 0) return [];
 
-      const [weeks, lecturers, periods] = await Promise.all([
+      const [weeks, periods] = await Promise.all([
         db
           .select({ malichhoc: tuanHoc.malichhoc, tuanSo: tuanHoc.tuanSo })
           .from(tuanHoc)
           .where(inArray(tuanHoc.malichhoc, rows.map((r) => r.malichhoc)))
           .orderBy(asc(tuanHoc.tuanSo)),
-        db
-          .select({ malh: gvLh.malh, hoten: giangVien.hoten })
-          .from(gvLh)
-          .innerJoin(giangVien, eq(gvLh.magv, giangVien.magv))
-          .where(inArray(gvLh.malh, rows.map((r) => r.malh))),
         db.select().from(tietHoc),
       ]);
 
@@ -119,7 +112,6 @@ export class ScheduleRepository {
               diaDiem: r.diaDiem.trim(),
               phongHoc: r.phongHoc?.trim() || null,
               tuanHoc: weeks.filter((w) => w.malichhoc === r.malichhoc).map((w) => w.tuanSo),
-              giangVien: lecturers.filter((l) => l.malh === r.malh).map((l) => l.hoten),
             },
             periods.length ? periods : DEFAULT_PERIODS
           )
@@ -140,9 +132,6 @@ export class ScheduleRepository {
         ) {
           return null;
         }
-        const lecturers = await Promise.all(
-          academicMemory.gvLh.filter((x) => x.malh === s.malh).map((x) => lecturerRepository.findByMagv(x.magv))
-        );
         return withTimes(
           {
             ...s,
@@ -153,7 +142,6 @@ export class ScheduleRepository {
             loai: cls.loai ?? null,
             hocKy: cls.hocKy,
             malhLt: cls.malhLt ?? null,
-            giangVien: lecturers.flatMap((l) => (l ? [l.hoten] : [])),
           },
           DEFAULT_PERIODS
         );
@@ -162,20 +150,13 @@ export class ScheduleRepository {
     return items.filter((s): s is NonNullable<typeof s> => s !== null).sort(bySlot);
   }
 
-  /** Ai đang ở trong các lớp này, để phát hiện trùng lịch của sinh viên và giảng viên. */
+  /** Ai đang ở trong các lớp này, để phát hiện trùng lịch của sinh viên. */
   async members(malhIn: number[]) {
-    if (malhIn.length === 0) return { students: [], lecturers: [] };
+    if (malhIn.length === 0) return { students: [] };
     try {
-      const [students, lecturers] = await Promise.all([
-        db.select().from(svLh).where(inArray(svLh.malh, malhIn)),
-        db.select().from(gvLh).where(inArray(gvLh.malh, malhIn)),
-      ]);
-      return { students, lecturers };
+      return { students: await db.select().from(svLh).where(inArray(svLh.malh, malhIn)) };
     } catch {
-      return {
-        students: academicMemory.svLh.filter((x) => malhIn.includes(x.malh)),
-        lecturers: academicMemory.gvLh.filter((x) => malhIn.includes(x.malh)),
-      };
+      return { students: academicMemory.svLh.filter((x) => malhIn.includes(x.malh)) };
     }
   }
 

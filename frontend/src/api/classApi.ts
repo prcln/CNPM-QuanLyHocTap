@@ -14,7 +14,7 @@ const getData = async <T>(endpoint: string, signal?: AbortSignal): Promise<T[]> 
 
 const matches = (course: Course, filters?: CourseFilters): boolean => {
   const q = filters?.search?.trim().toLowerCase()
-  if (q && ![course.code, course.name, course.instructor, course.classCode ?? ''].some((v) => v.toLowerCase().includes(q))) {
+  if (q && ![course.code, course.name, course.classCode ?? ''].some((v) => v.toLowerCase().includes(q))) {
     return false
   }
   if (filters?.status && filters.status !== 'all' && course.status !== filters.status) return false
@@ -23,13 +23,12 @@ const matches = (course: Course, filters?: CourseFilters): boolean => {
 }
 
 export const classApi = {
-  /** Lớp của tôi: SV lấy lớp đang học, GV lấy lớp phụ trách, AD lấy tất cả. */
+  /** Lớp của tôi: SV lấy lớp đang học, AD lấy tất cả. */
   getMine: async (filters?: CourseFilters, signal?: AbortSignal): Promise<Course[]> => {
     const role = currentRole()
-    const base = role === 'GV' ? '/lecturers/me' : '/students/me'
     const [classes, schedules] = await Promise.all([
-      getData<ApiClassDto>(role === 'AD' ? '/classes?limit=100' : `${base}/classes`, signal),
-      getData<ApiClassScheduleDto>(role === 'AD' ? '/schedules' : `${base}/schedule`, signal),
+      getData<ApiClassDto>(role === 'AD' ? '/classes?limit=100' : '/students/me/classes', signal),
+      getData<ApiClassScheduleDto>(role === 'AD' ? '/schedules' : '/students/me/schedule', signal),
     ])
     return classes.map((c) => adaptClassDto(c, schedules)).filter((c) => matches(c, filters))
   },

@@ -1,6 +1,6 @@
 import type { NewAccountInput } from '@/api/adminApi'
 
-export const ROLE_LABEL: Record<string, string> = { SV: 'Sinh viên', GV: 'Giảng viên', AD: 'Quản trị viên' }
+export const ROLE_LABEL: Record<string, string> = { SV: 'Sinh viên', AD: 'Quản trị viên' }
 
 /** Kiểm tra form tạo tài khoản; trả về thông báo lỗi đầu tiên hoặc null. Backend vẫn là nơi quyết định. */
 export function checkNewAccount(input: NewAccountInput): string | null {

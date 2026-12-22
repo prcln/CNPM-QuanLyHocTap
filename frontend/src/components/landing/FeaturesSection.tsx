@@ -20,8 +20,8 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ onSelectFeatur
       color: 'from-sky-500 to-blue-600',
       title: 'Học Phần & Chương Trình Đào Tạo',
       description:
-        'Theo dõi danh sách môn học theo từng kỳ, số tín chỉ, giảng viên phụ trách, phòng học và trạng thái hoàn thành học phần.',
-      highlights: ['Lọc theo học kỳ linh hoạt', 'Kiểm soát khối lượng tín chỉ', 'Thông tin giảng viên & phòng học'],
+        'Theo dõi danh sách môn học theo từng kỳ, số tín chỉ, phòng học và trạng thái hoàn thành học phần.',
+      highlights: ['Lọc theo học kỳ linh hoạt', 'Kiểm soát khối lượng tín chỉ', 'Thông tin phòng học'],
     },
     {
       id: 'assignments' as const,

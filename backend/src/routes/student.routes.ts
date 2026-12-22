@@ -25,9 +25,9 @@ router.put("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res)
 router.post("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.registerClass(req, res));
 router.delete("/me/classes/:malh", authenticateToken, requireRole("SV"), (req, res) => studentController.unregisterClass(req, res));
 
-// 2. Endpoints quản lý sinh viên (GV/AD)
-router.get("/", authenticateToken, requireRole("GV", "AD"), (req, res) => studentController.getStudents(req, res));
-router.get("/:masv", authenticateToken, requireRole("GV", "AD"), (req, res) => studentController.getStudentByMasv(req, res));
+// 2. Endpoints quản lý sinh viên (AD)
+router.get("/", authenticateToken, requireRole("AD"), (req, res) => studentController.getStudents(req, res));
+router.get("/:masv", authenticateToken, requireRole("AD"), (req, res) => studentController.getStudentByMasv(req, res));
 router.get("/:masv/schedule", authenticateToken, requireRole("AD"), (req, res) => scheduleController.getStudentSchedule(req, res));
 
 // 3. Quản trị viên (AD) CRUD

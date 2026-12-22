@@ -28,25 +28,12 @@ export interface ApiStudentRaw {
   cpa?: number | string
 }
 
-export interface ApiLecturerRaw {
-  magv?: number | string
-  lecturer_id?: number | string
-  lecturerId?: string
-  hoten?: string
-  full_name?: string
-  fullName?: string
-  gioi_tinh?: string
-  email?: string
-  truong?: string
-  faculty?: string
-}
-
 /**
  * Chuyển đổi dữ liệu tài khoản và hồ sơ người dùng (từ Supabase /auth/me hoặc /students/me) sang AuthUser ViewModel
  */
 export const adaptAccountAndProfileToUser = (
   account: ApiAccountRaw,
-  profile?: ApiStudentRaw | ApiLecturerRaw | null,
+  profile?: ApiStudentRaw | null,
   token?: string,
 ): AuthUser => {
   const matk = Number(account.matk || account.id) || undefined
@@ -55,7 +42,6 @@ export const adaptAccountAndProfileToUser = (
 
   let fullName = username
   let studentId: string | undefined
-  let lecturerId: string | undefined
   let email: string | undefined
   let faculty: string | undefined
 
@@ -67,10 +53,6 @@ export const adaptAccountAndProfileToUser = (
       const student = profile as ApiStudentRaw
       studentId = String(student.studentId || student.student_id || student.masv || '')
       faculty = student.faculty || student.truong || student.chuong_trinh
-    } else if (role === 'GV') {
-      const lecturer = profile as ApiLecturerRaw
-      lecturerId = String(lecturer.lecturerId || lecturer.lecturer_id || lecturer.magv || '')
-      faculty = lecturer.faculty || lecturer.truong
     } else {
       faculty = 'Phòng Đào Tạo & CNTT'
     }
@@ -83,7 +65,6 @@ export const adaptAccountAndProfileToUser = (
     role,
     fullName,
     studentId,
-    lecturerId,
     email,
     faculty,
     token,

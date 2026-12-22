@@ -47,7 +47,7 @@ function toView(
 }
 
 class ActivityService {
-  /** `masv` bỏ trống với giảng viên / quản trị: không có dữ liệu cá nhân. */
+  /** `masv` bỏ trống với quản trị viên: không có dữ liệu cá nhân. */
   private async snapshot(masv?: number) {
     const [events, statuses] = await Promise.all([
       activityRepository.listEvents(),
@@ -106,6 +106,36 @@ class ActivityService {
       throw new AppError("Bạn chưa đăng ký hoạt động này", 409);
     }
     return this.viewOne(activityId, masv);
+  }
+
+  async createActivity(data: any, user: { matk: number; role: string }) {
+    if (user.role !== "AD") {
+      throw new AppError("Chỉ quản trị viên mới được tạo hoạt động", 403);
+    }
+    return activityRepository.createEvent(data, user.matk);
+  }
+
+  async updateActivity(id: string, data: any, user: { matk: number; role: string }) {
+    await this.requireEvent(id);
+    const isAdmin = user.role === "AD";
+    const updated = await activityRepository.updateEvent(id, data, user.matk, isAdmin);
+    // Notify registered students
+    const students = await activityRepository.getRegisteredStudents(id);
+    if (students.length > 0) {
+      console.log(`[Notification] Hoạt động "${updated.title}" đã được cập nhật. Đã gửi thông báo cho ${students.length} sinh viên.`);
+    }
+    return updated;
+  }
+
+  async deleteActivity(id: string, user: { matk: number; role: string }) {
+    await this.requireEvent(id);
+    const isAdmin = user.role === "AD";
+    const students = await activityRepository.getRegisteredStudents(id);
+    const success = await activityRepository.deleteEvent(id, user.matk, isAdmin);
+    if (success && students.length > 0) {
+      console.log(`[Notification] Hoạt động "${id}" đã bị hủy. Đã gửi thông báo cho ${students.length} sinh viên.`);
+    }
+    return success;
   }
 
   async getDrlSummary(masv: number) {

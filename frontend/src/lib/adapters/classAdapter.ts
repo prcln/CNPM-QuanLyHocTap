@@ -26,7 +26,6 @@ export const adaptClassDto = (dto: ApiClassDto, schedules: ApiClassScheduleDto[]
     classCode: dto.malop,
     code,
     name: dto.tenHocPhan || code,
-    instructor: dto.giangVien?.join(', ') || 'Chưa phân công',
     credits: dto.tinChi ?? 0,
     semester: dto.hocKy,
     trongSoQt: dto.trongsoQt == null ? undefined : Number(dto.trongsoQt),

@@ -32,11 +32,6 @@ router.get("/:malh/students", authenticateToken, requireClassAccess("roster"), (
 router.post("/:malh/students/:masv", authenticateToken, requireRole("AD"), (req, res) => classController.addStudent(req, res));
 router.delete("/:malh/students/:masv", authenticateToken, requireRole("AD"), (req, res) => classController.removeStudent(req, res));
 
-// 4. Quản lý Giảng viên trong lớp
-router.get("/:malh/lecturers", authenticateToken, requireClassAccess("view"), (req, res) => classController.getLecturers(req, res));
-router.post("/:malh/lecturers/:magv", authenticateToken, requireRole("AD"), (req, res) => classController.addLecturer(req, res));
-router.delete("/:malh/lecturers/:magv", authenticateToken, requireRole("AD"), (req, res) => classController.removeLecturer(req, res));
-
 // 5. Quản lý Trợ giảng
 router.get("/:malh/teaching-assistants", authenticateToken, requireClassAccess("roster"), (req, res) => classController.getTeachingAssistants(req, res));
 router.post("/:malh/teaching-assistants/:masv", authenticateToken, requireRole("AD"), (req, res) => classController.addTeachingAssistant(req, res));

@@ -47,11 +47,11 @@ async function run() {
   try {
     const student = await login("sv_20210001", "123456");
     const other = await login("sv_20210002", "123456");
-    const lecturer = await login("gv_huong", "123456");
+    const admin = await login("admin", "admin123");
 
     assert.equal((await call("GET", "/activities")).status, 401);
     assert.equal((await call("POST", "/activities/act-2/toggle")).status, 401);
-    assert.equal((await call("POST", "/activities/act-2/toggle", lecturer)).status, 403);
+    assert.equal((await call("POST", "/activities/act-2/toggle", admin)).status, 403);
 
     const fresh = (await call("GET", "/activities/drl-summary", other)).body.data;
     assert.equal(fresh.totalDrl, 0, "sinh viên khác không thấy điểm của 20210001");
@@ -65,8 +65,8 @@ async function run() {
 
     assert.equal((await call("POST", "/activities/act-1/toggle", student)).status, 409, "đã tham gia thì không hủy");
 
-    // Ghi nhận tham gia do chính sinh viên thực hiện; giảng viên/quản trị không có quyền này
-    assert.equal((await call("POST", "/activities/act-2/attend", lecturer)).status, 403);
+    // Ghi nhận tham gia do chính sinh viên thực hiện; quản trị viên không có quyền này
+    assert.equal((await call("POST", "/activities/act-2/attend", admin)).status, 403);
     assert.equal((await call("POST", "/activities/act-2/attend", undefined)).status, 401);
     assert.equal((await call("POST", "/activities/act-2/attend", student)).status, 409, "chưa đăng ký");
     assert.equal((await call("POST", "/activities/khong-co/attend", student)).status, 404);

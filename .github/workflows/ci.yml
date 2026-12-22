@@ -90,6 +90,10 @@ jobs:
         working-directory: backend
         run: npm run test:profile
 
+      - name: Run AI Assistant Tests
+        working-directory: backend
+        run: npm run test:ai
+
       # PostgreSQL thật: migrate 2 lần (CSDL trống rồi chạy lại), seed, rồi chạy các luồng chính.
       # Mỗi bộ test dùng một CSDL riêng để dữ liệu test này không ảnh hưởng test khác.
       - name: Migrations are idempotent (empty DB, then re-run)
@@ -138,7 +142,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
           cache-dependency-path: frontend/pnpm-lock.yaml
 

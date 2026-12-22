@@ -15,6 +15,10 @@ export type DataSourceMode = 'mock' | 'backend'
 
 export type UnauthorizedHandler = () => void
 
+// Bản cũ tự lưu 'mock' vào khóa này; giao diện không còn nút đổi chế độ nên phải bỏ giá trị cũ
+const LEGACY_MODE_KEY = 'cnpm_datasource_mode'
+const MODE_KEY = 'cnpm_datasource_mode_v2'
+
 class ApiClient {
   private mode: DataSourceMode = 'backend'
   private backendAvailable: boolean = false
@@ -25,7 +29,8 @@ class ApiClient {
 
   constructor() {
     // Check saved preference - default is 'backend'
-    const savedMode = localStorage.getItem('cnpm_datasource_mode') as DataSourceMode
+    localStorage.removeItem(LEGACY_MODE_KEY)
+    const savedMode = localStorage.getItem(MODE_KEY) as DataSourceMode
     if (savedMode === 'backend' || savedMode === 'mock') {
       this.mode = savedMode
     } else {
@@ -63,7 +68,7 @@ class ApiClient {
 
   setMode(mode: DataSourceMode): void {
     this.mode = mode
-    localStorage.setItem('cnpm_datasource_mode', mode)
+    localStorage.setItem(MODE_KEY, mode)
   }
 
   setToken(token: string | null): void {
@@ -134,6 +139,11 @@ class ApiClient {
   /** Tải file: cùng cơ chế xác thực và làm mới token như request(). */
   async requestBlob(endpoint: string): Promise<Blob> {
     return (await this.send(endpoint)).blob()
+  }
+
+  /** Mở luồng SSE: cùng cơ chế xác thực và làm mới token như request(). */
+  async requestStream(endpoint: string, options: RequestInit = {}): Promise<Response> {
+    return this.send(endpoint, options)
   }
 
   private async send(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<Response> {

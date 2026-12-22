@@ -33,3 +33,9 @@ docs
 Project
 # Tài liệu dự án, chỉ giữ ở máy cá nhân
 /Project/
+
+# Agent
+.cline
+
+docs/bao-cao
+openspec

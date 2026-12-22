@@ -148,7 +148,7 @@ export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
                   {course?.code || grade.courseCode || 'HP'}
                 </Badge>
                 {semester && <span className="font-mono text-[11px]">Kỳ {semester}</span>}
-                <span>• {course?.instructor || 'Bộ môn'}</span>
+                <span>• {course?.departmentCode || 'Bộ môn'}</span>
                 {grade.updatedAt && (
                   <span className="text-[10px] opacity-75">
                     • Lưu {new Date(grade.updatedAt).toLocaleDateString('vi-VN')}

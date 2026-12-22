@@ -10,7 +10,7 @@ async function main() {
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const base = `http://localhost:${(server.address() as { port: number }).port}/api/v1`;
   const SV = generateAccessToken({ matk: 3, username: "sv_20210001", role: "SV" });
-  const GV = generateAccessToken({ matk: 2, username: "gv_huong", role: "GV" });
+  const AD = generateAccessToken({ matk: 1, username: "admin", role: "AD" });
   const call = async (method: string, path: string, body?: unknown, token: string | null = SV) => {
     const res = await fetch(base + path, {
       method,
@@ -24,8 +24,8 @@ async function main() {
     console.log("[1] Cần đăng nhập và đúng vai trò SV");
     assert.equal((await call("GET", "/students/me", undefined, null)).status, 401);
     assert.equal((await call("PUT", "/students/me", { hoten: "X" }, null)).status, 401);
-    assert.equal((await call("GET", "/students/me", undefined, GV)).status, 403);
-    assert.equal((await call("PUT", "/students/me", { hoten: "X" }, GV)).status, 403);
+    assert.equal((await call("GET", "/students/me", undefined, AD)).status, 403);
+    assert.equal((await call("PUT", "/students/me", { hoten: "X" }, AD)).status, 403);
 
     console.log("[2] Mở trang hồ sơ trả đúng hồ sơ của chính mình");
     const me = await call("GET", "/students/me");

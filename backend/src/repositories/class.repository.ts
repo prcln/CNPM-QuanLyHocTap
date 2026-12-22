@@ -1,6 +1,6 @@
 import { eq, and, isNull, count, ilike, inArray, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { lopHoc, hocPhan, svLh, gvLh, teacherAssistant, sinhVien, giangVien } from "../db/schema.js";
+import { lopHoc, hocPhan, svLh, teacherAssistant, sinhVien } from "../db/schema.js";
 import { academicMemory, ClassData } from "./academic.memory.js";
 import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { AppError } from "../utils/response.utils.js";
@@ -69,7 +69,7 @@ export class ClassRepository {
         .offset(offset);
 
       // Kết quả rỗng là kết quả thật: không được thay bằng dữ liệu mẫu
-      return { items: await this.withLecturers(rows.map(trimStrings) as ClassData[]), total: Number(totalRec?.total || 0) };
+      return { items: rows.map(trimStrings) as ClassData[], total: Number(totalRec?.total || 0) };
     } catch {
       // CSDL không khả dụng
     }
@@ -82,13 +82,7 @@ export class ClassRepository {
       const kw = filters.search.toLowerCase();
       list = list.filter((c) => c.malop.includes(kw) || c.mahp.toLowerCase().includes(kw) || c.tenHocPhan?.toLowerCase().includes(kw));
     }
-    return { items: await this.withLecturers(list.slice(offset, offset + limit)), total: list.length };
-  }
-
-  private async withLecturers(items: ClassData[]): Promise<ClassData[]> {
-    return Promise.all(
-      items.map(async (c) => ({ ...c, giangVien: (await this.getLecturersInClass(c.malh)).map((g) => g.hoten) }))
-    );
+    return { items: list.slice(offset, offset + limit), total: list.length };
   }
 
   async findByMalh(malh: number, options: { includeDeleted?: boolean } = {}): Promise<ClassData | null> {
@@ -127,7 +121,7 @@ export class ClassRepository {
   }
 
   async create(data: Omit<ClassData, "malh">): Promise<ClassData> {
-    const { tenHocPhan, tinChi, giangVien: _gv, ...row } = data;
+    const { tenHocPhan, tinChi, ...row } = data;
     try {
       const [res] = await db.insert(lopHoc).values(row as typeof lopHoc.$inferInsert).returning();
       if (res) return trimStrings(res) as ClassData;
@@ -135,7 +129,11 @@ export class ClassRepository {
       throwIfRejectedByDb(err);
     }
     // Giống UNIQUE(malop, hoc_ky) trong CSDL, tính cả lớp đã xóa mềm
-    if (academicMemory.classes.some((c) => c.malop === data.malop && c.hocKy === data.hocKy)) {
+    const existing = academicMemory.classes.find((c) => c.malop === data.malop && c.hocKy === data.hocKy);
+    if (existing) {
+      if (existing.deletedAt) {
+        throw new AppError("Lớp học đã bị xóa và không thể tự động khôi phục.", 409);
+      }
       throw new AppError("Mã lớp đã tồn tại trong học kỳ này", 409);
     }
     const newClass: ClassData = {
@@ -201,15 +199,6 @@ export class ClassRepository {
     }
   }
 
-  async findIdsByLecturer(magv: number): Promise<number[]> {
-    try {
-      const rows = await db.select({ malh: gvLh.malh }).from(gvLh).where(eq(gvLh.magv, magv));
-      return rows.map((r) => r.malh);
-    } catch {
-      return academicMemory.gvLh.filter((x) => x.magv === magv).map((x) => x.malh);
-    }
-  }
-
   async getStudentsInClass(malh: number) {
     try {
       const rows = await db
@@ -231,52 +220,6 @@ export class ClassRepository {
       { masv: 20210001, hoten: "Nguyễn Văn An", email: "an.nv210001@sis.hust.edu.vn", lop: "K66 - CNPM 01" },
       { masv: 20210002, hoten: "Trần Thị Mai", email: "mai.tt210002@sis.hust.edu.vn", lop: "K66 - CNPM 02" },
     ].filter((s) => svIds.includes(s.masv));
-  }
-
-  async getLecturersInClass(malh: number) {
-    try {
-      const rows = await db
-        .select({
-          magv: giangVien.magv,
-          hoten: giangVien.hoten,
-          email: giangVien.email,
-          truong: giangVien.truong,
-        })
-        .from(gvLh)
-        .innerJoin(giangVien, eq(gvLh.magv, giangVien.magv))
-        .where(eq(gvLh.malh, malh));
-      return rows;
-    } catch {
-      // Fallback
-    }
-    const gvIds = academicMemory.gvLh.filter((x) => x.malh === malh).map((x) => x.magv);
-    return [
-      { magv: 82, hoten: "TS. Nguyễn Thu Hường", email: "huong.nt@soict.hust.edu.vn", truong: "Bộ môn Công nghệ Phần mềm" },
-    ].filter((g) => gvIds.includes(g.magv));
-  }
-
-  async addLecturerToClass(malh: number, magv: number) {
-    try {
-      await db.insert(gvLh).values({ malh, magv }).onConflictDoNothing();
-      return true;
-    } catch (err) {
-      throwIfRejectedByDb(err);
-    }
-    if (!academicMemory.gvLh.some((x) => x.malh === malh && x.magv === magv)) {
-      academicMemory.gvLh.push({ malh, magv });
-    }
-    return true;
-  }
-
-  async removeLecturerFromClass(malh: number, magv: number) {
-    try {
-      await db.delete(gvLh).where(and(eq(gvLh.malh, malh), eq(gvLh.magv, magv)));
-      return true;
-    } catch {
-      // Fallback
-    }
-    academicMemory.gvLh = academicMemory.gvLh.filter((x) => !(x.malh === malh && x.magv === magv));
-    return true;
   }
 
   async getTeachingAssistants(malh: number) {

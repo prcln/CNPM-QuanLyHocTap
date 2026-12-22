@@ -28,12 +28,11 @@ export async function runSeeds() {
       ON CONFLICT (tiet_hoc_so) DO NOTHING;
     `;
 
-    // 2. Tài khoản (admin, gv_huong, sv_20210001, sv_20210002)
+    // 2. Tài khoản (admin, sv_20210001, sv_20210002)
     console.log("Seeding tai_khoan...");
     await client`
       INSERT INTO tai_khoan (matk, username, password, role) VALUES
         (1, 'admin', ${adminHash}, 'AD'),
-        (2, 'gv_huong', ${userHash}, 'GV'),
         (3, 'sv_20210001', ${userHash}, 'SV'),
         (4, 'sv_20210002', ${userHash}, 'SV')
       ON CONFLICT DO NOTHING;
@@ -46,14 +45,6 @@ export async function runSeeds() {
         (20210001, 3, 'Nguyễn Văn An', 'Nam', 'an.nv210001@sis.hust.edu.vn', 'CNPM', 'Trường CNTT & TT', 'K66 - CNPM 01', 66, 'Học', 3.42),
         (20210002, 4, 'Trần Thị Mai', 'Nữ', 'mai.tt210002@sis.hust.edu.vn', 'CNPM', 'Trường CNTT & TT', 'K66 - CNPM 02', 66, 'Học', 3.65)
       ON CONFLICT (masv) DO NOTHING;
-    `;
-
-    // 4. Giảng viên
-    console.log("Seeding giang_vien...");
-    await client`
-      INSERT INTO giang_vien (magv, matk, hoten, gioi_tinh, email, truong) VALUES
-        (82, 2, 'TS. Nguyễn Thu Hường', 'Nữ', 'huong.nt@soict.hust.edu.vn', 'Bộ môn Công nghệ Phần mềm')
-      ON CONFLICT (magv) DO NOTHING;
     `;
 
     // 5. Học phần
@@ -80,15 +71,7 @@ export async function runSeeds() {
     `;
 
     // 7. Phân công & Đăng ký lớp
-    console.log("Seeding gv_lh, sv_lh, dang_ky_lop...");
-    await client`
-      INSERT INTO gv_lh (magv, malh) VALUES
-        (82, 1),
-        (82, 2),
-        (82, 4)
-      ON CONFLICT (magv, malh) DO NOTHING;
-    `;
-
+    console.log("Seeding sv_lh, dang_ky_lop...");
     await client`
       INSERT INTO sv_lh (masv, malh) VALUES
         (20210001, 1),

@@ -329,3 +329,16 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
   - Nhắc các hoạt động ngoại khóa đã đăng ký (`DangKy`) sắp diễn ra (`activity_upcoming`, một phần FR-10).
   - Bỏ qua bài tập đã hoàn thành, đã xóa mềm hoặc khi sinh viên tắt `remindersEnabled = false`.
   - Chống gửi trùng tuyệt đối qua ràng buộc `UNIQUE (matk, dedupe_key)` trên bảng `thong_bao`.
+
+### 11. Module trợ lý học tập AI
+
+Dùng DeepSeek API, cấu hình bằng `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL`, `AI_RATE_LIMIT_MAX` trong `backend/.env`. Yêu cầu Bearer token với mọi vai trò.
+
+| Method | Endpoint | Mô tả |
+| --- | --- | --- |
+| POST | `/ai/chat` | Trả lời một lần: `{ "reply": "..." }` |
+| POST | `/ai/chat/stream` | Trả lời dạng SSE: `{ "content" }` nhiều lần, kết thúc bằng `{ "done": true }` hoặc `{ "error" }` |
+
+Body: `{ "message": string (tối đa 2000 ký tự), "history"?: [{ "role": "user" | "assistant", "content": string }] (tối đa 10) }`.
+
+Backend tự lấy lịch học, lớp, bài tập, điểm, ngoại khóa theo tài khoản trong token; mọi dữ liệu cá nhân do client gửi kèm đều bị bỏ qua. Mã lỗi: 400 (đầu vào sai), 401, 429 (quá giới hạn câu hỏi), 502/503 (DeepSeek lỗi hoặc chưa cấu hình).
