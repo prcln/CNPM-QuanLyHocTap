@@ -18,6 +18,11 @@ export const GRADE_SCALE = [
 
 /** Điểm thành phần dưới ngưỡng này là điểm liệt (Điều 5.5). */
 export const FAIL_COMPONENT_BELOW = 3;
+/** Riêng đồ án/khóa luận tốt nghiệp: điểm thành phần dưới 5 là điểm liệt (Điều 5.5). */
+export const THESIS_FAIL_COMPONENT_BELOW = 5;
+/** Đồ án/khóa luận tốt nghiệp phải đạt từ điểm C (Điều 5.6), điểm quá trình và cuối kỳ mỗi phần 0,5 (Điều 13.3). */
+export const THESIS_PASS_GPA4 = 2;
+export const THESIS_PROCESS_WEIGHT = 0.5;
 /** Điểm thành phần "có thể lẻ tới 0,5" (Điều 5.5). */
 export const SCORE_STEP = 0.5;
 /** Dùng khi lớp chưa khai báo `trongso_qt`. */
@@ -41,6 +46,33 @@ export interface CourseGrade {
 export const isValidScore = (value: unknown): value is number =>
   typeof value === "number" && value >= 0 && value <= 10 && Number.isInteger(value / SCORE_STEP);
 
+/**
+ * Đồ án/khóa luận tốt nghiệp. CSDL chưa có cột đánh dấu nên nhận diện theo tên học phần;
+ * đồ án môn học và thực tập tốt nghiệp không thuộc nhóm này.
+ */
+export const isThesisCourse = (courseName?: string | null) =>
+  /(đồ án|khóa luận|khoá luận)\s+tốt nghiệp/.test((courseName ?? "").normalize("NFC").toLowerCase());
+
+/** Ngưỡng điểm liệt của học phần. */
+export const failComponentBelow = (courseName?: string | null) =>
+  isThesisCourse(courseName) ? THESIS_FAIL_COMPONENT_BELOW : FAIL_COMPONENT_BELOW;
+
+export const defaultProcessWeight = (courseName?: string | null) =>
+  isThesisCourse(courseName) ? THESIS_PROCESS_WEIGHT : DEFAULT_PROCESS_WEIGHT;
+
+/** Kiểm tra trọng số quá trình theo Điều 5.1 và 13.3; trả thông báo lỗi, hoặc null nếu hợp lệ. */
+export function processWeightError(weight: number, credits: number, courseName?: string | null): string | null {
+  if (!Number.isFinite(weight) || weight < 0 || weight > 1) return "Trọng số quá trình phải nằm trong khoảng 0 đến 1";
+  const percent = Math.round(weight * 100);
+  if (isThesisCourse(courseName)) {
+    return percent === 50 ? null : "Đồ án/khóa luận tốt nghiệp có trọng số quá trình 0.5 và cuối kỳ 0.5";
+  }
+  if (credits >= 2 && (percent < 20 || percent > 50)) {
+    return "Học phần từ 2 tín chỉ có trọng số cuối kỳ từ 0.5 đến 0.8 (quá trình từ 0.2 đến 0.5)";
+  }
+  return null;
+}
+
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
 /** Đổi sang số nguyên phần trăm để phép làm tròn không bị sai số dấu phẩy động. */
@@ -50,6 +82,7 @@ export function computeCourseGrade(
   diemQt: number | null | undefined,
   diemCk: number | null | undefined,
   trongsoQt: number | null | undefined = DEFAULT_PROCESS_WEIGHT,
+  courseName?: string | null,
 ): CourseGrade {
   const weightQt = hundredths(clamp(trongsoQt ?? DEFAULT_PROCESS_WEIGHT, 1));
   const components = [
@@ -63,10 +96,10 @@ export function computeCourseGrade(
 
   const total = components.reduce((sum, c) => sum + hundredths(clamp(c.score!, 10)) * c.weight, 0);
   const score10 = Math.round(total / 1000) / 10;
-  const failedComponent = components.some((c) => c.score! < FAIL_COMPONENT_BELOW);
+  const failedComponent = components.some((c) => c.score! < failComponentBelow(courseName));
   const band = failedComponent ? undefined : GRADE_SCALE.find((g) => score10 >= g.min10);
 
-  return { score10, gpa4: band?.gpa4 ?? 0, letter: band?.letter ?? "F", passed: Boolean(band) };
+  return { score10, gpa4: band?.gpa4 ?? 0, letter: band?.letter ?? "F", passed: Boolean(band && (!isThesisCourse(courseName) || band.gpa4 >= THESIS_PASS_GPA4)) };
 }
 
 /**
@@ -76,11 +109,12 @@ export function requiredFinalScore(
   diemQt: number,
   targetLetter: string,
   trongsoQt: number = DEFAULT_PROCESS_WEIGHT,
+  courseName?: string | null,
 ): number | null {
   const target = GRADE_SCALE.find((g) => g.letter === targetLetter);
   if (!target) return null;
-  for (let ck = FAIL_COMPONENT_BELOW; ck <= 10; ck += SCORE_STEP) {
-    const { score10, passed } = computeCourseGrade(diemQt, ck, trongsoQt);
+  for (let ck: number = failComponentBelow(courseName); ck <= 10; ck += SCORE_STEP) {
+    const { score10, passed } = computeCourseGrade(diemQt, ck, trongsoQt, courseName);
     if (passed && score10! >= target.min10) return ck;
   }
   return null;

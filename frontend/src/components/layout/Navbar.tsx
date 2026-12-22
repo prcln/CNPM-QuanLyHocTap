@@ -245,14 +245,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-50 w-full px-3 sm:px-6 pt-3 pb-1">
-      <div className="mx-auto max-w-7xl rounded-full border border-border/80 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 transition-colors shadow-sm px-4 sm:px-7 h-16 flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-7xl rounded-full border border-border/80 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 transition-colors shadow-sm px-3 sm:px-7 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand Logo — Click to open Overview in Portal or Home on Landing */}
         <button
           type="button"
           onClick={handleLogoClick}
           title={activeView === 'portal' ? 'Về Bảng điều khiển Tổng quan' : 'Quay lại trang chủ'}
           aria-label={activeView === 'portal' ? 'Về Bảng điều khiển Tổng quan' : 'Quay lại trang chủ'}
-          className="flex items-center gap-3 cursor-pointer group text-left shrink-0 rounded-full pr-2 py-1 hover:bg-accent/40 transition-colors"
+          className="flex items-center gap-2 sm:gap-3 cursor-pointer group text-left shrink-0 rounded-full sm:pr-2 py-1 hover:bg-accent/40 transition-colors"
         >
           <div className="relative shrink-0">
             <img
@@ -363,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={isProfileOpen}
                   aria-label="Menu tài khoản"
-                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-border/70 bg-card/70 hover:bg-accent/60 cursor-pointer transition-colors"
+                  className="flex items-center gap-2 px-1 sm:pl-1.5 sm:pr-2.5 py-1 rounded-full border border-border/70 bg-card/70 hover:bg-accent/60 cursor-pointer transition-colors"
                 >
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-sky-500 via-blue-600 to-cyan-600 flex items-center justify-center text-white text-xs font-bold shadow-xs shrink-0">
                     {user.fullName ? user.fullName.split(' ').slice(-1)[0][0] : <User className="h-3.5 w-3.5" />}
@@ -379,7 +379,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </p>
                   </div>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${
+                    className={`hidden sm:block h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${
                       isProfileOpen ? 'rotate-180 text-foreground' : ''
                     }`}
                   />

@@ -32,6 +32,9 @@ export interface Course {
   lichHoc?: SessionInput[]
   /** lop_hoc.trongso_qt */
   trongSoQt?: number
+  /** Lớp / học phần có sinh viên khác nên sinh viên chỉ được xem thông tin chung */
+  isSharedClass?: boolean
+  isSharedCourse?: boolean
   colorTag?: string // Hex or color name for UI badges
   description?: string
   departmentCode?: string

@@ -3,7 +3,7 @@ import { X, BookPlus, Edit3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiClient } from '@/api/client'
-import { DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
+import { DEFAULT_PROCESS_WEIGHT, processWeightError } from '@/lib/score.utils'
 import { parseSessionDrafts, toSessionDrafts } from '@/lib/schedule'
 import { SessionsEditor } from './SessionsEditor'
 import type { Course, CourseStatus, DayOfWeek } from '@/types/student'
@@ -11,7 +11,8 @@ import type { Course, CourseStatus, DayOfWeek } from '@/types/student'
 interface CourseModalProps {
   isOpen: boolean
   onClose: () => void
-  onSubmit: (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) => void
+  /** `changes`: chỉ các trường người dùng đã sửa so với lúc mở form */
+  onSubmit: (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>, changes: Partial<Course>) => void
   initialData?: Course | null
   isSubmitting?: boolean
   /** Sinh viên nhập lịch cho môn của mình; danh mục học phần của AD không có lịch */
@@ -67,6 +68,10 @@ function CourseModalForm({
   const [colorTag, setColorTag] = useState(initialData?.colorTag || '#3b82f6')
   const [description, setDescription] = useState(initialData?.description ?? '')
 
+  // Sinh viên chỉ được sửa phần không dùng chung với người khác (server cũng chặn, trả 403)
+  const lockClass = canEditSessions && Boolean(initialData?.isSharedClass)
+  const lockCourse = canEditSessions && Boolean(initialData?.isSharedCourse)
+
   const handleCreditsChange = (val: number) => {
     setCredits(val)
     if (!initialData) {
@@ -77,9 +82,33 @@ function CourseModalForm({
 
   const normalizedWeight = Math.min(1, Math.max(0, Number.isFinite(trongSoQt) ? trongSoQt : DEFAULT_PROCESS_WEIGHT))
 
+  // Môn cũ giữ nguyên trọng số thì vẫn sửa được các trường khác (server cũng xét như vậy)
+  const weightUnchanged =
+    !!initialData && initialData.trongSoQt === normalizedWeight && initialData.credits === credits && initialData.name === name.trim()
+  const weightError = weightUnchanged ? null : processWeightError(normalizedWeight, Number(credits) || 3, name)
+
+  const changedFields = (data: Partial<Course>): Partial<Course> => {
+    const opened: Partial<Course> = {
+      name: initialData?.name ?? '',
+      departmentCode: initialData?.departmentCode || 'Trường CNTT & TT',
+      credits: initialData?.credits ?? 3,
+      tuitionCredits: initialData?.tuitionCredits ?? initialData?.credits ?? 3,
+      trongSoQt: initialData?.trongSoQt ?? DEFAULT_PROCESS_WEIGHT,
+      isCompulsory: initialData?.isCompulsory ?? true,
+      allocation: initialData?.allocation || `${initialData?.credits ?? 3}(2-1-0-6)`,
+      semester: initialData?.semester ?? '20261',
+      description: initialData?.description ?? '',
+    }
+    const keys = Object.keys(opened) as (keyof Course)[]
+    return {
+      ...Object.fromEntries(keys.filter((k) => data[k] !== opened[k]).map((k) => [k, data[k]])),
+      ...(data.lichHoc ? { lichHoc: data.lichHoc } : {}),
+    }
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!code.trim() || !name.trim()) return
+    if (!code.trim() || !name.trim() || weightError) return
 
     const lichHoc = parseSessionDrafts(sessions)
     if (typeof lichHoc === 'string') return setSessionError(lichHoc)
@@ -87,7 +116,7 @@ function CourseModalForm({
     // Chỉ gửi khi có thay đổi: lớp có nhiều sinh viên không cho sửa lịch
     const sessionsChanged = JSON.stringify(lichHoc) !== JSON.stringify(initialData?.lichHoc ?? [])
 
-    onSubmit({
+    const data = {
       code: code.trim().toUpperCase(),
       name: name.trim(),
       departmentCode: departmentCode.trim() || 'Trường CNTT & TT',
@@ -106,7 +135,8 @@ function CourseModalForm({
       ...(canEditSessions && sessionsChanged ? { lichHoc } : {}),
       colorTag,
       description: description.trim(),
-    })
+    }
+    onSubmit(data, changedFields(data))
   }
 
   return (
@@ -135,6 +165,13 @@ function CourseModalForm({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+          {lockCourse && (
+            <p role="note" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+              {lockClass
+                ? 'Lớp này có sinh viên khác nên bạn chỉ xem được thông tin chung. Điểm của bạn vẫn nhập bình thường.'
+                : 'Học phần này có sinh viên khác đang dùng nên không sửa được tên, tín chỉ. Bạn vẫn sửa được trọng số, học kỳ và lịch của lớp mình.'}
+            </p>
+          )}
           {/* Mã học phần & Tên học phần (Bắt buộc theo CSDL hoc_phan) */}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-1 space-y-1">
@@ -154,6 +191,7 @@ function CourseModalForm({
                 required
                 placeholder="VD: Kỹ thuật phần mềm"
                 value={name}
+                disabled={lockCourse}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
@@ -166,6 +204,7 @@ function CourseModalForm({
               <Input
                 placeholder="VD: Trường CNTT & TT"
                 value={departmentCode}
+                disabled={lockCourse}
                 onChange={(e) => setDepartmentCode(e.target.value)}
               />
             </div>
@@ -180,6 +219,7 @@ function CourseModalForm({
                 min={1}
                 max={15}
                 value={credits}
+                disabled={lockCourse}
                 onChange={(e) => handleCreditsChange(Number(e.target.value))}
               />
             </div>
@@ -191,6 +231,7 @@ function CourseModalForm({
                 title="Mã học kỳ gồm 5 chữ số, ví dụ 20261"
                 placeholder="VD: 20261"
                 value={semester}
+                disabled={lockClass}
                 onChange={(e) => setSemester(e.target.value)}
               />
             </div>
@@ -202,6 +243,7 @@ function CourseModalForm({
                 max={1}
                 step={0.05}
                 value={trongSoQt}
+                disabled={lockClass}
                 onChange={(e) => setTrongSoQt(Number(e.target.value))}
               />
             </div>
@@ -220,6 +262,7 @@ function CourseModalForm({
                 <button
                   key={preset}
                   type="button"
+                  disabled={lockClass}
                   onClick={() => setTrongSoQt(preset)}
                   className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
                     Math.abs(normalizedWeight - preset) < 0.001
@@ -231,6 +274,11 @@ function CourseModalForm({
                 </button>
               ))}
             </div>
+            {weightError && (
+              <p role="alert" className="w-full text-xs text-red-600 dark:text-red-400">
+                {weightError}
+              </p>
+            )}
           </div>
 
           {/* Tín chỉ học phí, Phân bổ giờ học, Tính chất học phần */}
@@ -242,6 +290,7 @@ function CourseModalForm({
                 min={1}
                 max={15}
                 value={tuitionCredits}
+                disabled={lockCourse}
                 onChange={(e) => setTuitionCredits(Number(e.target.value))}
               />
             </div>
@@ -250,6 +299,7 @@ function CourseModalForm({
               <Input
                 placeholder="3(2-1-0-6)"
                 value={allocation}
+                disabled={lockCourse}
                 onChange={(e) => setAllocation(e.target.value)}
               />
             </div>
@@ -257,6 +307,7 @@ function CourseModalForm({
               <label className="text-xs font-semibold text-muted-foreground">Tính chất</label>
               <select
                 value={isCompulsory ? 'compulsory' : 'elective'}
+                disabled={lockCourse}
                 onChange={(e) => setIsCompulsory(e.target.value === 'compulsory')}
                 className="w-full rounded-md border bg-background px-2 py-2 text-xs shadow-xs focus:ring-1 focus:ring-ring"
               >
@@ -266,7 +317,7 @@ function CourseModalForm({
             </div>
           </div>
 
-          {canEditSessions && (
+          {canEditSessions && !lockClass && (
             <>
               <SessionsEditor value={sessions} onChange={setSessions} semester={semester} />
               {sessionError && (
@@ -360,6 +411,7 @@ function CourseModalForm({
               className="w-full rounded-md border bg-background p-2 text-sm shadow-xs focus:ring-1 focus:ring-ring"
               placeholder="Tóm tắt đề cương, yêu cầu và nội dung học tập..."
               value={description}
+              disabled={lockCourse}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>

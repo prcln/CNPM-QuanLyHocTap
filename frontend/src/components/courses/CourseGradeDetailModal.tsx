@@ -21,7 +21,8 @@ import {
   computeCourseGrade,
   isValidScore,
   DEFAULT_PROCESS_WEIGHT,
-  FAIL_COMPONENT_BELOW,
+  failComponentBelow,
+  isThesisCourse,
   GRADE_SCALE,
   SCORE_STEP,
 } from '@/lib/score.utils'
@@ -72,8 +73,9 @@ function GradeForm({
   const diemQt = parseScore(qtText)
   const diemCk = parseScore(ckText)
   const isValid = [diemQt, diemCk].every((score) => score === null || isValidScore(score))
-  const calculated = computeCourseGrade(isValid ? diemQt : null, isValid ? diemCk : null, trongSoQt)
-  const hasLowComponent = [diemQt, diemCk].some((score) => score !== null && score < FAIL_COMPONENT_BELOW)
+  const calculated = computeCourseGrade(isValid ? diemQt : null, isValid ? diemCk : null, trongSoQt, course.name)
+  const failBelow = failComponentBelow(course.name)
+  const hasLowComponent = [diemQt, diemCk].some((score) => score !== null && score < failBelow)
 
   const handleSave = () => {
     updateGradeMutation.mutate(
@@ -200,9 +202,11 @@ function GradeForm({
               {calculated.score10 === null
                 ? 'Thiếu đầu điểm, không tính GPA'
                 : hasLowComponent
-                ? `Điểm liệt (< ${FAIL_COMPONENT_BELOW})`
+                ? `Điểm liệt (< ${failBelow})`
                 : calculated.passed
                 ? 'Tích lũy tín chỉ'
+                : isThesisCourse(course.name)
+                ? 'Đồ án tốt nghiệp phải đạt từ C'
                 : 'Điểm tổng kết < 4.0'}
             </div>
           </div>
@@ -283,7 +287,7 @@ function GradeForm({
           <div className="space-y-0.5">
             <span className="font-semibold">Quy định tính điểm ĐHBK Hà Nội (HUST):</span>
             <p className="text-[11px] opacity-90 leading-relaxed">
-              Điểm học phần = QT × trọng số + CK × (1 − trọng số), làm tròn 1 chữ số. Một đầu điểm dưới {FAIL_COMPONENT_BELOW} là điểm liệt (F). Thang điểm chữ (từ mức điểm):{' '}
+              Điểm học phần = QT × trọng số + CK × (1 − trọng số), làm tròn 1 chữ số. Một đầu điểm dưới {failBelow} là điểm liệt (F). Thang điểm chữ (từ mức điểm):{' '}
               {GRADE_SCALE.map((g) => `${g.letter} ≥ ${g.min10}`).join(', ')}, F &lt; 4.
             </p>
           </div>

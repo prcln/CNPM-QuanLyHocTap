@@ -1,6 +1,6 @@
-import { eq, and, isNull, count, ilike, inArray, or, SQL } from "drizzle-orm";
+import { eq, and, isNull, count, ilike, inArray, ne, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { lopHoc, hocPhan, svLh, teacherAssistant, sinhVien } from "../db/schema.js";
+import { diem, lopHoc, hocPhan, svLh, teacherAssistant, sinhVien } from "../db/schema.js";
 import { academicMemory, ClassData } from "./academic.memory.js";
 import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { AppError } from "../utils/response.utils.js";
@@ -188,6 +188,33 @@ export class ClassRepository {
     } catch {
       return academicMemory.svLh.filter((x) => x.masv === masv).map((x) => x.malh);
     }
+  }
+
+  /**
+   * Lớp và học phần (trong `mahps`) đang có sinh viên khác học hoặc có điểm của sinh viên khác.
+   * Tính cả lớp đã xóa mềm vì điểm cũ vẫn dùng tên, tín chỉ và trọng số của chúng.
+   */
+  async findSharedWithOthers(masv: number, mahps: string[]): Promise<{ malh: Set<number>; mahp: Set<string> }> {
+    let rows: { malh: number; mahp: string }[] = [];
+    if (mahps.length > 0) {
+      try {
+        const members = db
+          .selectDistinct({ malh: lopHoc.malh, mahp: lopHoc.mahp })
+          .from(svLh)
+          .innerJoin(lopHoc, eq(svLh.malh, lopHoc.malh))
+          .where(and(inArray(lopHoc.mahp, mahps), ne(svLh.masv, masv)));
+        const graded = db
+          .selectDistinct({ malh: lopHoc.malh, mahp: lopHoc.mahp })
+          .from(diem)
+          .innerJoin(lopHoc, eq(diem.malh, lopHoc.malh))
+          .where(and(inArray(lopHoc.mahp, mahps), ne(diem.masv, masv)));
+        rows = [...(await members), ...(await graded)];
+      } catch {
+        const others = new Set(academicMemory.svLh.filter((x) => x.masv !== masv).map((x) => x.malh));
+        rows = academicMemory.classes.filter((c) => mahps.includes(c.mahp) && others.has(c.malh));
+      }
+    }
+    return { malh: new Set(rows.map((r) => r.malh)), mahp: new Set(rows.map((r) => r.mahp.trim())) };
   }
 
   async findIdsByAssistant(masv: number): Promise<number[]> {

@@ -62,6 +62,11 @@ Hệ thống dự kiến bao gồm các phân hệ:
 | **FR-09** | Nhắc nhở deadline  | Hệ thống thông báo trước thời hạn theo cấu hình được xác định.                                                         |
 | **FR-10** | Quản lý hoạt động  | Người dùng có thể theo dõi các hoạt động học tập theo loại và trạng thái được xác định, nhận được thông báo hoạt động. |
 | **FR-11** | Trợ lý học tập AI  | Sinh viên có thể hỏi đáp bằng tiếng Việt; câu trả lời dựa trên dữ liệu học tập của chính tài khoản đang đăng nhập.     |
+| **FR-12** | Hồ sơ cá nhân      | Sinh viên xem, cập nhật hồ sơ và đổi mật khẩu của mình.                                                                |
+| **FR-13** | Quản trị người dùng| Quản trị viên thêm, đổi vai trò, đặt lại mật khẩu, xóa tài khoản.                                                      |
+| **FR-14** | Nhóm bài tập       | Sinh viên tạo, tham gia và rời nhóm của một bài tập.                                                                   |
+| **FR-15** | Học phần và lớp    | Sinh viên thêm, sửa, bỏ học phần đang theo dõi; đặt trọng số và lịch học.                                              |
+| **FR-16** | Thời khóa biểu     | Sinh viên xem lịch học, hạn nộp và hoạt động theo ngày.                                                                |
 
 ---
 
@@ -69,9 +74,11 @@ Hệ thống dự kiến bao gồm các phân hệ:
 
 | Mã         | Thuộc tính       | Mô tả                                                                             |
 | :--------- | :--------------- | :-------------------------------------------------------------------------------- |
-| **NFR-01** | Hiệu năng        | Các thao tác thông thường cần phản hồi nhanh trong điều kiện sử dụng đã xác định. |
-| **NFR-02** | Bảo mật          | Mỗi người dùng chỉ được truy cập dữ liệu thuộc quyền hạn của mình.                |
-| **NFR-03** | Tính chính xác   | Công thức tính điểm phải nhất quán với quy chế đào tạo được chọn.                 |
-| **NFR-04** | Khả dụng         | Giao diện dễ sử dụng, hỗ trợ các kích thước màn hình phổ biến.                    |
-| **NFR-05** | Khả năng bảo trì | Mã nguồn có cấu trúc rõ ràng, dễ kiểm thử và mở rộng.                             |
-| **NFR-06** | Tương thích      | Hệ thống hoạt động trên các trình duyệt được thống nhất trong phạm vi dự án.      |
+| **NFR-01** | Hiệu năng        | 95% yêu cầu API có thời gian phản hồi dưới 200 ms; gói giao diện dưới 1.5 MB.     |
+| **NFR-02** | Bảo mật          | 100% chức năng dữ liệu cá nhân yêu cầu xác thực và kiểm tra sở hữu; mật khẩu không lưu dạng rõ.|
+| **NFR-03** | Tính chính xác   | Một nguồn công thức điểm duy nhất, khớp quy chế đào tạo.                          |
+| **NFR-04** | Khả dụng         | Không tràn ngang ở bề rộng 375, 768, 1024, 1440 px; có trạng thái tải, lỗi, trống.|
+| **NFR-05** | Khả năng bảo trì | Mọi thay đổi phải qua kiểm tra cú pháp, build và test tự động.                    |
+| **NFR-06** | Tương thích      | Chạy đúng trên trình duyệt nhân Chromium bản mới (Chrome, Edge).                  |
+| **NFR-07** | Tài liệu         | Tệp tối đa 10 MB, đúng loại cho phép; liên kết chỉ nhận http/https.               |
+| **NFR-08** | Tải              | 20 người dùng đồng thời: không có yêu cầu lỗi, 95% phản hồi trong 200 ms.         |

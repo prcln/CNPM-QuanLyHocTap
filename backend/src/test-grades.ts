@@ -11,8 +11,7 @@ import {
   isValidScore,
   requiredFinalScore,
   summarize,
-  evaluationSemester,
-} from "./shared/grading.js";
+  evaluationSemester, isThesisCourse, processWeightError } from "./shared/grading.js";
 import { COURSE_CASES, TRANSCRIPT, TRANSCRIPT_EXPECTED } from "./shared/grading.fixtures.js";
 
 const PORT = 3095;
@@ -69,6 +68,19 @@ async function run() {
   check(requiredFinalScore(2.5, "D", 0.4) === null, "QT liệt thì không thể qua môn");
   check(requiredFinalScore(5, "A+", 0.4) === null, "Mục tiêu ngoài tầm trả null");
   check(requiredFinalScore(10, "D", 0.4) === 3, "CK tối thiểu không thấp hơn ngưỡng liệt");
+
+  console.log("\n--- Đồ án/khóa luận tốt nghiệp và trọng số theo quy chế (Điều 5, 13) ---");
+  const thesis = "Đồ án tốt nghiệp";
+  check(computeCourseGrade(4.5, 9, 0.5, thesis).letter === "F", "ĐATN: điểm thành phần 4.5 (< 5) là điểm liệt");
+  check(computeCourseGrade(4.5, 9, 0.5, "Đồ án môn học").letter === "C+", "Đồ án môn học vẫn dùng ngưỡng < 3");
+  check(computeCourseGrade(5, 5, 0.5, thesis).passed === false, "ĐATN đạt D+ vẫn chưa qua (phải từ C)");
+  check(computeCourseGrade(5.5, 5.5, 0.5, thesis).passed === true, "ĐATN đạt C là qua");
+  check(requiredFinalScore(5, "C", 0.5, thesis) === 6, "ĐATN: QT 5 cần CK 6 để đạt C");
+  check(isThesisCourse("Khóa luận tốt nghiệp cử nhân") && !isThesisCourse("Thực tập tốt nghiệp"), "Nhận diện khóa luận, không nhầm thực tập tốt nghiệp");
+  check([0.2, 0.3, 0.4, 0.5].every((w) => processWeightError(w, 3) === null), "Học phần 3 TC: QT 0.2-0.5 hợp lệ");
+  check(processWeightError(0.6, 2) !== null && processWeightError(0.1, 3) !== null, "Học phần từ 2 TC: QT 0.6 hoặc 0.1 bị từ chối");
+  check(processWeightError(0, 1) === null, "Học phần 1 TC được phép chỉ có điểm cuối kỳ");
+  check(processWeightError(0.4, 6, thesis) !== null, "ĐATN phải có trọng số 0.5/0.5");
 
   console.log("\n--- GPA/CPA: học lại, kỳ hè, thiếu điểm ---");
   const attempts = TRANSCRIPT.map((r) => ({ ...r, grade: computeCourseGrade(r.diemQt, r.diemCk, r.trongsoQt) }));
@@ -142,6 +154,15 @@ async function run() {
     check(updatedClass.status === 200 && updatedClass.data.trongsoQt === "0.50", "SV cập nhật trongso_qt của lớp mình lên 0.50");
     const selfGrade2 = await call("GET", `/students/me/grades/${selfMalh}`, SV);
     check(selfGrade2.data.diemHpSo === 8 && selfGrade2.data.diemChu === "B+", "Đổi trongso_qt tự động cập nhật điểm HP sang 8.0 (B+)");
+
+    check((await call("PUT", `/students/me/classes/${selfMalh}`, SV, { trongsoQt: 0.7 })).status === 400, "API từ chối trọng số QT 0.7 cho học phần 3 TC");
+    const badWeight = await call("POST", "/students/me/classes", SV, { mahp: "IT4997", ten: "Môn sai trọng số", tinChiDaoTao: 3, hocKy: "20262", trongsoQt: 0.1 });
+    check(badWeight.status === 400, "API từ chối tạo môn 3 TC với trọng số QT 0.1");
+    const thesisClass = await call("POST", "/students/me/classes", SV, { mahp: "IT4996", ten: "Đồ án tốt nghiệp", tinChiDaoTao: 6, hocKy: "20262" });
+    check(thesisClass.status === 201 && thesisClass.data.trongsoQt === "0.50", "ĐATN mặc định trọng số 0.5", thesisClass.data);
+    const thesisGrade = await call("POST", `/students/me/grades/${thesisClass.data.malh}`, SV, { diemQt: 4.5, diemCk: 9 });
+    check(thesisGrade.data.diemChu === "F", "API tính ĐATN có điểm thành phần 4.5 là F", thesisGrade.data);
+    await call("DELETE", `/students/me/grades/${thesisClass.data.malh}`, SV);
 
     console.log("\n--- Xóa điểm: không còn dữ liệu mẫu thế chỗ ---");
     for (const malh of [1, 2, 3, selfMalh]) await call("DELETE", `/students/me/grades/${malh}`, SV);

@@ -1,7 +1,6 @@
 import { apiClient } from './client'
 import { getMockDb, sleep } from './mockProvider'
-import type { ScheduleSession, Semester, SessionInput } from '@/lib/schedule'
-import type { ApiClassDto } from '@/types/academic'
+import type { ScheduleSession, Semester } from '@/lib/schedule'
 import type { UserRole } from '@/types/auth'
 import type { DayOfWeek } from '@/types/student'
 
@@ -18,10 +17,6 @@ const MOCK_DAY: Record<DayOfWeek, number> = {
 const isBackend = () => apiClient.getMode() === 'backend'
 
 const getData = async <T>(endpoint: string): Promise<T> => (await apiClient.request<{ data: T }>(endpoint)).data
-
-const send = async (endpoint: string, method: string, body?: unknown) => {
-  await apiClient.request(endpoint, { method, body: body ? JSON.stringify(body) : undefined })
-}
 
 /** Chế độ mock: mỗi môn đang học thành một buổi hằng tuần. */
 const mockSessions = async (): Promise<ScheduleSession[]> => {
@@ -62,14 +57,4 @@ export const scheduleApi = {
     const codes = [...new Set((await mockSessions()).map((s) => s.hocKy))]
     return codes.map((hocKy) => ({ hocKy, ngayBatDau: '2026-09-07', soTuan: 20 }))
   },
-
-  getClasses: () => getData<ApiClassDto[]>('/classes?limit=100'),
-
-  createSession: (malh: number, input: SessionInput) => send(`/classes/${malh}/schedule`, 'POST', input),
-
-  updateSession: (malichhoc: number, input: SessionInput) => send(`/schedules/${malichhoc}`, 'PUT', input),
-
-  removeSession: (malichhoc: number) => send(`/schedules/${malichhoc}`, 'DELETE'),
-
-  saveSemester: ({ hocKy, ...body }: Semester) => send(`/semesters/${hocKy}`, 'PUT', body),
 }

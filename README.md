@@ -125,6 +125,7 @@ npm test
 # Hoặc chạy từng bộ test độc lập:
 npm run test:integration  # 15 kịch bản tích hợp API
 npm run test:nfr          # Đo đạc 150 mẫu p50/p90/p95/p99 & luồng E2E
+npm run test:load         # Đo tải 10, 20, 50 người dùng đồng thời (mặc định chạy trong bộ nhớ)
 ```
 
 #### Build Production Backend:
@@ -232,7 +233,8 @@ Tất cả dữ liệu API trả về từ bảng CSDL quan hệ (`ma_hp`, `ten_
 | **NFR-01: Bundle Frontend** | $< 1.5\text{ MB}$ | Bundle gzip: **$209\text{ kB}$** (CSS gzip: $15.2\text{ kB}$), First Contentful Paint $< 0.8\text{ s}$ |  **ĐẠT** |
 | **NFR-02: Bảo Mật (Security)** | An toàn danh tính & chống brute-force | JWT Access Token, HttpOnly Cookie cho Refresh Token, Rate Limiter (300 req/15min), CORS Whitelist theo môi trường, 0 lỗ hổng nghiêm trọng ở production |  **ĐẠT** |
 | **NFR-04: Khả Dụng & Responsive** | Tương thích đa thiết bị | Breakpoints chuẩn Tailwind v4 (Mobile $375\text{px}$, Tablet $768\text{px}$, Desktop $1024\text{px}$, Wide $1440\text{px}$), Bảng điểm `@tanstack/react-table` hỗ trợ horizontal scroll mượt mà |  **ĐẠT** |
-| **NFR-06: Khả Năng Tương Thích** | Đa trình duyệt & Chống sập | Chuẩn ES2023 chạy tốt trên Chrome, Firefox, Safari, Edge. Circuit Breaker tự động chuyển Fallback Store khi DB gián đoạn |  **ĐẠT** |
+| **NFR-06: Tương Thích** | Trình duyệt nhân Chromium bản mới (Chrome, Edge) | Chrome 159: 10 màn hình chạy đúng, không lỗi JavaScript. Edge chưa chạy riêng; Firefox và Safari chưa kiểm thử | **ĐẠT** trên Chrome |
+| **NFR-08: Tải** | 20 người đồng thời, p95 < 200 ms | 10 / 20 / 50 người: p95 105 / 147 / 302 ms, 0 lỗi (`npm run test:load`, PostgreSQL cục bộ) | **ĐẠT** ở 20 người |
 
 ---
 

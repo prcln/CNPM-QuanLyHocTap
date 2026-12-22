@@ -34,7 +34,7 @@ import {
   requiredFinalScore,
   getAcademicStanding,
   evaluationSemester,
-  FAIL_COMPONENT_BELOW,
+  failComponentBelow,
   GRADE_SCALE,
   SCORE_STEP,
 } from '@/lib/score.utils'
@@ -140,7 +140,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
 
   const requiredCk = useMemo(() => {
     if (!activeHelperRow || activeHelperRow.simDiemQt === null) return null
-    return requiredFinalScore(activeHelperRow.simDiemQt, targetHelperLetter, activeHelperRow.simTrongSoQt)
+    return requiredFinalScore(activeHelperRow.simDiemQt, targetHelperLetter, activeHelperRow.simTrongSoQt, activeHelperRow.name)
   }, [activeHelperRow, targetHelperLetter])
 
   // Handlers for updating ephemeral hypothetical values
@@ -181,7 +181,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
         toast.warning('Hãy nhập điểm quá trình giả định trước.')
         return
       }
-      const needed = requiredFinalScore(row.simDiemQt, targetLetter, row.simTrongSoQt)
+      const needed = requiredFinalScore(row.simDiemQt, targetLetter, row.simTrongSoQt, row.name)
       if (needed === null) {
         toast.warning(
           `Với điểm QT ${row.simDiemQt.toFixed(1)}, không thể đạt mức ${targetLetter}. Hãy tăng điểm QT giả định trước!`,
@@ -438,7 +438,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
         cell: ({ row }) => {
           const item = row.original
           const changed = !item.isCustom && item.simDiemCk !== item.originalDiemCk
-          const isFailingCk = item.included && item.simDiemCk !== null && item.simDiemCk < FAIL_COMPONENT_BELOW
+          const isFailingCk = item.included && item.simDiemCk !== null && item.simDiemCk < failComponentBelow(item.name)
           return (
             <div className="flex flex-col items-center gap-0.5">
               <Input
@@ -462,7 +462,7 @@ export function GradeSimulator({ onSwitchToRealGrades }: GradeSimulatorProps) {
               />
               {isFailingCk ? (
                 <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                  Liệt CK (&lt;{FAIL_COMPONENT_BELOW})
+                  Liệt CK (&lt;{failComponentBelow(item.name)})
                 </span>
               ) : changed ? (
                 <span className="text-[10px] text-muted-foreground">

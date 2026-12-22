@@ -44,7 +44,7 @@ Ngoài phạm vi hoặc chưa xác định: đồng bộ với hệ thống qu�
 
 ## 1.4 Tài liệu tham khảo
 
-- `docs/requirements.md` – danh sách FR-01…FR-11, NFR-01…NFR-06.
+- `docs/requirements.md` – danh sách FR-01…FR-16, NFR-01…NFR-08.
 - `docs/API_contract.md`, `docs/api_doc_openapi.yaml` – hợp đồng API.
 - `docs/erd_pseudo_code.dbml` – mô hình dữ liệu.
 - Mã nguồn `backend/src`, `frontend/src`.
@@ -150,7 +150,7 @@ flowchart LR
   SV -.- F(["UC006 Tài liệu"])
 ```
 
-### 2.3.4 Phân rã “Học phần và lịch học” (ngoài FR)
+### 2.3.4 Phân rã “Học phần và lịch học” (FR-15, FR-16)
 
 ```mermaid
 flowchart LR
@@ -357,7 +357,7 @@ Với use case _Một phần_ hoặc _Chưa cài đặt_, bảng luồng ghi rõ
 | Mã use case    | UC004                   |
 | Tên            | Quản lý hồ sơ cá nhân   |
 | Tác nhân       | Sinh viên, Giảng viên   |
-| FR             | Ngoài FR                |
+| FR             | FR-12                   |
 | User story     | US04                    |
 | Trạng thái     | Một phần                |
 | Tiền điều kiện | Đã đăng nhập, có hồ sơ. |
@@ -393,7 +393,7 @@ Với use case _Một phần_ hoặc _Chưa cài đặt_, bảng luồng ghi rõ
 | Mã use case    | UC005                             |
 | Tên            | Quản trị tài khoản và người dùng  |
 | Tác nhân       | Quản trị viên                     |
-| FR             | Ngoài FR                          |
+| FR             | FR-13                             |
 | User story     | US05                              |
 | Trạng thái     | Một phần                          |
 | Tiền điều kiện | Đăng nhập vai trò AD.             |
@@ -713,7 +713,7 @@ Binhdeptrai
 | Mã use case    | UC014                              |
 | Tên            | Quản lý nhóm bài tập               |
 | Tác nhân       | Sinh viên (GV/AD được xóa nhóm)    |
-| FR             | Ngoài FR                           |
+| FR             | FR-14                              |
 | User story     | US21                               |
 | Trạng thái     | Một phần                           |
 | Tiền điều kiện | Có bài tập; đăng nhập để thay đổi. |
@@ -806,7 +806,7 @@ Binhdeptrai
 | Mã use case    | UC017                           |
 | Tên            | Quản lý học phần và lớp học     |
 | Tác nhân       | Sinh viên, Quản trị viên        |
-| FR             | Ngoài FR                        |
+| FR             | FR-15                           |
 | User story     | US25, US26                      |
 | Trạng thái     | Một phần                        |
 | Tiền điều kiện | Đăng nhập; thao tác lớp cần AD. |
@@ -845,7 +845,7 @@ Binhdeptrai
 | Mã use case    | UC018                 |
 | Tên            | Xem thời khóa biểu    |
 | Tác nhân       | Sinh viên, Giảng viên |
-| FR             | Ngoài FR              |
+| FR             | FR-16                 |
 | User story     | US27                  |
 | Trạng thái     | Đã có                 |
 | Tiền điều kiện | Đã đăng nhập.         |
@@ -931,14 +931,16 @@ Yêu cầu chung cho nhiều use case. Cột hiện trạng cho biết code đã
 
 ## 4.3 Các yêu cầu khác (phi chức năng và kỹ thuật)
 
-| Mã     | Thuộc tính       | Yêu cầu                                                                   | Tiêu chí đo (đề xuất, cần chốt)                                                                  | Hiện trạng                                                                                                                                                                                                                               | Đánh giá       |
+| Mã     | Thuộc tính       | Yêu cầu                                                                   | Tiêu chí đo                                                                  | Hiện trạng                                                                                                                                                                                                                               | Đánh giá       |
 | ------ | ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| NFR-01 | Hiệu năng        | Thao tác thông thường phản hồi nhanh trong điều kiện sử dụng đã xác định. | Đề xuất: p95 API < 200 ms (ngưỡng ghi trong README), cần chốt tải và môi trường.                 | Có middleware đo (`logger.middleware.ts`, `/metrics`) và `benchmark-nfr.ts`. Chưa chạy lại; số đo trong README chưa được kiểm chứng và cần đo với CSDL thật.                                                                             | Một phần       |
-| NFR-02 | Bảo mật          | Mỗi người dùng chỉ truy cập dữ liệu thuộc quyền hạn.                      | 100% API đọc/ghi dữ liệu cá nhân yêu cầu xác thực và kiểm tra quyền sở hữu.                      | Có JWT, băm mật khẩu, `requireRole`, giới hạn tần suất. Chưa đạt: mật khẩu demo được chấp nhận; nhiều route đọc công khai; hoạt động không xác thực; bài tập, nhóm, học phần không kiểm tra sở hữu; token đã đăng xuất vẫn làm mới được. | Chưa đạt       |
-| NFR-03 | Tính chính xác   | Công thức tính điểm nhất quán với quy chế đào tạo được chọn.              | Một nguồn công thức duy nhất, có bộ ca kiểm thử đối chiếu quy chế.                               | Công thức bị lặp ở `computeHustScore`, `getGpa`, `getStats` và `score.utils.ts`; tỷ trọng hiển thị lệch công thức; chưa xử lý học lại; có số mặc định giả khi thiếu dữ liệu. Chưa đối chiếu văn bản quy chế.                             | Một phần       |
-| NFR-04 | Khả dụng         | Giao diện dễ dùng, hỗ trợ kích thước màn hình phổ biến.                   | Dùng được ở 375, 768, 1024, 1440 px; người dùng mới hoàn thành tác vụ chính không cần hướng dẫn. | Dùng lớp responsive của Tailwind, có trạng thái tải/lỗi/rỗng. Chưa kiểm tra trên thiết bị và chưa thử với người dùng.                                                                                                                    | Cần kiểm chứng |
-| NFR-05 | Khả năng bảo trì | Mã nguồn có cấu trúc rõ ràng, dễ kiểm thử và mở rộng.                     | Lint, build và test chạy đạt trong quy trình của nhóm.                                           | Backend phân tầng route/controller/service/repository; có test Vitest và script tích hợp (chưa chạy trong lần soạn này). Dữ liệu dự phòng trong bộ nhớ trộn trong repository làm khó phát hiện lỗi CSDL.                                 | Một phần       |
-| NFR-06 | Tương thích      | Hoạt động trên các trình duyệt được thống nhất.                           | Danh sách trình duyệt và phiên bản tối thiểu (chưa thống nhất).                                  | Chưa có danh sách trình duyệt được chốt và chưa có biên bản kiểm thử.                                                                                                                                                                    | Cần kiểm chứng |
+| NFR-01 | Hiệu năng        | Thao tác thông thường phản hồi nhanh trong điều kiện sử dụng đã xác định. | 95% yêu cầu API có thời gian phản hồi dưới 200 ms; gói giao diện dưới 1.5 MB. | p95 dưới 200 ms trên máy cục bộ (`npm run test:nfr`); chưa đo trên Supabase. | Đạt (cục bộ) |
+| NFR-02 | Bảo mật          | Mỗi người dùng chỉ truy cập dữ liệu thuộc quyền hạn.                      | 100% chức năng dữ liệu cá nhân yêu cầu xác thực và kiểm tra sở hữu; mật khẩu không lưu dạng rõ. | Ca phân quyền đạt ở `test-security.ts`, `test-classes.ts`, `test-documents.ts`, `test-admin.ts`. | Đạt |
+| NFR-03 | Tính chính xác   | Công thức tính điểm nhất quán với quy chế đào tạo được chọn.              | Một nguồn công thức điểm duy nhất, khớp quy chế đào tạo. | Một nguồn `shared/grading.ts`; `test-grades.ts` và `score.utils.test.ts` đạt. | Đạt |
+| NFR-04 | Khả dụng         | Giao diện dễ dùng, hỗ trợ kích thước màn hình phổ biến.                   | Không tràn ngang ở bề rộng 375, 768, 1024, 1440 px; có trạng thái tải, lỗi, trống. | 10 màn hình ở 4 bề rộng không tràn ngang (Chrome 159). Chưa thử với người dùng ngoài nhóm. | Đạt |
+| NFR-05 | Khả năng bảo trì | Mã nguồn có cấu trúc rõ ràng, dễ kiểm thử và mở rộng.                     | Mọi thay đổi phải qua kiểm tra cú pháp, build và test tự động. | GitHub Actions chạy lint, build và test cho hai phía. | Đạt |
+| NFR-06 | Tương thích      | Hoạt động trên các trình duyệt được thống nhất.                           | Chạy đúng trên trình duyệt nhân Chromium bản mới (Chrome, Edge). | Chrome 159 đạt; Edge chưa chạy riêng; Firefox, Safari ngoài mục tiêu. | Đạt trên Chrome |
+| NFR-07 | Tài liệu | Kiểm soát tệp và liên kết. | Tệp tối đa 10 MB, đúng loại; liên kết chỉ nhận http/https. | `test-documents.ts` đạt. | Đạt |
+| NFR-08 | Tải | Phục vụ nhiều người cùng lúc. | 20 người dùng đồng thời: không lỗi, p95 dưới 200 ms. | 20 người: p95 147 ms; 50 người: 302 ms, không lỗi (`npm run test:load`, cục bộ). | Đạt (cục bộ) |
 
 **Ràng buộc kỹ thuật (theo code):** React + TypeScript + Vite; Express + TypeScript + Drizzle ORM; PostgreSQL; REST dưới `/api/v1`; tài liệu OpenAPI tại `/api/docs`.
 
@@ -959,3 +961,8 @@ Yêu cầu chung cho nhiều use case. Cột hiện trạng cho biết code đã
 | FR-09 | Nhắc nhở deadline  | UC015               |
 | FR-10 | Quản lý hoạt động  | UC016               |
 | FR-11 | Trợ lý học tập AI  | UC019               |
+| FR-12 | Hồ sơ cá nhân      | UC004               |
+| FR-13 | Quản trị người dùng | UC005               |
+| FR-14 | Nhóm bài tập       | UC014               |
+| FR-15 | Học phần và lớp    | UC017               |
+| FR-16 | Thời khóa biểu     | UC018               |

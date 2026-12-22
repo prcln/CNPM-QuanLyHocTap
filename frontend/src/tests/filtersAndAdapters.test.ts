@@ -1,3 +1,4 @@
+import { adaptClassChanges } from '@/lib/adapters/classAdapter'
 import { describe, it, expect } from 'vitest'
 import {
   adaptCourseRawToViewModel,
@@ -181,5 +182,12 @@ describe('Schema Adapters: Snake_case to View Model Suite', () => {
     expect(assignmentVm.classId).toBe('101')
     expect(assignmentVm.title).toBe('Báo cáo Sprint 1')
     expect(assignmentVm.status).toBe('in_progress')
+  })
+})
+
+describe('sửa lớp của sinh viên', () => {
+  it('chỉ gửi trường đã đổi, không điền mặc định đè lên dữ liệu chung', () => {
+    expect(adaptClassChanges({ trongSoQt: 0.3 })).toEqual({ trongsoQt: 0.3 })
+    expect(adaptClassChanges({})).toEqual({})
   })
 })

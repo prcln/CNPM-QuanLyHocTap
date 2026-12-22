@@ -12,6 +12,9 @@ export interface ApiClassDto {
   malhLt?: number | null
   tenHocPhan?: string | null
   tinChi?: number | null
+  /** Có sinh viên khác trong lớp / học phần: thông tin chung chỉ xem */
+  lopDungChung?: boolean
+  hocPhanDungChung?: boolean
 }
 
 export interface ApiClassScheduleDto {

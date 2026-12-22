@@ -1,3 +1,4 @@
+import { adaptClassChanges } from '@/lib/adapters/classAdapter'
 import { getMockDb, sleep, getSimulatedLatency, setSimulatedLatency } from './mockProvider'
 import { apiClient } from './client'
 import { classApi, currentRole } from './classApi'
@@ -148,10 +149,10 @@ export const studentApi = {
       updates: Partial<Omit<Course, 'id' | 'createdAt'>>,
     ): Promise<Course> => {
       if (apiClient.getMode() === 'backend') {
-        const payload = adaptViewModelToCoursePayload(updates)
         if (currentRole() !== 'AD') {
-          return classApi.updateMine(toMalh(id), payload)
+          return classApi.updateMine(toMalh(id), adaptClassChanges(updates))
         }
+        const payload = adaptViewModelToCoursePayload(updates)
         const res = await apiClient.request<{ data: unknown } | unknown>(`/courses/${id}`, {
           method: 'PUT',
           body: JSON.stringify(payload),

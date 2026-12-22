@@ -43,7 +43,6 @@ export const studentQueryKeys = {
   schedule: {
     sessions: (role?: string) => ['schedule', 'sessions', role ?? 'SV'] as const,
     semesters: () => ['schedule', 'semesters'] as const,
-    classes: () => ['schedule', 'classes'] as const,
   },
 
   // Tài liệu học tập

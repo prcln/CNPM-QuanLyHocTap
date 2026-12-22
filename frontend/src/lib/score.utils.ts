@@ -25,6 +25,10 @@ export {
   SCORE_STEP,
   DEFAULT_PROCESS_WEIGHT,
   computeCourseGrade,
+  defaultProcessWeight,
+  failComponentBelow,
+  isThesisCourse,
+  processWeightError,
   evaluationSemester,
   isValidScore,
   requiredFinalScore,
@@ -52,7 +56,7 @@ type GradeInput = Omit<GradeRecord, 'overallScore' | 'gpaScore' | 'letterGrade'>
 
 /** Ghép kết quả học phần vào một dòng điểm (mock; chế độ backend dùng số của server). */
 export const toGradeRecord = (input: GradeInput): GradeRecord => {
-  const grade = computeCourseGrade(input.diemQt, input.diemCk, input.trongSoQt)
+  const grade = computeCourseGrade(input.diemQt, input.diemCk, input.trongSoQt, input.courseName)
   return { ...input, overallScore: grade.score10, gpaScore: grade.gpa4, letterGrade: grade.letter }
 }
 
@@ -65,14 +69,14 @@ const buildRow = (
   const originalDiemQt = grade?.diemQt ?? null
   const originalDiemCk = grade?.diemCk ?? null
   const originalTrongSoQt = grade?.trongSoQt ?? weight
-  const original = computeCourseGrade(originalDiemQt, originalDiemCk, originalTrongSoQt)
+  const original = computeCourseGrade(originalDiemQt, originalDiemCk, originalTrongSoQt, base.name)
 
   // undefined = chưa thử gì, null = đã xóa trống ô điểm
   const simDiemQt = override?.diemQt !== undefined ? override.diemQt : originalDiemQt
   const simDiemCk = override?.diemCk !== undefined ? override.diemCk : originalDiemCk
   const simTrongSoQt = override?.trongSoQt ?? originalTrongSoQt
   const credits = override?.credits !== undefined ? Math.max(1, Math.round(override.credits)) : base.credits
-  const sim = computeCourseGrade(simDiemQt, simDiemCk, simTrongSoQt)
+  const sim = computeCourseGrade(simDiemQt, simDiemCk, simTrongSoQt, base.name)
 
   return {
     ...base,
@@ -159,7 +163,7 @@ export const buildSimulationRows = (
 
   // Môn giả định do sinh viên tự thêm; trùng mã học phần nghĩa là học cải thiện
   for (const custom of customCourses) {
-    const sim = computeCourseGrade(custom.diemQt, custom.diemCk, custom.trongSoQt)
+    const sim = computeCourseGrade(custom.diemQt, custom.diemCk, custom.trongSoQt, custom.name)
     rows.push({
       key: custom.id,
       classId: custom.id,
@@ -192,13 +196,13 @@ export const buildSimulationRows = (
 const actualAttempt = (row: SimulationRow): Attempt => ({
   mahp: row.code,
   credits: row.credits,
-  grade: computeCourseGrade(row.originalDiemQt, row.originalDiemCk, row.originalTrongSoQt),
+  grade: computeCourseGrade(row.originalDiemQt, row.originalDiemCk, row.originalTrongSoQt, row.name),
 })
 
 const simulatedAttempt = (row: SimulationRow): Attempt => ({
   mahp: row.code,
   credits: row.credits,
-  grade: computeCourseGrade(row.simDiemQt, row.simDiemCk, row.simTrongSoQt),
+  grade: computeCourseGrade(row.simDiemQt, row.simDiemCk, row.simTrongSoQt, row.name),
 })
 
 /**
