@@ -26,7 +26,7 @@ export const taiKhoan = pgTable("tai_khoan", {
   matk: serial("matk").primaryKey(),
   username: varchar("username", { length: 255 }).notNull().unique(),
   password: varchar("password", { length: 255 }).notNull(),
-  role: char("role", { length: 2 }).notNull().default("SV"), // SV, GV, AD
+  role: char("role", { length: 2 }).notNull().default("SV"), // SV, AD
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   deletedAt: timestamp("deleted_at"),
@@ -64,7 +64,7 @@ export const refreshTokensRelations = relations(refreshTokens, ({ one }) => ({
 }));
 
 // =========================================================================
-// 2. Module Sinh Viên & Giảng Viên
+// 2. Module Sinh Viên
 // =========================================================================
 
 export const sinhVien = pgTable("sinh_vien", {
@@ -83,6 +83,8 @@ export const sinhVien = pgTable("sinh_vien", {
   deletedAt: timestamp("deleted_at"),
 });
 
+// Vai trò giảng viên đã bỏ: giang_vien và gv_lh không còn được đọc/ghi. Giữ khai báo để
+// drizzle không sinh migration xóa bảng (mất dữ liệu cũ).
 export const giangVien = pgTable("giang_vien", {
   magv: integer("magv").primaryKey(), // Mã GV (ví dụ: 82)
   matk: integer("matk").notNull().unique().references(() => taiKhoan.matk, { onDelete: "cascade" }),
@@ -333,7 +335,7 @@ export const thamGiaHoatDong = pgTable(
     trangThai: varchar("trang_thai", { length: 20 }).notNull().default("DangKy"), // DangKy, DaThamGia
     ngayDangKy: timestamp("ngay_dang_ky").defaultNow().notNull(),
     ngayXacNhan: timestamp("ngay_xac_nhan"),
-    nguoiXacNhan: integer("nguoi_xac_nhan"), // matk của GV/AD xác nhận
+    nguoiXacNhan: integer("nguoi_xac_nhan"), // matk người xác nhận
   },
   (t) => [primaryKey({ columns: [t.mahd, t.masv] })]
 );

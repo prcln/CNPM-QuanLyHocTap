@@ -36,7 +36,6 @@ async function run() {
   const tokenOf = (matk: number, username: string, role: string) =>
     generateAccessToken({ matk, username, role });
   const AD = tokenOf(1, "admin", "AD");
-  const GV = tokenOf(2, "gv_huong", "GV");
   const SV1 = tokenOf(3, "sv_20210001", "SV"); // học lớp 1, 2, 3
   const SV2 = tokenOf(4, "sv_20210002", "SV"); // học lớp 1, 4
 
@@ -76,7 +75,7 @@ async function run() {
   try {
     console.log("\n--- 2. Phân quyền SV-only & Gắn lớp malh bắt buộc ---");
     check((await call("GET", "/assignments")).status === 401, "Chưa đăng nhập bị chặn 401");
-    check((await call("GET", "/assignments", GV)).status === 403, "GV không truy cập API bài tập của SV");
+    check((await call("GET", "/assignments", AD)).status === 403, "AD không truy cập API bài tập của SV");
     check((await call("POST", "/assignments", AD, { malh: 1, title: "X" })).status === 403, "AD không tạo bài tập ở module SV");
     check((await call("POST", "/assignments", SV1, { title: "Thiếu malh" })).status === 400, "Thiếu malh trả 400, không rơi về lớp 1");
     check((await call("POST", "/assignments", SV1, { malh: 4, title: "Lớp ngoài" })).status === 403, "SV1 không tạo được bài ở lớp 4 không học");

@@ -1,3 +1,4 @@
+import "./test-env.js";
 process.env.NODE_ENV = "test";
 import app from "./app.js";
 import { Server } from "http";
@@ -12,7 +13,6 @@ async function run() {
 
   const tokenOf = (matk: number, username: string, role: string) => generateAccessToken({ matk, username, role });
   const SV1 = tokenOf(3, "sv_20210001", "SV");
-  const GV = tokenOf(2, "gv_huong", "GV");
   const AD = tokenOf(1, "admin", "AD");
 
   let failed = 0;
@@ -27,11 +27,11 @@ async function run() {
   });
   check(res1.status === 200, "Sinh viên lấy danh sách hoạt động thành công");
 
-  // 2. Create activity as lecturer (GV)
+  // 2. Create activity as admin
   const newActRes = await fetch(`${base}/activities`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${GV}`,
+      Authorization: `Bearer ${AD}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -47,13 +47,13 @@ async function run() {
       description: "Mô tả test",
     }),
   });
-  check(newActRes.status === 201 || newActRes.status === 200, "Giảng viên tạo hoạt động mới thành công");
+  check(newActRes.status === 201 || newActRes.status === 200, "Quản trị viên tạo hoạt động mới thành công");
 
-  // 3. Update activity as lecturer / admin
+  // 3. Update activity as admin
   const updateRes = await fetch(`${base}/activities/act-test-99`, {
     method: "PUT",
     headers: {
-      Authorization: `Bearer ${GV}`,
+      Authorization: `Bearer ${AD}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -70,17 +70,17 @@ async function run() {
   });
   check(regRes.status === 200, "Sinh viên đăng ký hoạt động thành công");
 
-  // 5. Confirm attendance (authorized GV/AD)
-  const confirmRes = await fetch(`${base}/activities/act-test-99/attendance/20210001`, {
+  // 5. Student records own attendance (event date is in the past)
+  const attendRes = await fetch(`${base}/activities/act-test-99/attend`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${GV}` },
+    headers: { Authorization: `Bearer ${SV1}` },
   });
-  check(confirmRes.status === 200, "Giảng viên phụ trách xác nhận tham gia thành công");
+  check(attendRes.status === 200, "Sinh viên tự ghi nhận tham gia thành công");
 
   // 6. Delete activity
   const delRes = await fetch(`${base}/activities/act-test-99`, {
     method: "DELETE",
-    headers: { Authorization: `Bearer ${GV}` },
+    headers: { Authorization: `Bearer ${AD}` },
   });
   check(delRes.status === 200, "Xóa/hủy hoạt động thành công");
 

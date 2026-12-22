@@ -42,7 +42,6 @@ async function run() {
 
   const tokenOf = (matk: number, username: string, role: string) => generateAccessToken({ matk, username, role });
   const AD = tokenOf(1, "admin", "AD");
-  const GV = tokenOf(2, "gv_huong", "GV");
   const SV = tokenOf(3, "sv_20210001", "SV");
   const SV2 = tokenOf(4, "sv_20210002", "SV");
   const masv = 20210001;
@@ -85,13 +84,13 @@ async function run() {
   });
 
   try {
-    console.log("\n--- Phân quyền SV-only, gỡ bỏ API điểm GV/AD & Audit timestamps ---");
+    console.log("\n--- Phân quyền SV-only, gỡ bỏ API điểm & Audit timestamps ---");
     check((await call("GET", "/classes/1/grades", AD)).status === 404, "Đã gỡ API GET /classes/:malh/grades");
-    check((await call("POST", "/classes/1/grades", GV, { masv, diemQt: 8 })).status === 404, "Đã gỡ API POST /classes/:malh/grades");
-    check((await call("PUT", `/classes/1/grades/${masv}`, GV, { diemQt: 8 })).status === 404, "Đã gỡ API PUT /classes/:malh/grades/:masv");
+    check((await call("POST", "/classes/1/grades", AD, { masv, diemQt: 8 })).status === 404, "Đã gỡ API POST /classes/:malh/grades");
+    check((await call("PUT", `/classes/1/grades/${masv}`, AD, { diemQt: 8 })).status === 404, "Đã gỡ API PUT /classes/:malh/grades/:masv");
     check((await call("DELETE", `/classes/1/grades/${masv}`, AD)).status === 404, "Đã gỡ API DELETE /classes/:malh/grades/:masv");
     check((await call("GET", `/students/${masv}/grades`, AD)).status === 404, "Đã gỡ API GET /students/:masv/grades");
-    check((await call("GET", "/students/me/grades", GV)).status === 403, "GV không gọi được endpoint điểm của SV");
+    check((await call("GET", "/students/me/grades", AD)).status === 403, "AD không gọi được endpoint điểm của SV");
     check((await call("PUT", "/students/me/grades/1", AD, { diemQt: 9 })).status === 403, "AD không gọi được endpoint điểm của SV");
     check((await call("PUT", "/students/me/grades/4", SV, { diemQt: 8 })).status === 403, "SV không ghi điểm lớp mình không học");
 

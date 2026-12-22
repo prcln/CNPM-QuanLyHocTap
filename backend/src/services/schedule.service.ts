@@ -66,20 +66,18 @@ export class ScheduleService {
     await scheduleRepository.delete(malichhoc);
   }
 
-  /** Gọi trước khi thêm sinh viên hoặc giảng viên vào lớp. */
-  async assertCanJoin(malh: number, who: { masv: number } | { magv: number }) {
+  /** Gọi trước khi thêm sinh viên vào lớp. */
+  async assertCanJoin(malh: number, who: { masv: number }) {
     const target = await scheduleRepository.find({ malhIn: [malh] });
     if (target.length === 0) return;
-    const theirClasses = "masv" in who
-      ? await classRepository.findIdsByStudent(who.masv)
-      : await classRepository.findIdsByLecturer(who.magv);
+    const theirClasses = await classRepository.findIdsByStudent(who.masv);
     const theirs = await scheduleRepository.find({
       malhIn: theirClasses.filter((id) => id !== malh),
       semester: target[0].hocKy,
     });
     for (const session of target) {
       const other = theirs.find((o) => slotsOverlap(session, o));
-      if (other) throw clash("masv" in who ? "học của sinh viên" : "dạy của giảng viên", other);
+      if (other) throw clash("học của sinh viên", other);
     }
   }
 
@@ -109,7 +107,7 @@ export class ScheduleService {
     return (await this.getSemesters()).find((s) => s.hocKy === code)?.soTuan ?? MAX_WEEKS;
   }
 
-  /** Một buổi học không được đụng phòng, giảng viên, sinh viên hay chính lớp đó. */
+  /** Một buổi học không được đụng phòng, sinh viên hay chính lớp đó. */
   private async assertFree(malh: number, semester: string, session: SessionInput, ignore?: number) {
     const overlapping = (await scheduleRepository.find({ semester })).filter(
       (o) => o.malichhoc !== ignore && slotsOverlap(session, o)
@@ -117,16 +115,12 @@ export class ScheduleService {
     if (overlapping.length === 0) return;
 
     const room = roomKey(session);
-    const { students, lecturers } = await scheduleRepository.members([malh, ...overlapping.map((o) => o.malh)]);
+    const { students } = await scheduleRepository.members([malh, ...overlapping.map((o) => o.malh)]);
     const myStudents = new Set(students.filter((x) => x.malh === malh).map((x) => x.masv));
-    const myLecturers = new Set(lecturers.filter((x) => x.malh === malh).map((x) => x.magv));
 
     for (const other of overlapping) {
       if (other.malh === malh) throw clash("trong cùng lớp", other);
       if (room && roomKey(other) === room) throw clash(`phòng ${session.phongHoc}`, other);
-      if (lecturers.some((x) => x.malh === other.malh && myLecturers.has(x.magv))) {
-        throw clash("giảng viên", other);
-      }
       const shared = students.filter((x) => x.malh === other.malh && myStudents.has(x.masv)).length;
       if (shared) throw clash(`của ${shared} sinh viên`, other);
     }

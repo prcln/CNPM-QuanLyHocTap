@@ -32,8 +32,8 @@ async function main() {
     assert.equal((await login("admin", "admin123")).status, 200);
 
     console.log("[3] Giả X-Forwarded-For không né được giới hạn theo tài khoản");
-    for (let i = 0; i < 5; i++) assert.equal((await login("gv_huong", "sai", { "X-Forwarded-For": `10.0.0.${i}` })).status, 401);
-    assert.equal((await login("gv_huong", "sai", { "X-Forwarded-For": "10.9.9.9" })).status, 429);
+    for (let i = 0; i < 5; i++) assert.equal((await login("admin", "sai", { "X-Forwarded-For": `10.0.0.${i}` })).status, 401);
+    assert.equal((await login("admin", "sai", { "X-Forwarded-For": "10.9.9.9" })).status, 429);
 
     console.log("[4] Giả X-Forwarded-For không né được giới hạn theo IP");
     let lastStatus = 0;

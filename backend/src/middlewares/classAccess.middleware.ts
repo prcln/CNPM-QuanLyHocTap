@@ -7,7 +7,7 @@ import { sendError } from "../utils/response.utils.js";
 const rules = {
   view: () => true,
   roster: canViewRoster,
-  manage: (relation: ClassRelation) => relation === "ADMIN" || relation === "LECTURER",
+  manage: (relation: ClassRelation) => relation === "ADMIN",
 };
 
 /**

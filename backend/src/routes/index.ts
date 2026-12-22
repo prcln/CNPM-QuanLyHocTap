@@ -27,7 +27,7 @@ apiV1Router.use("/students", studentRoutes);
 // 4. Module Học phần
 apiV1Router.use("/courses", courseRoutes);
 
-// 5. Module Lớp học (Bao gồm điểm lớp, sinh viên lớp, giảng viên lớp, lịch học lớp, bài tập lớp)
+// 5. Module Lớp học (Bao gồm điểm lớp, sinh viên lớp, lịch học lớp, bài tập lớp)
 apiV1Router.use("/classes", classRoutes);
 
 // 6. Module Lịch học

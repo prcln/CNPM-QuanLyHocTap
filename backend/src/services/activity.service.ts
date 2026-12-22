@@ -47,7 +47,7 @@ function toView(
 }
 
 class ActivityService {
-  /** `masv` bỏ trống với giảng viên / quản trị: không có dữ liệu cá nhân. */
+  /** `masv` bỏ trống với quản trị viên: không có dữ liệu cá nhân. */
   private async snapshot(masv?: number) {
     const [events, statuses] = await Promise.all([
       activityRepository.listEvents(),
@@ -109,8 +109,8 @@ class ActivityService {
   }
 
   async createActivity(data: any, user: { matk: number; role: string }) {
-    if (user.role !== "GV" && user.role !== "AD") {
-      throw new AppError("Chỉ giảng viên hoặc quản trị viên mới được tạo hoạt động", 403);
+    if (user.role !== "AD") {
+      throw new AppError("Chỉ quản trị viên mới được tạo hoạt động", 403);
     }
     return activityRepository.createEvent(data, user.matk);
   }

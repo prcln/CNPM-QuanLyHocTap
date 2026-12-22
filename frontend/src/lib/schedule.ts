@@ -20,7 +20,6 @@ export interface ScheduleSession {
   tenHocPhan: string
   loai: string | null
   hocKy: string
-  giangVien: string[]
 }
 
 export interface Semester {

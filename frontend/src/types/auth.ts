@@ -1,6 +1,6 @@
 // src/types/auth.ts
 
-export type UserRole = 'SV' | 'GV' | 'AD';
+export type UserRole = 'SV' | 'AD';
 
 export interface User {
   id: string;
@@ -16,7 +16,6 @@ export interface AuthUser {
   role?: UserRole;
   fullName?: string;
   studentId?: string; // MSSV (dành cho SV)
-  lecturerId?: string; // Mã GV (dành cho GV)
   email?: string;
   faculty?: string;
   avatar?: string;

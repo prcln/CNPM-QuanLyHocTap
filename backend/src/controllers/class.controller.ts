@@ -5,7 +5,7 @@ import { AuthenticatedRequest } from "../types/auth.types.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
 
 export class ClassController {
-  /** Lớp của người đang đăng nhập: SV thấy lớp tham gia, GV thấy lớp phụ trách, AD thấy tất cả. */
+  /** Lớp của người đang đăng nhập: SV thấy lớp tham gia, AD thấy tất cả. */
   async getClasses(req: AuthenticatedRequest, res: Response): Promise<void> {
     await this.list(req, res, () => classAccessService.visibleClassIds(req.user!));
   }
@@ -108,38 +108,6 @@ export class ClassController {
       const masv = Number(req.params.masv);
       await classService.removeStudent(malh, masv);
       sendSuccess(res, { malh, masv }, "Xóa sinh viên khỏi lớp thành công");
-    } catch (error: any) {
-      sendError(res, error.statusCode || 500, error.message, error.details);
-    }
-  }
-
-  async getLecturers(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const data = await classService.getLecturers(malh);
-      sendSuccess(res, data, "Lấy danh sách giảng viên của lớp thành công");
-    } catch (error: any) {
-      sendError(res, error.statusCode || 500, error.message, error.details);
-    }
-  }
-
-  async addLecturer(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const magv = Number(req.params.magv);
-      await classService.addLecturer(malh, magv);
-      sendSuccess(res, { malh, magv }, "Gán giảng viên vào lớp thành công");
-    } catch (error: any) {
-      sendError(res, error.statusCode || 500, error.message, error.details);
-    }
-  }
-
-  async removeLecturer(req: Request, res: Response): Promise<void> {
-    try {
-      const malh = Number(req.params.malh);
-      const magv = Number(req.params.magv);
-      await classService.removeLecturer(malh, magv);
-      sendSuccess(res, { malh, magv }, "Bỏ giảng viên khỏi lớp thành công");
     } catch (error: any) {
       sendError(res, error.statusCode || 500, error.message, error.details);
     }

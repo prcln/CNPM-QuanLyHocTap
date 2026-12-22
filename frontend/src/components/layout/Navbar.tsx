@@ -166,8 +166,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     switch (role) {
       case 'AD':
         return { label: 'Quản trị', color: 'text-amber-600 dark:text-amber-400' }
-      case 'GV':
-        return { label: 'Giảng viên', color: 'text-emerald-600 dark:text-emerald-400' }
       case 'SV':
       default:
         return { label: 'Sinh viên', color: 'text-sky-600 dark:text-sky-400' }
@@ -377,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <p className="text-[10px] text-muted-foreground leading-none mt-0.5">
                       <span className={`font-semibold ${roleInfo.color}`}>{roleInfo.label}</span>
                       {' • '}
-                      <span>{user.studentId || user.lecturerId || user.username}</span>
+                      <span>{user.studentId || user.username}</span>
                     </p>
                   </div>
                   <ChevronDown
@@ -398,7 +396,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
                         <span className={`font-semibold ${roleInfo.color}`}>{roleInfo.label}</span>
                         {' • '}
-                        <span>{user.studentId || user.lecturerId || user.username}</span>
+                        <span>{user.studentId || user.username}</span>
                       </p>
                     </div>
 

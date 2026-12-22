@@ -7,10 +7,10 @@ const router = Router();
 router.get("/", authenticateToken, (req, res) => activityController.getActivities(req, res));
 router.get("/drl-summary", authenticateToken, requireRole("SV"), (req, res) => activityController.getDrlSummary(req, res));
 
-// CRUD Hoạt động ngoại khóa (GV, AD)
-router.post("/", authenticateToken, requireRole("GV", "AD"), (req, res) => activityController.createActivity(req, res));
-router.put("/:id", authenticateToken, requireRole("GV", "AD"), (req, res) => activityController.updateActivity(req, res));
-router.delete("/:id", authenticateToken, requireRole("GV", "AD"), (req, res) => activityController.deleteActivity(req, res));
+// CRUD Hoạt động ngoại khóa (AD)
+router.post("/", authenticateToken, requireRole("AD"), (req, res) => activityController.createActivity(req, res));
+router.put("/:id", authenticateToken, requireRole("AD"), (req, res) => activityController.updateActivity(req, res));
+router.delete("/:id", authenticateToken, requireRole("AD"), (req, res) => activityController.deleteActivity(req, res));
 
 // Đăng ký / Hủy đăng ký hoạt động
 router.post("/:id/toggle", authenticateToken, requireRole("SV"), (req, res) => activityController.toggleRegister(req, res));

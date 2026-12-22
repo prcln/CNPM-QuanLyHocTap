@@ -5,7 +5,6 @@ import {
   Eye,
   EyeOff,
   GraduationCap,
-  School,
   ShieldAlert,
   ArrowRight,
   ArrowLeft,
@@ -41,7 +40,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
   const [password, setPassword] = useState('123456')
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
-  const [activeRoleTab, setActiveRoleTab] = useState<'SV' | 'GV' | 'AD'>('SV')
+  const [activeRoleTab, setActiveRoleTab] = useState<'SV' | 'AD'>('SV')
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null)
   const [showForgotModal, setShowForgotModal] = useState(false)
   const [loginSuccessNotice, setLoginSuccessNotice] = useState(false)
@@ -73,7 +72,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
     }
   }
 
-  const handleTabChange = (role: 'SV' | 'GV' | 'AD') => {
+  const handleTabChange = (role: 'SV' | 'AD') => {
     setActiveRoleTab(role)
     const matched = DEMO_ACCOUNTS.find((a) => a.role === role)
     if (matched) {
@@ -133,7 +132,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
             </div>
 
             {/* Role Selection Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-muted/60 rounded-xl border border-border/60">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-muted/60 rounded-xl border border-border/60">
               <button
                 type="button"
                 onClick={() => handleTabChange('SV')}
@@ -145,19 +144,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
               >
                 <GraduationCap className={`h-3.5 w-3.5 shrink-0 ${activeRoleTab === 'SV' ? 'text-sky-600 dark:text-sky-400' : ''}`} />
                 <span>Sinh viên</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTabChange('GV')}
-                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg border transition-colors duration-150 cursor-pointer ${
-                  activeRoleTab === 'GV'
-                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border-border/80'
-                    : 'border-transparent font-semibold text-muted-foreground hover:text-foreground hover:bg-card/40'
-                }`}
-              >
-                <School className={`h-3.5 w-3.5 shrink-0 ${activeRoleTab === 'GV' ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
-                <span>Giảng viên</span>
               </button>
 
               <button
@@ -199,7 +185,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
                 <label className="text-xs font-bold text-foreground flex items-center justify-between">
                   <span>Tên đăng nhập / Mã định danh</span>
                   <span className="text-[11px] text-muted-foreground font-normal">
-                    {activeRoleTab === 'SV' ? 'MSSV' : activeRoleTab === 'GV' ? 'Mã GV' : 'Username'}
+                    {activeRoleTab === 'SV' ? 'MSSV' : 'Username'}
                   </span>
                 </label>
                 <div className="relative">
@@ -213,11 +199,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
                       clearError()
                     }}
                     placeholder={
-                      activeRoleTab === 'SV'
-                        ? 'sv_20210001'
-                        : activeRoleTab === 'GV'
-                        ? 'gv_huong'
-                        : 'admin'
+                      activeRoleTab === 'SV' ? 'sv_20210001' : 'admin'
                     }
                     className="h-10 pl-9 pr-3 text-sm rounded-xl bg-muted/30 focus-visible:ring-primary/40 focus-visible:border-primary font-medium"
                   />

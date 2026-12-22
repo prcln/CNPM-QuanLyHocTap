@@ -148,7 +148,7 @@ export function AdminUsers() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
-                  {a.role !== 'GV' && (
+                  {(a.role === 'SV' || a.role === 'AD') && (
                     <select
                       aria-label={`Vai trò của ${a.username}`}
                       className={SELECT_CLASS}

@@ -1,7 +1,6 @@
 import { classRepository, ClassData } from "../repositories/class.repository.js";
 import { courseRepository } from "../repositories/course.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
-import { lecturerRepository } from "../repositories/lecturer.repository.js";
 import { scheduleService } from "./schedule.service.js";
 import { AppError } from "../utils/response.utils.js";
 
@@ -144,22 +143,6 @@ export class ClassService {
       throw new AppError("Sinh viên không ở trong lớp này", 404);
     }
     await studentRepository.unregisterClass(masv, malh);
-  }
-
-  async getLecturers(malh: number) {
-    return classRepository.getLecturersInClass(malh);
-  }
-
-  async addLecturer(malh: number, magv: number) {
-    await this.requireClass(malh);
-    if (!(await lecturerRepository.findByMagv(magv))) throw new AppError("Không tìm thấy giảng viên", 404);
-    await scheduleService.assertCanJoin(malh, { magv });
-    return classRepository.addLecturerToClass(malh, magv);
-  }
-
-  async removeLecturer(malh: number, magv: number) {
-    await this.requireClass(malh);
-    return classRepository.removeLecturerFromClass(malh, magv);
   }
 
   async getTeachingAssistants(malh: number) {

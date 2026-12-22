@@ -1,6 +1,6 @@
 import { Request } from "express";
 
-export type UserRole = "SV" | "GV" | "AD";
+export type UserRole = "SV" | "AD";
 
 export interface JwtUserPayload {
   matk: number;

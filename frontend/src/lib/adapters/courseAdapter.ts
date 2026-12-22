@@ -38,9 +38,6 @@ export interface ApiCourseRaw {
   ten_hp?: string
   tenHp?: string
   ten?: string
-  instructor?: string
-  ten_giang_vien?: string
-  giang_vien?: string
   credit_code?: string | null
   creditCode?: string | null
   course_units?: number | string | null
@@ -94,7 +91,6 @@ export interface ApiCourseRaw {
 export const adaptCourseRawToViewModel = (raw: ApiCourseRaw): Course => {
   const code = String(raw.code || raw.mahp || raw.ma_hp || raw.maHp || raw.id || 'HP000')
   const name = String(raw.name || raw.ten || raw.nameVi || raw.name_vi || raw.ten_hp || raw.tenHp || 'Học phần không tên')
-  const instructor = String(raw.instructor || raw.truong || raw.ten_giang_vien || raw.giang_vien || 'Bộ môn phân công')
 
   const creditsRaw =
     raw.credits ??
@@ -143,7 +139,6 @@ export const adaptCourseRawToViewModel = (raw: ApiCourseRaw): Course => {
     id: String(raw.id || code),
     code,
     name,
-    instructor,
     credits,
     semester,
     trongSoQt:
@@ -217,7 +212,6 @@ export const adaptClassToCourseView = (
     id: String(lopHoc.malh || lopHoc.classCode || code),
     code,
     name,
-    instructor: String(lopHoc.instructor || lopHoc.magv || 'Bộ môn phân công'),
     credits,
     semester: String(lopHoc.hoc_ky || lopHoc.semester || 'HK2 2025-2026'),
     status: 'active',
@@ -237,7 +231,7 @@ export const adaptViewModelToCoursePayload = (
 ): Record<string, unknown> => {
   const mahp = String(data.code || data.id || '').trim().toUpperCase()
   const ten = String(data.name || '').trim()
-  const truong = data.departmentCode || data.instructor || 'Trường CNTT & TT'
+  const truong = data.departmentCode || 'Trường CNTT & TT'
   const credits = Number(data.credits) || 3
   const tuitionCredits = Number(data.tuitionCredits ?? credits)
   const isCompulsory = data.isCompulsory ?? true
@@ -251,7 +245,6 @@ export const adaptViewModelToCoursePayload = (
     name: ten,
     truong,
     departmentCode: truong,
-    instructor: data.instructor || truong,
     tinChiDaoTao: credits,
     tin_chi_dao_tao: credits,
     credits,

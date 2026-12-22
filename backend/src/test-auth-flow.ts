@@ -77,9 +77,9 @@ async function runTests() {
     if (res4Invalid.status !== 401) throw new Error("Test 4 Failed: Expected 401 for malformed token");
 
     // -------------------------------------------------------------
-    // Test 5: Đăng nhập Sinh viên (sv_20210001) và Giảng viên (gv_huong)
+    // Test 5: Đăng nhập Sinh viên (sv_20210001) và Quản trị viên (admin)
     // -------------------------------------------------------------
-    console.log("\n[Test 5] Đăng nhập Sinh viên (SV) & Giảng viên (GV)...");
+    console.log("\n[Test 5] Đăng nhập Sinh viên (SV) & Quản trị viên (AD)...");
     const svLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -89,14 +89,14 @@ async function runTests() {
     const svToken = svData.accessToken;
     if ("password" in svData.account) throw new Error("Test 5 Failed: Password leaked in SV login!");
 
-    const gvLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    const adLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "gv_huong", password: "123456" }),
+      body: JSON.stringify({ username: "admin", password: "admin123" }),
     });
-    const gvData = await gvLogin.json();
-    const gvToken = gvData.accessToken;
-    if ("password" in gvData.account) throw new Error("Test 5 Failed: Password leaked in GV login!");
+    const adData = await adLogin.json();
+    const adToken = adData.accessToken;
+    if ("password" in adData.account) throw new Error("Test 5 Failed: Password leaked in AD login!");
 
     // -------------------------------------------------------------
     // Test 6: Role Guard & Chặn truy cập chéo dữ liệu (SV gọi route AD) -> 403
@@ -124,14 +124,14 @@ async function runTests() {
     }
 
     // -------------------------------------------------------------
-    // Test 8: Chặn GV gọi endpoint riêng của SV (/students/me) -> 403
+    // Test 8: Chặn AD gọi endpoint riêng của SV (/students/me) -> 403
     // -------------------------------------------------------------
-    console.log("\n[Test 8] Giảng viên gọi endpoint SV (/students/me) -> 403...");
+    console.log("\n[Test 8] Quản trị viên gọi endpoint SV (/students/me) -> 403...");
     const res8 = await fetch(`${baseUrl}/api/v1/students/me`, {
-      headers: { Authorization: `Bearer ${gvToken}` },
+      headers: { Authorization: `Bearer ${adToken}` },
     });
     console.log(`Status: ${res8.status} (Expected: 403)`);
-    if (res8.status !== 403) throw new Error("Test 8 Failed: GV should not be allowed on /students/me");
+    if (res8.status !== 403) throw new Error("Test 8 Failed: AD should not be allowed on /students/me");
 
     // -------------------------------------------------------------
     // Test 9: Giới hạn dữ liệu theo user hiện tại (Dữ liệu cá nhân lấy từ token)

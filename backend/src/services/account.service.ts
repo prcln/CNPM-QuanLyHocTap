@@ -1,11 +1,10 @@
 import { accountRepository, stripPassword, SafeAccount } from "../repositories/account.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
-import { lecturerRepository } from "../repositories/lecturer.repository.js";
 import { hashPassword } from "../utils/password.utils.js";
 import { refreshTokenRepository } from "../repositories/refreshToken.repository.js";
 import { createAccountWithProfile, NewProfile } from "../repositories/registration.repository.js";
 import { AppError } from "../utils/response.utils.js";
-import { parseLecturerInput, parsePassword, parseRole, parseStudentInput, parseUsername } from "../utils/profile-input.js";
+import { parsePassword, parseRole, parseStudentInput, parseUsername } from "../utils/profile-input.js";
 
 export class AccountService {
   async getMe(matk: number) {
@@ -15,8 +14,6 @@ export class AccountService {
     let profile = null;
     if (account.role === "SV") {
       profile = await studentRepository.findByMatk(matk);
-    } else if (account.role === "GV") {
-      profile = await lecturerRepository.findByMatk(matk);
     }
 
     return {
@@ -38,7 +35,7 @@ export class AccountService {
   }
 
   /**
-   * Tạo tài khoản kèm hồ sơ tương ứng (SV cần masv + hoten, GV cần magv + hoten) trong một transaction.
+   * Tạo tài khoản kèm hồ sơ tương ứng (SV cần masv + hoten) trong một transaction.
    */
   async createAccount(body: Record<string, unknown>): Promise<SafeAccount> {
     const username = parseUsername(body.username);
@@ -53,13 +50,6 @@ export class AccountService {
       }
       const { matk: _matk, ...rest } = input;
       profile = { kind: "SV", ...rest } as NewProfile;
-    } else if (role === "GV") {
-      const input = parseLecturerInput({ ...body, matk: 1 }, "create");
-      if (await lecturerRepository.findByMagv(input.magv!)) {
-        throw new AppError("Mã giảng viên đã tồn tại trên hệ thống", 409);
-      }
-      const { matk: _matk, ...rest } = input;
-      profile = { kind: "GV", ...rest } as NewProfile;
     }
 
     if (await accountRepository.findByUsername(username)) {

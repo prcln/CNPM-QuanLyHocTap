@@ -1,6 +1,6 @@
 /**
  * Kho tạm dùng chung khi không có CSDL. Trước đây mỗi repository giữ một bản
- * sv_lh/gv_lh riêng nên đăng ký lớp ở nơi này không hiện ở nơi khác.
+ * sv_lh riêng nên đăng ký lớp ở nơi này không hiện ở nơi khác.
  */
 export interface ClassData {
   malh: number;
@@ -16,7 +16,6 @@ export interface ClassData {
   deletedBy?: number | null;
   tenHocPhan?: string;
   tinChi?: number | null;
-  giangVien?: string[];
 }
 
 const seedClass = (malh: number, mahp: string, malop: string, tenHocPhan: string, trongsoQt = "0.40"): ClassData => ({
@@ -37,11 +36,6 @@ export const academicMemory = {
     { malh: 2, masv: 20210001 },
     { malh: 3, masv: 20210001 },
     { malh: 4, masv: 20210002 },
-  ],
-  gvLh: [
-    { malh: 1, magv: 82 },
-    { malh: 2, magv: 82 },
-    { malh: 4, magv: 82 },
   ],
   ta: [{ malh: 3, masv: 20210002 }],
 };

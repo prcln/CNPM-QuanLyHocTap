@@ -7,7 +7,6 @@ import { useAuth } from '@/context/AuthContext'
 
 const ROLE_LABELS: Record<string, string> = {
   AD: 'Quản trị viên',
-  GV: 'Giảng viên',
   SV: 'Sinh viên',
 }
 
@@ -27,7 +26,7 @@ export function AccountMenu({ showPortalLink, onEnterPortal, onLoggedOut }: Acco
   if (!user) return null
 
   const displayName = user.fullName || user.username
-  const identifier = user.studentId || user.lecturerId || user.username
+  const identifier = user.studentId || user.username
 
   const handleLogout = async () => {
     await logout()

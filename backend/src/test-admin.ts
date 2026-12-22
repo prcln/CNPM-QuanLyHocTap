@@ -28,7 +28,7 @@ async function main() {
     assert.equal((await call("POST", "/accounts", { username: "abc", password: "123456", role: "HACKER" })).status, 400);
     assert.equal((await call("POST", "/accounts", { username: "abc", password: "123456" })).status, 400);
     assert.equal((await call("POST", "/accounts", { username: "sv_moi", password: "123456", role: "SV" })).status, 400, "SV thiếu masv/hoten");
-    assert.equal((await call("POST", "/accounts", { username: "gv_moi", password: "123456", role: "GV", hoten: "X" })).status, 400, "GV thiếu magv");
+    assert.equal((await call("POST", "/accounts", { username: "gv_moi", password: "123456", role: "GV", hoten: "X" })).status, 400, "vai trò GV không còn được chấp nhận");
     assert.equal((await call("POST", "/accounts", { username: "sv_moi", password: "123456", role: "SV", masv: "123", hoten: "An" })).status, 400);
 
     console.log("[2] Tạo SV kèm hồ sơ, đăng nhập và dùng được ngay");

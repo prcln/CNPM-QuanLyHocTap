@@ -14,7 +14,6 @@ describe('Filter Logic Tests', () => {
       id: '1',
       code: 'IT3080',
       name: 'Mạng Máy Tính',
-      instructor: 'TS. Nguyễn Văn A',
       credits: 3,
       semester: '2024.1',
       status: 'active',
@@ -26,7 +25,6 @@ describe('Filter Logic Tests', () => {
       id: '2',
       code: 'IT3180',
       name: 'Công Nghệ Phần Mềm',
-      instructor: 'TS. Trần Thị B',
       credits: 4,
       semester: '2024.1',
       status: 'active',
@@ -38,7 +36,6 @@ describe('Filter Logic Tests', () => {
       id: '3',
       code: 'IT4010',
       name: 'An Toàn Thông Tin',
-      instructor: 'PGS. Lê Văn C',
       credits: 3,
       semester: '2024.2',
       status: 'upcoming',
@@ -63,8 +60,7 @@ describe('Filter Logic Tests', () => {
         const query = filter.search.toLowerCase()
         const matchCode = c.code.toLowerCase().includes(query)
         const matchName = c.name.toLowerCase().includes(query)
-        const matchInstructor = c.instructor.toLowerCase().includes(query)
-        if (!matchCode && !matchName && !matchInstructor) return false
+        if (!matchCode && !matchName) return false
       }
       return true
     })
@@ -108,7 +104,6 @@ describe('Schema Adapters: Snake_case to View Model Suite', () => {
       tiet_bd: 3,
       tiet_kt: 5,
       phong_hoc: 'D9-401',
-      giang_vien: 'TS. Nguyễn Thu Hường',
     }
 
     const viewModel = adaptCourseRawToViewModel(rawBackendData)

@@ -1,4 +1,4 @@
-type RoleType = "SV" | "GV" | "AD";
+type RoleType = "SV" | "AD";
 type GioiTinhType = "Nam" | "Nu";
 type LoaiLopHocType = "LT" | "BT" | "LT+BT" | "TN" | "DA";
 type HocKyPhuType = "A" | "B" | "AB";
@@ -30,15 +30,6 @@ export interface ISinhVien {
     cpa?: number;
 }
 
-export interface IGiangVien {
-    magv: number;
-    matk: number;
-    hoten: string;
-    gioi_tinh?: boolean;
-    email?: string;
-    truong?: string;
-}
-
 export interface IHocPhan {
     mahp: string;
     ten: string;
@@ -64,11 +55,6 @@ export interface ILopHoc {
 
 export interface ISvLh {
     masv: number;
-    malh: number;
-}
-
-export interface IGvLh {
-    magv: number;
     malh: number;
 }
 

@@ -107,7 +107,6 @@ describe('MockDb đồng nhất công thức với API Backend (NFR-03)', () => 
       const created = mockDb.createCourse({
         code: r.mahp,
         name: `Môn ${r.mahp}`,
-        instructor: 'Bộ môn',
         credits: r.credits,
         trongSoQt: r.trongsoQt,
         semester: r.hocKy,
@@ -139,7 +138,6 @@ describe('MockDb đồng nhất công thức với API Backend (NFR-03)', () => 
     const custom = mockDb.createCourse({
       code: 'IT4999',
       name: 'Chuyên đề',
-      instructor: 'Bộ môn',
       credits: 3,
       trongSoQt: 0.25,
       semester: '20262',

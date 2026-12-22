@@ -81,7 +81,6 @@ async function getClasses(user: JwtUserPayload) {
     maLop: c.malop,
     hocKy: c.hocKy,
     soTinChi: c.tinChi,
-    giangVien: c.giangVien,
     hinhThuc: c.hinhthucGiangday,
     trongSoQuaTrinh: c.trongsoQt,
   }));
@@ -156,7 +155,7 @@ const TOOLS: Record<string, AiTool> = {
     run: getSchedule,
   },
   get_my_classes: {
-    description: "Các lớp học phần sinh viên đang tham gia: tín chỉ, giảng viên, học kỳ.",
+    description: "Các lớp học phần sinh viên đang tham gia: tín chỉ, học kỳ.",
     roles: ["SV"],
     run: getClasses,
   },

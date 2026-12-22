@@ -238,10 +238,9 @@ Tất cả dữ liệu API trả về từ bảng CSDL quan hệ (`ma_hp`, `ten_
 
 ## 📄 Tài Khoản Thử Nghiệm Mẫu
 
-| Tài khoản | Mật khẩu | Quyền hạn | Thông tin sinh viên / giảng viên |
+| Tài khoản | Mật khẩu | Quyền hạn | Thông tin sinh viên |
 | :--- | :--- | :--- | :--- |
 | `sv_20210001` | `123456` | Sinh Viên (`SV`) | Nguyễn Văn An • MSSV: 20210001 • K66 - CNPM 01 |
-| `gv_huong` | `123456` | Giảng Viên (`GV`) | TS. Nguyễn Thu Hường • Mã GV: GV082 |
 | `admin` | `admin123` | Quản Trị Viên (`AD`) | Quản Trị Viên Hệ Thống • Toàn quyền quản trị |
 
 ---

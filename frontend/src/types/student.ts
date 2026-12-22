@@ -20,7 +20,6 @@ export interface Course {
   deletedAt?: string  // soft delete ở chế độ mock
   code: string
   name: string
-  instructor: string
   credits: number
   semester: string // e.g., "HK2 2025-2026"
   status: CourseStatus

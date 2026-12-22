@@ -20,7 +20,6 @@ const SUGGESTIONS: Record<string, string[]> = {
     'Tóm tắt điểm số của mình',
     'Lập kế hoạch học tập tuần này',
   ],
-  GV: ['Tuần này tôi có lịch dạy nào?', 'Hướng dẫn tôi sử dụng website'],
   AD: ['Hướng dẫn tôi sử dụng website'],
 }
 

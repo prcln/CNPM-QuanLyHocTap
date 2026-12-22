@@ -9,7 +9,6 @@ const base = `http://localhost:${PORT}/api/v1`;
 
 const tokenOf = (matk: number, username: string, role: string) => generateAccessToken({ matk, username, role });
 const AD = tokenOf(1, "admin", "AD");
-const GV = tokenOf(2, "gv_huong", "GV");
 const SV1 = tokenOf(3, "sv_20210001", "SV");
 const SV2 = tokenOf(4, "sv_20210002", "SV");
 
@@ -51,17 +50,15 @@ async function run() {
     check((await call("GET", "/classes")).status === 401, "Chưa đăng nhập không xem được lớp");
     const mine = await call("GET", "/classes", SV1);
     check(same(ids(mine.data), [1, 2, 3]), "SV chỉ thấy lớp mình tham gia", ids(mine.data));
-    const taught = await call("GET", "/classes", GV);
-    check(same(ids(taught.data), [1, 2, 4]), "GV chỉ thấy lớp phụ trách", ids(taught.data));
     check((await call("GET", "/classes", AD)).data.length === 4, "AD thấy tất cả lớp");
     check((await call("GET", "/classes/4", SV1)).status === 403, "SV không xem được lớp ngoài");
-    check((await call("GET", "/classes/3/grades", GV)).status === 404, "API bảng điểm lớp của GV/AD đã được gỡ bỏ");
-    check((await call("GET", "/classes/1/students", GV)).status === 200, "GV xem được danh sách lớp mình dạy");
+    check((await call("GET", "/classes/3/grades", AD)).status === 404, "API bảng điểm lớp đã được gỡ bỏ");
+    check((await call("GET", "/classes/1/students", AD)).status === 200, "AD xem được danh sách lớp");
     check((await call("GET", "/classes/4/students", SV1)).status === 403, "SV ngoài lớp không xem được danh sách lớp");
 
     console.log("\n--- Quyền quản trị ---");
     check((await call("DELETE", "/courses/MI1110", SV1)).status === 403, "SV không xóa được học phần");
-    check((await call("POST", "/courses", GV, { mahp: "XX1000", ten: "X" })).status === 403, "GV không tạo được học phần");
+    check((await call("POST", "/courses", SV1, { mahp: "XX1000", ten: "X" })).status === 403, "SV không tạo được học phần");
 
     console.log("\n--- Đăng ký / hủy lớp ---");
     check((await call("GET", "/classes/open", SV1)).data.length === 4, "SV xem được danh mục lớp mở");

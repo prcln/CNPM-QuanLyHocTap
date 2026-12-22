@@ -31,7 +31,6 @@ export function stripPassword(account: AccountData | null): SafeAccount | null {
 // In-memory fallback cache (tài khoản mẫu trong README, không nạp ở production)
 const demoAccounts: AccountData[] = [
   { matk: 1, username: "admin", password: "$2b$10$YQAf/nb/4ZmOXFDfQxVYzuKPnlGBIBESqEhQSL1e2xhjDfB74eoQS", role: "AD", createdAt: new Date() },
-  { matk: 2, username: "gv_huong", password: "$2b$10$A/pTUsZHvqJc2nuA6pPLqOr2rcmmDJeY27JCghd8K1RYew9nlal7m", role: "GV", createdAt: new Date() },
   { matk: 3, username: "sv_20210001", password: "$2b$10$A/pTUsZHvqJc2nuA6pPLqOr2rcmmDJeY27JCghd8K1RYew9nlal7m", role: "SV", createdAt: new Date() },
   { matk: 4, username: "sv_20210002", password: "$2b$10$A/pTUsZHvqJc2nuA6pPLqOr2rcmmDJeY27JCghd8K1RYew9nlal7m", role: "SV", createdAt: new Date() },
 ];
@@ -113,7 +112,7 @@ export class AccountRepository {
       throwIfRejectedByDb(err);
     }
     const newAccount: AccountData = {
-      matk: memoryAccounts.length + 1,
+      matk: Math.max(0, ...memoryAccounts.map((a) => a.matk)) + 1,
       username: data.username,
       password: data.password,
       role: data.role,

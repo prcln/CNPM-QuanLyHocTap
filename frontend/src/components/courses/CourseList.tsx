@@ -68,9 +68,8 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
   const { user } = useAuth()
   const isBackend = apiClient.getMode() === 'backend'
   const isAdminCatalog = isBackend && user?.role === 'AD'
-  const canCreateOrEdit = !isBackend || user?.role !== 'GV'
   const canDeleteCatalog = !isBackend || user?.role === 'AD'
-  const canEnroll = isBackend && user?.role !== 'AD' && user?.role !== 'GV'
+  const canEnroll = isBackend && user?.role !== 'AD'
   const [isEnrollOpen, setIsEnrollOpen] = useState(false)
   const { unregister } = useEnrollment()
   const debouncedSearch = useDebounce(searchTerm, 300)
@@ -315,16 +314,9 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         ),
       },
       {
-        id: 'instructor',
-        header: () => <div>Giảng viên</div>,
-        cell: ({ row }) => (
-          <div className="text-xs">
-            <div className="font-medium text-foreground">{row.original.instructor}</div>
-            <div className="text-[11px] text-muted-foreground">
-              {row.original.departmentCode || 'Trường CNTT&TT'}
-            </div>
-          </div>
-        ),
+        id: 'department',
+        header: () => <div>Đơn vị</div>,
+        cell: ({ row }) => <div className="text-xs">{row.original.departmentCode || 'Trường CNTT&TT'}</div>,
       },
       {
         id: 'status',
@@ -363,17 +355,15 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                 <BookOpen className="h-3.5 w-3.5" />
                 <span className="hidden xl:inline">Chi tiết</span>
               </Button>
-              {canCreateOrEdit && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                  onClick={() => handleOpenEdit(course)}
-                  title="Chỉnh sửa môn học & trọng số"
-                >
-                  <Edit2 className="h-3.5 w-3.5" />
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                onClick={() => handleOpenEdit(course)}
+                title="Chỉnh sửa môn học & trọng số"
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+              </Button>
               {canDeleteCatalog && (
                 <Button
                   variant="ghost"
@@ -401,7 +391,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         },
       },
     ],
-    [findGradeForCourse, handleOpenDetail, handleOpenEdit, handleDelete, handleUnregister, canCreateOrEdit, canDeleteCatalog, canEnroll],
+    [findGradeForCourse, handleOpenDetail, handleOpenEdit, handleDelete, handleUnregister, canDeleteCatalog, canEnroll],
   )
 
   const tableData = useMemo(() => courses ?? [], [courses])
@@ -469,11 +459,9 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
               <BookOpen className="h-4 w-4" /> Đăng Ký Lớp Mở
             </Button>
           )}
-          {canCreateOrEdit && (
-            <Button onClick={handleOpenAdd} className="gap-2 shadow-xs">
-              <Plus className="h-4 w-4" /> Thêm Môn Học
-            </Button>
-          )}
+          <Button onClick={handleOpenAdd} className="gap-2 shadow-xs">
+            <Plus className="h-4 w-4" /> Thêm Môn Học
+          </Button>
         </div>
       </div>
 
@@ -483,7 +471,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Tìm theo mã môn, tên môn, giảng viên, phòng..."
+              placeholder="Tìm theo mã môn, tên môn, phòng..."
               className="pl-9 h-9"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -559,8 +547,8 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         <EmptyState
           title="Không tìm thấy môn học nào"
           description="Không có học phần nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại."
-          actionLabel={canCreateOrEdit ? 'Thêm Môn Học Ngay' : undefined}
-          onAction={canCreateOrEdit ? handleOpenAdd : undefined}
+          actionLabel="Thêm Môn Học Ngay"
+          onAction={handleOpenAdd}
           icon={BookOpen}
         />
       ) : viewMode === 'table' ? (
@@ -674,17 +662,15 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                     </div>
 
                     <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
-                      {canCreateOrEdit && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={() => handleOpenEdit(course)}
-                          title="Chỉnh sửa môn học & trọng số"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleOpenEdit(course)}
+                        title="Chỉnh sửa môn học & trọng số"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </Button>
                       {canDeleteCatalog && (
                         <Button
                           variant="ghost"
@@ -714,7 +700,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                     {course.name}
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    GV: <span className="font-medium text-foreground">{course.instructor}</span>
+                    {course.departmentCode || 'Trường CNTT&TT'}
                   </CardDescription>
                 </CardHeader>
 

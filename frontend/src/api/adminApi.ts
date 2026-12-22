@@ -1,6 +1,6 @@
 import { apiClient } from './client'
 
-export type AccountRole = 'SV' | 'GV' | 'AD'
+export type AccountRole = 'SV' | 'AD'
 
 export interface AdminAccount {
   matk: number
