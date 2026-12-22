@@ -2,7 +2,6 @@ import { Router } from "express";
 import authRoutes from "./auth.routes.js";
 import accountRoutes from "./account.routes.js";
 import studentRoutes from "./student.routes.js";
-import lecturerRoutes from "./lecturer.routes.js";
 import courseRoutes from "./course.routes.js";
 import classRoutes from "./class.routes.js";
 import scheduleRoutes from "./schedule.routes.js";
@@ -23,9 +22,6 @@ apiV1Router.use("/accounts", accountRoutes);
 
 // 2. Module Sinh viên
 apiV1Router.use("/students", studentRoutes);
-
-// 3. Module Giảng viên
-apiV1Router.use("/lecturers", lecturerRoutes);
 
 // 4. Module Học phần
 apiV1Router.use("/courses", courseRoutes);

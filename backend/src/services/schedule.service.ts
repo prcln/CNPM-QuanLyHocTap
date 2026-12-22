@@ -21,10 +21,6 @@ export class ScheduleService {
     return scheduleRepository.find({ malhIn: await classRepository.findIdsByStudent(masv), semester });
   }
 
-  async getLecturerSchedule(magv: number, semester?: string) {
-    return scheduleRepository.find({ malhIn: await classRepository.findIdsByLecturer(magv), semester });
-  }
-
   async getClassSchedule(malh: number) {
     return scheduleRepository.find({ malhIn: [malh] });
   }

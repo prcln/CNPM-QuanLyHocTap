@@ -42,7 +42,7 @@ async function run() {
   const mine = await call("GET", "/students/me/schedule", sv);
   check(String(classes(mine.data)) === "1,2,3", "SV chỉ thấy lớp đang học", classes(mine.data));
   check(mine.data[0].gioBatDau === "06:45" && mine.data[0].gioKetThuc === "09:10", "Đổi tiết ra giờ");
-  const teaching = await call("GET", "/lecturers/me/schedule", gv);
+  const teaching = await call("GET", "/schedules", gv);
   check(String(classes(teaching.data)) === "1,2,4", "GV chỉ thấy lớp phụ trách", classes(teaching.data));
   check(String(classes((await call("GET", "/schedules", sv)).data)) === "1,2,3", "/schedules cũng giới hạn theo quyền");
   await expect("SV không xem được lịch lớp khác", 404, "GET", "/schedules/4", sv);
