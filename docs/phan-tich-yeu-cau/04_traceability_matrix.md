@@ -21,6 +21,11 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-09 | Nhắc nhở deadline | EP05 | US19, US20 | AC-US19-01…02, AC-US20-01…03 | UC015 | 5/5 | Đã có |
 | FR-10 | Quản lý hoạt động | EP06 | US22, US23, US24 | AC-US22-01…04, AC-US23-01…04, AC-US24-01…02 | UC016 | 10/10 | Đã có |
 | FR-11 | Trợ lý học tập AI | EP08 | US28 | AC-US28-01…06 | UC019 | 6/6 | Đã có |
+| FR-12 | Hồ sơ cá nhân | EP01 | US04 | AC-US04-01…03 | UC004 | 3/3 | Đã có |
+| FR-13 | Quản trị người dùng | EP01 | US05 | AC-US05-01…03 | UC005 | 3/3 | Đã có |
+| FR-14 | Nhóm bài tập | EP05 | US21 | AC-US21-01…04 | UC014 | 4/4 | Đã có |
+| FR-15 | Học phần và lớp | EP07 | US25, US26 | AC-US25-01…05, AC-US26-01…03 | UC017 | 8/8 | Đã có |
+| FR-16 | Thời khóa biểu | EP07 | US27 | AC-US27-01…04 | UC018 | 4/4 | Đã có |
 
 ## 2. Chi tiết theo tiêu chí
 
@@ -98,36 +103,38 @@ Nguồn gốc của FR/NFR là `docs/requirements.md`. Dự án chưa có bản 
 | FR-11 | EP08 | F14 | US28 | AC-US28-04 | UC019 | `ai.controller.ts`, `deepseek.client.ts`, `AIChatbot.tsx` | Có |
 | FR-11 | EP08 | F14 | US28 | AC-US28-05 | UC019 | `ai.routes.ts` | Có |
 | FR-11 | EP08 | F14 | US28 | AC-US28-06 | UC019 | `deepseek.client.ts`, `ai.controller.ts`, `AIChatbot.tsx` | Có |
-| Ngoài FR | EP01 | F02 | US04 | AC-US04-01 | UC004 | `GET/PUT /students/me`, `student.service.ts`, `ProfileSetting.tsx` | Có |
-| Ngoài FR | EP01 | F02 | US04 | AC-US04-02 | UC004 | `GET/PUT /students/me`, `student.service.ts`, `ProfileSetting.tsx` | Có |
-| Ngoài FR | EP01 | F02 | US04 | AC-US04-03 | UC004 | `GET/PUT /students/me`, `student.service.ts`, `ProfileSetting.tsx` | Có |
-| Ngoài FR | EP01 | F02 | US05 | AC-US05-01 | UC005 | `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx` | Có |
-| Ngoài FR | EP01 | F02 | US05 | AC-US05-02 | UC005 | `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx` | Có |
-| Ngoài FR | EP01 | F02 | US05 | AC-US05-03 | UC005 | `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx` | Có |
-| Ngoài FR | EP05 | F10 | US21 | AC-US21-01 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
-| Ngoài FR | EP05 | F10 | US21 | AC-US21-02 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
-| Ngoài FR | EP05 | F10 | US21 | AC-US21-03 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
-| Ngoài FR | EP05 | F10 | US21 | AC-US21-04 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-01 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-02 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-03 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-04 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
-| Ngoài FR | EP07 | F12 | US25 | AC-US25-05 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
-| Ngoài FR | EP07 | F12 | US26 | AC-US26-01 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
-| Ngoài FR | EP07 | F12 | US26 | AC-US26-02 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
-| Ngoài FR | EP07 | F12 | US26 | AC-US26-03 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
-| Ngoài FR | EP07 | F13 | US27 | AC-US27-01 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
-| Ngoài FR | EP07 | F13 | US27 | AC-US27-02 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
-| Ngoài FR | EP07 | F13 | US27 | AC-US27-03 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
-| Ngoài FR | EP07 | F13 | US27 | AC-US27-04 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
+| FR-12 | EP01 | F02 | US04 | AC-US04-01 | UC004 | `GET/PUT /students/me`, `student.service.ts`, `ProfileSetting.tsx` | Có |
+| FR-12 | EP01 | F02 | US04 | AC-US04-02 | UC004 | `GET/PUT /students/me`, `student.service.ts`, `ProfileSetting.tsx` | Có |
+| FR-12 | EP01 | F02 | US04 | AC-US04-03 | UC004 | `GET/PUT /students/me`, `student.service.ts`, `ProfileSetting.tsx` | Có |
+| FR-13 | EP01 | F02 | US05 | AC-US05-01 | UC005 | `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx` | Có |
+| FR-13 | EP01 | F02 | US05 | AC-US05-02 | UC005 | `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx` | Có |
+| FR-13 | EP01 | F02 | US05 | AC-US05-03 | UC005 | `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx` | Có |
+| FR-14 | EP05 | F10 | US21 | AC-US21-01 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
+| FR-14 | EP05 | F10 | US21 | AC-US21-02 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
+| FR-14 | EP05 | F10 | US21 | AC-US21-03 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
+| FR-14 | EP05 | F10 | US21 | AC-US21-04 | UC014 | `AssignmentGroupModal.tsx`, `group.routes.ts`, `assignment.service.ts` | Có |
+| FR-15 | EP07 | F12 | US25 | AC-US25-01 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
+| FR-15 | EP07 | F12 | US25 | AC-US25-02 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
+| FR-15 | EP07 | F12 | US25 | AC-US25-03 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
+| FR-15 | EP07 | F12 | US25 | AC-US25-04 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
+| FR-15 | EP07 | F12 | US25 | AC-US25-05 | UC017 | `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`, `student.service.ts#updateMyClass` | Có |
+| FR-15 | EP07 | F12 | US26 | AC-US26-01 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
+| FR-15 | EP07 | F12 | US26 | AC-US26-02 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
+| FR-15 | EP07 | F12 | US26 | AC-US26-03 | UC017 | `class.routes.ts`, `/students/me/classes/:malh`, `CourseModal.tsx` | Có |
+| FR-16 | EP07 | F13 | US27 | AC-US27-01 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
+| FR-16 | EP07 | F13 | US27 | AC-US27-02 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
+| FR-16 | EP07 | F13 | US27 | AC-US27-03 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
+| FR-16 | EP07 | F13 | US27 | AC-US27-04 | UC018 | `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule` | Có |
 
 ## 3. NFR
 
 | NFR | Thuộc tính | User story liên quan | Đánh giá |
 |---|---|---|---|
-| NFR-01 | Hiệu năng | US20 | Một phần |
+| NFR-01 | Hiệu năng | US20 | Đạt trên máy cục bộ (`test:nfr`); chưa đo trên Supabase |
 | NFR-02 | Bảo mật | US01, US02, US03, US04, US05, US06, US07, US08, US09, US15, US16, US17, US18, US21, US23, US24, US25, US26, US28 | Đã có: test phân quyền ở `test-security.ts`, `test-classes.ts` |
-| NFR-03 | Tính chính xác | US08, US09, US11, US12, US13, US14, US22 | Một phần |
-| NFR-04 | Khả dụng | US16, US19, US27 | Cần kiểm chứng |
-| NFR-05 | Khả năng bảo trì | — | Một phần |
-| NFR-06 | Tương thích | — | Cần kiểm chứng |
+| NFR-03 | Tính chính xác | US08, US09, US11, US12, US13, US14, US22 | Đạt: `test-grades.ts`, `score.utils.test.ts` |
+| NFR-04 | Khả dụng | US16, US19, US27 | Đạt: 10 màn hình × 4 bề rộng trên Chrome 159 |
+| NFR-05 | Khả năng bảo trì | — | Đạt: CI chạy lint, build, test |
+| NFR-06 | Tương thích | — | Đạt trên Chrome 159; Edge chưa chạy riêng |
+| NFR-07 | Tài liệu | US06, US07 | Đạt: `test-documents.ts` |
+| NFR-08 | Tải | — | Đạt ở 20 người trên máy cục bộ (`test:load`); 50 người vượt 200 ms |

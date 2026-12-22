@@ -16,7 +16,7 @@ Dự án **chưa có** bản ghi phỏng vấn, khảo sát, workshop hay phân 
 | Q10 | Danh sách loại và trạng thái hoạt động? Ai tạo, ai xác nhận tham gia? Nguồn điểm rèn luyện? Cần thông báo gì? | FR-10 | Phỏng vấn cán bộ lớp/Đoàn; xem quy chế ĐRL | |
 | Q11 | Công cụ dự đoán cần những kịch bản nào (đổi điểm, thêm học phần, đặt mục tiêu CPA)? | FR-06 | Thử nghiệm nguyên mẫu với sinh viên | |
 | Q12 | Có triển khai xếp hạng không? Phạm vi lớp/khóa, quyền riêng tư? | FR-07 | Họp nhóm; khảo sát mức đồng thuận | |
-| Q13 | Lịch học, lớp, học phần, nhóm bài tập có cần mã FR riêng không? Nguồn dữ liệu thời khóa biểu? | Ngoài FR | Họp nhóm | |
+| Q13 | Lịch học, lớp, học phần, nhóm bài tập có cần mã FR riêng không? Nguồn dữ liệu thời khóa biểu? | FR-14, FR-15, FR-16 | Họp nhóm | Đã chốt 22/12/2026: có mã riêng |
 | Q14 | Số người dùng đồng thời, ngưỡng thời gian phản hồi, môi trường triển khai? | NFR-01 | Họp nhóm | |
 | Q15 | Trình duyệt, phiên bản và kích thước màn hình phải hỗ trợ? | NFR-04, NFR-06 | Khảo sát thiết bị của sinh viên | |
 | Q16 | Ưu tiên MoSCoW, story point, release trong backlog có được nhóm chấp nhận không? | Tất cả | Planning poker | |

@@ -11,12 +11,13 @@ import {
   time,
   char,
   boolean,
+  check,
   pgView,
   primaryKey,
   uniqueIndex,
   date,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // =========================================================================
 // 1. Module Tài Khoản & Auth
@@ -215,7 +216,14 @@ export const diem = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("idx_diem_masv_malh").on(t.masv, t.malh)]
+  (t) => [
+    uniqueIndex("idx_diem_masv_malh").on(t.masv, t.malh),
+    // Migration 0011 (NOT VALID: không xét dữ liệu cũ)
+    check(
+      "ck_diem_buoc_nua",
+      sql`(${t.diemQt} IS NULL OR (${t.diemQt} BETWEEN 0 AND 10 AND MOD(${t.diemQt} * 2, 1) = 0)) AND (${t.diemCk} IS NULL OR (${t.diemCk} BETWEEN 0 AND 10 AND MOD(${t.diemCk} * 2, 1) = 0))`,
+    ),
+  ]
 );
 
 // =========================================================================

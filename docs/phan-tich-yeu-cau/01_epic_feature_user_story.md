@@ -8,7 +8,7 @@
 
 Tổng: 8 epic, 14 feature, 27 user story (Đã có 26, Một phần 0, Ngoài phạm vi 1).
 
-Story ghi *Ngoài FR* xuất phát từ mục Phạm vi của `requirements.md` hoặc từ code, chưa có mã FR. Nhóm cần quyết định bổ sung FR hay loại bỏ.
+Mọi story đều thuộc một FR trong `requirements.md`. FR-12…FR-16 được bổ sung ngày 22/12/2026 cho hồ sơ, quản trị người dùng, nhóm bài tập, học phần và lớp, thời khóa biểu.
 
 ## EP01 – Tài khoản và hồ sơ
 
@@ -26,8 +26,8 @@ Xác thực người dùng, phân quyền và quản lý hồ sơ.
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US04 | Xem và cập nhật hồ sơ | Là sinh viên, tôi muốn xem và cập nhật thông tin cá nhân để thông tin của tôi chính xác. | Ngoài FR | Should | US02 | **Đã có** | — |
-| US05 | Quản trị tài khoản và sinh viên | Là quản trị viên, tôi muốn quản lý tài khoản và hồ sơ người dùng để vận hành hệ thống. | Ngoài FR | Should | US02 | **Đã có** | — |
+| US04 | Xem và cập nhật hồ sơ | Là sinh viên, tôi muốn xem và cập nhật thông tin cá nhân để thông tin của tôi chính xác. | FR-12 | Should | US02 | **Đã có** | — |
+| US05 | Quản trị tài khoản và sinh viên | Là quản trị viên, tôi muốn quản lý tài khoản và hồ sơ người dùng để vận hành hệ thống. | FR-13 | Should | US02 | **Đã có** | — |
 
 ## EP02 – Tài liệu học tập
 
@@ -98,7 +98,7 @@ Quản lý thời hạn công việc, nhắc nhở và nhóm bài tập.
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US21 | Quản lý nhóm bài tập | Là sinh viên, tôi muốn tạo nhóm, đặt đề tài, tham gia và rời nhóm để làm bài tập nhóm. | Ngoài FR | Could | US16 | **Đã có** | — |
+| US21 | Quản lý nhóm bài tập | Là sinh viên, tôi muốn tạo nhóm, đặt đề tài, tham gia và rời nhóm để làm bài tập nhóm. | FR-14 | Could | US16 | **Đã có** | — |
 
 ## EP06 – Hoạt động
 
@@ -120,14 +120,14 @@ Dữ liệu học phần, lớp học và thời khóa biểu.
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US25 | Xem và quản lý học phần | Là sinh viên, tôi muốn xem, tìm, thêm, sửa, xóa học phần trong danh sách để tổ chức việc học. | Ngoài FR | Must | US02 | **Đã có** | — |
-| US26 | Quản lý lớp học và thêm môn học | Là quản trị viên, tôi muốn quản lý lớp và phân công thành viên; là sinh viên, tôi muốn tự thêm môn học để có dữ liệu cho điểm, lịch, bài tập. | Ngoài FR | Should | US25 | **Đã có** | — |
+| US25 | Xem và quản lý học phần | Là sinh viên, tôi muốn xem, tìm, thêm, sửa, xóa học phần trong danh sách để tổ chức việc học. | FR-15 | Must | US02 | **Đã có** | — |
+| US26 | Quản lý lớp học và thêm môn học | Là quản trị viên, tôi muốn quản lý lớp và phân công thành viên; là sinh viên, tôi muốn tự thêm môn học để có dữ liệu cho điểm, lịch, bài tập. | FR-15 | Should | US25 | **Đã có** | — |
 
 ### F13 – Thời khóa biểu
 
 | US | Tiêu đề | User story | FR | Ưu tiên | Phụ thuộc | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| US27 | Xem thời khóa biểu | Là sinh viên, tôi muốn xem lịch học theo lịch tháng/tuần kèm deadline và hoạt động để sắp xếp thời gian. | Ngoài FR | Should | US25 | **Đã có** | Lịch lấy từ `lich_hoc`, theo tuần của học kỳ. |
+| US27 | Xem thời khóa biểu | Là sinh viên, tôi muốn xem lịch học theo lịch tháng/tuần kèm deadline và hoạt động để sắp xếp thời gian. | FR-16 | Should | US25 | **Đã có** | Lịch lấy từ `lich_hoc`, theo tuần của học kỳ. |
 
 ## EP08 – Trợ lý học tập AI
 

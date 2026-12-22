@@ -50,7 +50,7 @@ Bằng chứng trong code: `Sidebar.tsx`, `auth.controller.ts#logout`, `auth.ser
 
 ## US04 – Xem và cập nhật hồ sơ (Đã có)
 
-EP01 · F02 · Ngoài FR · UC004
+EP01 · F02 · FR-12 · UC004
 
 Bằng chứng trong code: `GET/PUT /students/me`
 
@@ -62,7 +62,7 @@ Bằng chứng trong code: `GET/PUT /students/me`
 
 ## US05 – Quản trị tài khoản và sinh viên (Đã có)
 
-EP01 · F02 · Ngoài FR · UC005
+EP01 · F02 · FR-13 · UC005
 
 Bằng chứng trong code: `account.routes.ts`, `student.routes.ts`, `AdminUsers.tsx`
 
@@ -245,7 +245,7 @@ Bằng chứng trong code: Không có bộ định thời, bảng cấu hình ha
 
 ## US21 – Quản lý nhóm bài tập (Đã có)
 
-EP05 · F10 · Ngoài FR · UC014
+EP05 · F10 · FR-14 · UC014
 
 Bằng chứng trong code: `AssignmentGroupModal.tsx`, `group.routes.ts`
 
@@ -295,7 +295,7 @@ Bằng chứng trong code: Trường `attended` luôn là false; chỉ có toast
 
 ## US25 – Xem và quản lý học phần (Đã có)
 
-EP07 · F12 · Ngoài FR · UC017
+EP07 · F12 · FR-15 · UC017
 
 Bằng chứng trong code: `CourseList.tsx`, `CourseModal.tsx`, `course.routes.ts`
 
@@ -309,7 +309,7 @@ Bằng chứng trong code: `CourseList.tsx`, `CourseModal.tsx`, `course.routes.t
 
 ## US26 – Quản lý lớp học và thêm môn học (Đã có)
 
-EP07 · F12 · Ngoài FR · UC017
+EP07 · F12 · FR-15 · UC017
 
 Bằng chứng trong code: `class.routes.ts`, `/students/me/classes/:malh`
 
@@ -321,7 +321,7 @@ Bằng chứng trong code: `class.routes.ts`, `/students/me/classes/:malh`
 
 ## US27 – Xem thời khóa biểu (Đã có)
 
-EP07 · F13 · Ngoài FR · UC018
+EP07 · F13 · FR-16 · UC018
 
 Bằng chứng trong code: `ScheduleView.tsx`, `schedule.routes.ts`, `/students/me/schedule`
 
