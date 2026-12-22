@@ -259,3 +259,16 @@ Quy tắc tính điểm (khung tiêu chí từ học kỳ 2026-1, `backend/src/d
 - File lưu ở Supabase Storage (bucket private, biến `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`); bảng `thu_muc`, `tai_lieu`, `tai_lieu_phien_ban` chỉ giữ metadata (cài đặt: `npm run db:migrate`).
 - Thư mục chỉ có một cấp. Giao diện xem trước PDF, ảnh, txt, md qua `/download`; file Office chỉ tải xuống.
 - Thiếu CSDL hoặc chưa cấu hình kho file thì trả 503, không lưu tạm vào bộ nhớ.
+
+### 11. Module trợ lý học tập AI
+
+Dùng DeepSeek API, cấu hình bằng `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL`, `AI_RATE_LIMIT_MAX` trong `backend/.env`. Yêu cầu Bearer token với mọi vai trò.
+
+| Method | Endpoint | Mô tả |
+| --- | --- | --- |
+| POST | `/ai/chat` | Trả lời một lần: `{ "reply": "..." }` |
+| POST | `/ai/chat/stream` | Trả lời dạng SSE: `{ "content" }` nhiều lần, kết thúc bằng `{ "done": true }` hoặc `{ "error" }` |
+
+Body: `{ "message": string (tối đa 2000 ký tự), "history"?: [{ "role": "user" | "assistant", "content": string }] (tối đa 10) }`.
+
+Backend tự lấy lịch học, lớp, bài tập, điểm, ngoại khóa theo tài khoản trong token; mọi dữ liệu cá nhân do client gửi kèm đều bị bỏ qua. Mã lỗi: 400 (đầu vào sai), 401, 429 (quá giới hạn câu hỏi), 502/503 (DeepSeek lỗi hoặc chưa cấu hình).

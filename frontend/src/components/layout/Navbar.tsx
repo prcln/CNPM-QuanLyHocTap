@@ -47,6 +47,7 @@ const PORTAL_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean 
   { id: 'grades', label: 'Bảng điểm' },
   { id: 'schedule', label: 'Thời khóa biểu' },
   { id: 'activities', label: 'Ngoại khóa', inDevelopment: true },
+  { id: 'ai', label: 'Trợ lý AI' },
 ]
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -138,8 +139,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     return activeTab === itemId
   }
 
-  const getDesktopItemClass = (isActive: boolean) =>
-    `relative px-3.5 py-1.5 rounded-full text-xs uppercase tracking-[0.07em] transition-all whitespace-nowrap cursor-pointer ${
+  const getDesktopItemClass = (isActive: boolean, padding = 'px-3.5') =>
+    `relative ${padding} py-1.5 rounded-full text-xs uppercase tracking-[0.07em] transition-all whitespace-nowrap cursor-pointer ${
       isActive
         ? 'font-bold text-primary bg-primary/10 dark:bg-primary/15'
         : 'font-semibold text-muted-foreground hover:text-foreground hover:bg-accent/60'
@@ -223,7 +224,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {activeView === 'portal' && isAuthenticated && (
-          <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-2xl mx-auto px-2">
+          <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-3xl mx-auto">
             {PORTAL_NAV_ITEMS.map((item) => {
               const isActive = isPortalItemActive(item.id)
               return (
@@ -231,7 +232,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={getDesktopItemClass(isActive)}
+                  className={getDesktopItemClass(isActive, 'px-2')}
                 >
                   {item.label}
                   {item.inDevelopment && <span className="ml-1"><InDevelopmentBadge /></span>}

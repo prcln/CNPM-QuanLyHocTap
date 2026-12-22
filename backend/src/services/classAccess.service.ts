@@ -39,8 +39,7 @@ export class ClassAccessService {
 
 /** Ai được xem danh sách sinh viên và trợ giảng (họ tên, email) của lớp mình có quan hệ. */
 export function canViewRoster(relation: ClassRelation): boolean {
-  // TODO(human): quyết định thêm cho "ASSISTANT" và/hoặc "STUDENT". Mặc định hiện tại: từ chối.
-  return relation === "ADMIN" || relation === "LECTURER";
+  return relation === "ADMIN" || relation === "LECTURER" || relation === "ASSISTANT";
 }
 
 export const classAccessService = new ClassAccessService();

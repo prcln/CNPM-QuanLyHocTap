@@ -15,6 +15,9 @@ import { sendSuccess } from "./utils/response.utils.js";
 
 const app = express();
 
+// Trust proxy for reliable req.ip behind proxies (Nginx, Load Balancers, etc.)
+app.set("trust proxy", 1);
+
 const isProduction = process.env.NODE_ENV === "production";
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
@@ -42,10 +45,13 @@ app.use(cookieParser());
 app.use(requestLogger);
 
 // Rate Limiter
+const envWindowMs = process.env.RATE_LIMIT_WINDOW_MS ? parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) : 15 * 60 * 1000;
+const envMax = process.env.RATE_LIMIT_MAX ? parseInt(process.env.RATE_LIMIT_MAX, 10) : 300;
+
 app.use(
   createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: process.env.NODE_ENV === "test" ? 5000 : 300,
+    windowMs: envWindowMs,
+    max: process.env.NODE_ENV === "test" ? 5000 : envMax,
     skip: (req) =>
       req.path === "/health" ||
       req.path === "/api/v1/health" ||

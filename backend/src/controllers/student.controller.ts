@@ -72,7 +72,7 @@ export class StudentController {
       const data = await studentService.createStudent(req.body);
       sendSuccess(res, data, "Tạo sinh viên thành công", 201);
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -86,7 +86,7 @@ export class StudentController {
       }
       sendSuccess(res, data, "Cập nhật sinh viên thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 

@@ -1,0 +1,3 @@
+# Tách frontend khỏi workspace ở thư mục gốc, nếu không pnpm install chạy trong frontend sẽ không cài gì
+allowBuilds:
+  esbuild: true

@@ -134,7 +134,11 @@ export class CourseRepository {
     } catch (err) {
       throwIfRejectedByDb(err);
     }
-    if (memoryCourses.some((c) => c.mahp.toUpperCase() === data.mahp.toUpperCase())) {
+    const existing = memoryCourses.find((c) => c.mahp.toUpperCase() === data.mahp.toUpperCase());
+    if (existing) {
+      if (existing.deletedAt) {
+        throw new AppError("Học phần đã bị xóa và không thể tự động khôi phục. Vui lòng liên hệ quản trị viên.", 409);
+      }
       throw new AppError("Mã học phần đã tồn tại", 409);
     }
     memoryCourses.push(data);

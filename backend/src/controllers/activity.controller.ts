@@ -40,9 +40,36 @@ export class ActivityController {
       const data = await activityService.confirmAttendance(
         Number(req.params.masv),
         String(req.params.id),
-        req.user!.matk
+        req.user!
       );
       sendSuccess(res, data, "Xác nhận tham gia thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async createActivity(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await activityService.createActivity(req.body, req.user!);
+      sendSuccess(res, data, "Tạo hoạt động ngoại khóa thành công", 201);
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async updateActivity(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await activityService.updateActivity(String(req.params.id), req.body, req.user!);
+      sendSuccess(res, data, "Cập nhật hoạt động thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async deleteActivity(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      await activityService.deleteActivity(String(req.params.id), req.user!);
+      sendSuccess(res, null, "Xóa hoạt động thành công");
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);
     }

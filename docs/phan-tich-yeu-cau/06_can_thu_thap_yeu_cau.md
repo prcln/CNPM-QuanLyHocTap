@@ -8,7 +8,7 @@ Dự án **chưa có** bản ghi phỏng vấn, khảo sát, workshop hay phân 
 | Q02 | Quy tắc học lại, học cải thiện, học phần không tính tín chỉ, ngưỡng xếp loại? | FR-05 | Phân tích văn bản quy chế | |
 | Q03 | Điểm quá trình gồm những thành phần nào, tỷ trọng bao nhiêu, ai cấu hình? (code dùng 20/40/40, giao diện ghi 10/20/…) | FR-03, FR-04 | Phỏng vấn sinh viên, giảng viên; xem đề cương | |
 | Q04 | Sinh viên được sửa, xóa điểm nào? Có phân biệt điểm tự nhập và điểm chính thức không? | FR-03, NFR-02 | Họp nhóm với giảng viên hướng dẫn | |
-| Q05 | Giảng viên và quản trị viên có thuộc phạm vi MVP không, có cần giao diện không? | FR-01, FR-03 | Họp nhóm | |
+| Q05 | Giảng viên và quản trị viên có thuộc phạm vi MVP không, có cần giao diện không? | FR-01, FR-03 | Họp nhóm | **Có.** Giảng viên và quản trị viên thuộc phạm vi MVP; GV quản lý lớp phụ trách, thời khóa biểu và nhập điểm; AD quản lý học phần, lớp học, tài khoản và phân trang danh mục học phần. |
 | Q06 | Đăng ký tự do hay theo MSSV/email trường? Tạo hồ sơ sinh viên thế nào? Có cần đổi/quên mật khẩu? | FR-01 | Khảo sát sinh viên; họp nhóm | |
 | Q07 | Tài liệu gồm tệp, liên kết hay ghi chú? Định dạng, dung lượng, cách phân loại, nơi lưu? | FR-02 | Khảo sát, quan sát cách sinh viên đang lưu | |
 | Q08 | Nhắc trước hạn bao lâu, qua kênh nào (trong ứng dụng, email, thông báo trình duyệt), cấu hình theo người hay theo việc? | FR-09 | Khảo sát sinh viên | |

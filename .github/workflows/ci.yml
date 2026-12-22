@@ -2,9 +2,9 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ "main", "master", "develop", "impl/backend" ]
+    branches: [ "main", "master", "impl/backend", "develop" ]
   pull_request:
-    branches: [ "main", "master", "develop", "impl/backend" ]
+    branches: [ "main", "master", "impl/backend", "develop" ]
 
 jobs:
   backend-checks:
@@ -56,16 +56,36 @@ jobs:
         working-directory: backend
         run: npm run test:drl
 
-      - name: Run Study Document (FR-02) Tests
+      - name: Run Schedule Tests
+        working-directory: backend
+        run: npm run test:schedule
+
+      - name: Run Grade Tests
+        working-directory: backend
+        run: npm run test:grades
+
+      - name: Run Assignment Tests
+        working-directory: backend
+        run: npm run test:assignments
+
+      - name: Run Document Tests
         working-directory: backend
         run: npm run test:documents
 
-      - name: Run Training Score (DRL) Tests on PostgreSQL
+      - name: Run Rate Limit Tests
+        working-directory: backend
+        run: npm run test:ratelimit
+
+      - name: Run Reminder Tests
+        working-directory: backend
+        run: npm run test:reminders
+
+      - name: Run PostgreSQL Migration Idempotency & Core Tests
         working-directory: backend
         env:
           DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
           TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
-        run: npm run db:migrate && npm run db:seed && npm run test:drl
+        run: npm run db:migrate && npm run db:migrate && npm run db:seed && npm run test:drl
 
       - name: Run NFR-01 Benchmark & Latency Suite
         working-directory: backend
@@ -87,7 +107,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
           cache-dependency-path: frontend/pnpm-lock.yaml
 

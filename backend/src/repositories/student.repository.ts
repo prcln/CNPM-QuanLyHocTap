@@ -137,8 +137,8 @@ export class StudentRepository {
     try {
       const [res] = await db.insert(sinhVien).values(data as any).returning();
       if (res) return res as StudentData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     memoryStudents.push(data);
     return data;
@@ -152,8 +152,8 @@ export class StudentRepository {
         .where(eq(sinhVien.masv, masv))
         .returning();
       if (res) return res as StudentData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryStudents.findIndex((s) => s.masv === masv);
     if (idx !== -1) {
@@ -167,8 +167,8 @@ export class StudentRepository {
     try {
       await db.update(sinhVien).set({ deletedAt: new Date() }).where(eq(sinhVien.masv, masv));
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryStudents.findIndex((s) => s.masv === masv);
     if (idx !== -1) {
