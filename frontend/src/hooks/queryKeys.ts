@@ -23,6 +23,8 @@ export const studentQueryKeys = {
   grades: {
     all: ['grades'] as const,
     list: () => [...studentQueryKeys.grades.all, 'list'] as const,
+    gpa: (semester?: string) => [...studentQueryKeys.grades.all, 'gpa', semester ?? 'latest'] as const,
+    cpa: () => [...studentQueryKeys.grades.all, 'cpa'] as const,
   },
 
   // Study Stats keys
@@ -31,12 +33,46 @@ export const studentQueryKeys = {
     overview: () => [...studentQueryKeys.stats.all, 'overview'] as const,
   },
 
+  // Lớp & lịch học của sinh viên hiện tại
+  enrollment: {
+    classes: () => ['enrollment', 'classes'] as const,
+    schedule: () => ['enrollment', 'schedule'] as const,
+  },
+
+  // Thời khóa biểu
+  schedule: {
+    sessions: (role?: string) => ['schedule', 'sessions', role ?? 'SV'] as const,
+    semesters: () => ['schedule', 'semesters'] as const,
+    classes: () => ['schedule', 'classes'] as const,
+  },
+
+  // Tài liệu học tập
+  documents: {
+    all: ['documents'] as const,
+    list: (search: string, classId: string, folder: string) => ['documents', { search, classId, folder }] as const,
+    folders: () => ['documents', 'folders'] as const,
+    preview: (matl: number, version: number) => ['documents', 'preview', matl, version] as const,
+  },
+
   // Activities & DRL keys
   activities: {
     all: ['activities'] as const,
     list: (category?: string, registeredOnly?: boolean) =>
       [...studentQueryKeys.activities.all, 'list', { category, registeredOnly }] as const,
     drlSummary: () => [...studentQueryKeys.activities.all, 'drl'] as const,
+  },
+
+  // Notifications & Reminder settings keys
+  notifications: {
+    all: ['notifications'] as const,
+    list: (unreadOnly = false) => [...studentQueryKeys.notifications.all, 'list', { unreadOnly }] as const,
+    settings: () => [...studentQueryKeys.notifications.all, 'settings'] as const,
+  },
+
+  // Student Profile keys
+  profile: {
+    all: ['profile'] as const,
+    me: () => [...studentQueryKeys.profile.all, 'me'] as const,
   },
 }
 

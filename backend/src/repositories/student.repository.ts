@@ -1,11 +1,15 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { sinhVien, svLh, lopHoc, hocPhan, dangKyLop } from "../db/schema.js";
+import { client, db, isDbConnected } from "../db/index.js";
+import { sinhVien, svLh, dangKyLop } from "../db/schema.js";
+import { academicMemory } from "./academic.memory.js";
+import { classRepository } from "./class.repository.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 
 export interface StudentData {
   masv: number;
   matk: number;
   hoten: string;
+  ngaySinh?: string | null;
   gioiTinh?: string | null;
   email?: string | null;
   chuong_trinh?: string | null;
@@ -17,12 +21,58 @@ export interface StudentData {
   deletedAt?: Date | null;
 }
 
+const baseStudentColumns = {
+  masv: sinhVien.masv,
+  matk: sinhVien.matk,
+  hoten: sinhVien.hoten,
+  gioiTinh: sinhVien.gioiTinh,
+  email: sinhVien.email,
+  chuong_trinh: sinhVien.chuong_trinh,
+  truong: sinhVien.truong,
+  lop: sinhVien.lop,
+  khoa: sinhVien.khoa,
+  trangThai: sinhVien.trangThai,
+  cpa: sinhVien.cpa,
+  deletedAt: sinhVien.deletedAt,
+};
+
+const fullStudentColumns = {
+  ...baseStudentColumns,
+  ngaySinh: sinhVien.ngaySinh,
+};
+
+// Giữ ngaySinh tạm trên RAM nếu CSDL chưa chạy migration 0008, tránh mở circuit breaker
+const extraNgaySinh = new Map<number, string | null>([
+  [20210001, "2003-05-15"],
+  [20210002, "2003-11-20"],
+]);
+
+let ngaySinhColumnReady: boolean | null = null;
+
+async function hasNgaySinhColumn(): Promise<boolean> {
+  if (!(await isDbConnected())) return false;
+  if (ngaySinhColumnReady !== null) return ngaySinhColumnReady;
+  try {
+    const [row] = await client`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'sinh_vien' AND column_name = 'ngay_sinh'
+      ) AS ready
+    `;
+    ngaySinhColumnReady = Boolean(row?.ready);
+  } catch {
+    ngaySinhColumnReady = false;
+  }
+  return ngaySinhColumnReady;
+}
+
 // In-memory fallback
 let memoryStudents: StudentData[] = [
   {
     masv: 20210001,
     matk: 3,
     hoten: "Nguyễn Văn An",
+    ngaySinh: "2003-05-15",
     gioiTinh: "Nam",
     email: "an.nv210001@sis.hust.edu.vn",
     chuong_trinh: "CNPM",
@@ -36,6 +86,7 @@ let memoryStudents: StudentData[] = [
     masv: 20210002,
     matk: 4,
     hoten: "Trần Thị Mai",
+    ngaySinh: "2003-11-20",
     gioiTinh: "Nữ",
     email: "mai.tt210002@sis.hust.edu.vn",
     chuong_trinh: "CNPM",
@@ -47,22 +98,20 @@ let memoryStudents: StudentData[] = [
   },
 ];
 
-let memorySvLh: { masv: number; malh: number }[] = [
-  { masv: 20210001, malh: 1 },
-  { masv: 20210001, malh: 2 },
-  { masv: 20210001, malh: 3 },
-  { masv: 20210002, malh: 1 },
-  { masv: 20210002, malh: 4 },
-];
-
 export class StudentRepository {
   async findByMatk(matk: number): Promise<StudentData | null> {
     try {
+      const withCol = await hasNgaySinhColumn();
       const [res] = await db
-        .select()
+        .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(and(eq(sinhVien.matk, matk), isNull(sinhVien.deletedAt)));
-      if (res) return res as StudentData;
+      if (res) {
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(res.masv) ?? null),
+        };
+      }
     } catch {
       // Fallback
     }
@@ -72,11 +121,17 @@ export class StudentRepository {
 
   async findByMasv(masv: number): Promise<StudentData | null> {
     try {
+      const withCol = await hasNgaySinhColumn();
       const [res] = await db
-        .select()
+        .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(and(eq(sinhVien.masv, masv), isNull(sinhVien.deletedAt)));
-      if (res) return res as StudentData;
+      if (res) {
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(res.masv) ?? null),
+        };
+      }
     } catch {
       // Fallback
     }
@@ -116,14 +171,22 @@ export class StudentRepository {
         .from(sinhVien)
         .where(whereClause);
 
+      const withCol = await hasNgaySinhColumn();
       const items = await db
-        .select()
+        .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(whereClause)
+        .orderBy(sinhVien.masv)
         .limit(limit)
         .offset(offset);
 
-      return { items: items as StudentData[], total: Number(totalRec?.total || 0) };
+      return {
+        items: items.map((item) => ({
+          ...(item as StudentData),
+          ngaySinh: withCol ? (item as StudentData).ngaySinh ?? null : (extraNgaySinh.get(item.masv) ?? null),
+        })),
+        total: Number(totalRec?.total || 0),
+      };
     } catch {
       // Fallback
     }
@@ -135,15 +198,28 @@ export class StudentRepository {
       const kw = filters.search.toLowerCase();
       list = list.filter((s) => s.hoten.toLowerCase().includes(kw) || s.email?.toLowerCase().includes(kw));
     }
+    list = [...list].sort((a, b) => a.masv - b.masv);
     return { items: list.slice(offset, offset + limit), total: list.length };
   }
 
   async create(data: StudentData): Promise<StudentData> {
     try {
-      const [res] = await db.insert(sinhVien).values(data as any).returning();
-      if (res) return res as StudentData;
-    } catch {
-      // Fallback
+      const withCol = await hasNgaySinhColumn();
+      const { ngaySinh, ...rest } = data;
+      const payload = withCol ? data : rest;
+      const [res] = await db
+        .insert(sinhVien)
+        .values(payload as any)
+        .returning(withCol ? fullStudentColumns : baseStudentColumns);
+      if (res) {
+        if (!withCol && ngaySinh !== undefined) extraNgaySinh.set(res.masv, ngaySinh ?? null);
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (ngaySinh ?? null),
+        };
+      }
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     memoryStudents.push(data);
     return data;
@@ -151,14 +227,28 @@ export class StudentRepository {
 
   async update(masv: number, data: Partial<StudentData>): Promise<StudentData | null> {
     try {
+      const withCol = await hasNgaySinhColumn();
+      const { ngaySinh, ...rest } = data;
+      if (!withCol && ngaySinh !== undefined) {
+        extraNgaySinh.set(masv, ngaySinh ?? null);
+      }
+      const dbPatch = withCol ? data : rest;
+      if (Object.keys(dbPatch).length === 0) {
+        return this.findByMasv(masv);
+      }
       const [res] = await db
         .update(sinhVien)
-        .set(data as any)
+        .set(dbPatch as any)
         .where(eq(sinhVien.masv, masv))
-        .returning();
-      if (res) return res as StudentData;
-    } catch {
-      // Fallback
+        .returning(withCol ? fullStudentColumns : baseStudentColumns);
+      if (res) {
+        return {
+          ...(res as StudentData),
+          ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(masv) ?? null),
+        };
+      }
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryStudents.findIndex((s) => s.masv === masv);
     if (idx !== -1) {
@@ -172,8 +262,8 @@ export class StudentRepository {
     try {
       await db.update(sinhVien).set({ deletedAt: new Date() }).where(eq(sinhVien.masv, masv));
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryStudents.findIndex((s) => s.masv === masv);
     if (idx !== -1) {
@@ -183,60 +273,47 @@ export class StudentRepository {
     return false;
   }
 
+  /** Chỉ các lớp sinh viên đang tham gia và chưa bị xóa. */
   async getClassesByStudent(masv: number, semester?: string) {
-    try {
-      const rows = await db
-        .select({
-          malh: lopHoc.malh,
-          mahp: lopHoc.mahp,
-          malop: lopHoc.malop,
-          hocKy: lopHoc.hocKy,
-          loai: lopHoc.loai,
-          trongsoQt: lopHoc.trongsoQt,
-          tenHocPhan: hocPhan.ten,
-          tinChi: hocPhan.tinChiDaoTao,
-        })
-        .from(svLh)
-        .innerJoin(lopHoc, eq(svLh.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(svLh.masv, masv), semester ? eq(lopHoc.hocKy, semester) : undefined));
-
-      return rows;
-    } catch {
-      // Fallback
-    }
-
-    const myClassIds = memorySvLh.filter((x) => x.masv === masv).map((x) => x.malh);
-    return [
-      { malh: 1, mahp: "IT3040", malop: "145678", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3 },
-      { malh: 2, mahp: "IT3080", malop: "145679", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Mạng máy tính", tinChi: 3 },
-      { malh: 3, mahp: "IT3100", malop: "145680", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.30", tenHocPhan: "Cơ sở dữ liệu", tinChi: 3 },
-    ].filter((c) => myClassIds.includes(c.malh));
+    const malhIn = await classRepository.findIdsByStudent(masv);
+    const { items } = await classRepository.findAll({ malhIn, semester, limit: 100 });
+    return items;
   }
 
+  /** sv_lh là thành viên hiện tại, dang_ky_lop là lịch sử đăng ký: luôn ghi cả hai. */
   async registerClass(masv: number, malh: number) {
     try {
-      await db.insert(svLh).values({ masv, malh }).onConflictDoNothing();
-      await db.insert(dangKyLop).values({ masv, malh, trangThai: "DangHoc" }).onConflictDoNothing();
+      await db.transaction(async (tx) => {
+        await tx.insert(svLh).values({ masv, malh }).onConflictDoNothing();
+        await tx
+          .insert(dangKyLop)
+          .values({ masv, malh, trangThai: "DangHoc" })
+          .onConflictDoUpdate({
+            target: [dangKyLop.masv, dangKyLop.malh],
+            set: { trangThai: "DangHoc", ngayDangKy: new Date() },
+          });
+      });
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    if (!memorySvLh.some((x) => x.masv === masv && x.malh === malh)) {
-      memorySvLh.push({ masv, malh });
+    if (!academicMemory.svLh.some((x) => x.masv === masv && x.malh === malh)) {
+      academicMemory.svLh.push({ masv, malh });
     }
     return true;
   }
 
   async unregisterClass(masv: number, malh: number) {
     try {
-      await db.delete(svLh).where(and(eq(svLh.masv, masv), eq(svLh.malh, malh)));
-      await db.update(dangKyLop).set({ trangThai: "DaHuy" }).where(and(eq(dangKyLop.masv, masv), eq(dangKyLop.malh, malh)));
+      await db.transaction(async (tx) => {
+        await tx.delete(svLh).where(and(eq(svLh.masv, masv), eq(svLh.malh, malh)));
+        await tx.update(dangKyLop).set({ trangThai: "DaHuy" }).where(and(eq(dangKyLop.masv, masv), eq(dangKyLop.malh, malh)));
+      });
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    memorySvLh = memorySvLh.filter((x) => !(x.masv === masv && x.malh === malh));
+    academicMemory.svLh = academicMemory.svLh.filter((x) => !(x.masv === masv && x.malh === malh));
     return true;
   }
 }

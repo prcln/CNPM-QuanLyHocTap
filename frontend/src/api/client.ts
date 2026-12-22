@@ -21,6 +21,7 @@ class ApiClient {
   private baseUrl: string = API_BASE_URL
   private token: string | null = null
   private unauthorizedHandlers: Set<UnauthorizedHandler> = new Set()
+  private refreshInFlight: Promise<boolean> | null = null
 
   constructor() {
     // Check saved preference - default is 'backend'
@@ -110,7 +111,32 @@ class ApiClient {
     }
   }
 
+  /** Đổi access token mới bằng cookie refresh; các request song song dùng chung một lần gọi. */
+  private refreshAccessToken(): Promise<boolean> {
+    this.refreshInFlight ??= fetch(`${this.baseUrl}/auth/refresh`, { method: 'POST', credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) return false
+        const body = await res.json()
+        this.setToken(body.accessToken)
+        return true
+      })
+      .catch(() => false)
+      .finally(() => {
+        this.refreshInFlight = null
+      })
+    return this.refreshInFlight
+  }
+
   async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    return (await this.send(endpoint, options)).json()
+  }
+
+  /** Tải file: cùng cơ chế xác thực và làm mới token như request(). */
+  async requestBlob(endpoint: string): Promise<Blob> {
+    return (await this.send(endpoint)).blob()
+  }
+
+  private async send(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<Response> {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -118,14 +144,28 @@ class ApiClient {
       ...(options.headers as Record<string, string> || {}),
     }
 
-    const response = await fetch(url, {
-      credentials: 'include',
-      ...options,
-      headers,
-    })
+    let response: Response
+    try {
+      response = await fetch(url, {
+        credentials: 'include',
+        ...options,
+        headers,
+      })
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err
+      const netErr = new Error(
+        'Không thể kết nối đến máy chủ Backend. Vui lòng kiểm tra server API hoặc chuyển sang chế độ Mock.',
+      )
+      ;(netErr as any).status = 0
+      throw netErr
+    }
 
     if (!response.ok) {
-      if (response.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+      const isCredentialCall = ['/auth/login', '/auth/register', '/auth/logout'].some((p) => endpoint.includes(p))
+      if (response.status === 401 && !isCredentialCall) {
+        if (!isRetry && this.token && (await this.refreshAccessToken())) {
+          return this.send(endpoint, options, true)
+        }
         this.setToken(null)
         this.notifyUnauthorized()
       }
@@ -137,7 +177,7 @@ class ApiClient {
       throw error
     }
 
-    return response.json()
+    return response
   }
 }
 

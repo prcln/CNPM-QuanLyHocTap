@@ -1,6 +1,8 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { giangVien, gvLh, lopHoc, hocPhan } from "../db/schema.js";
+import { giangVien } from "../db/schema.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
+import { classRepository } from "./class.repository.js";
 
 export interface LecturerData {
   magv: number;
@@ -21,12 +23,6 @@ let memoryLecturers: LecturerData[] = [
     email: "huong.nt@soict.hust.edu.vn",
     truong: "Bộ môn Công nghệ Phần mềm",
   },
-];
-
-let memoryGvLh: { magv: number; malh: number }[] = [
-  { magv: 82, malh: 1 },
-  { magv: 82, malh: 2 },
-  { magv: 82, malh: 4 },
 ];
 
 export class LecturerRepository {
@@ -101,8 +97,8 @@ export class LecturerRepository {
     try {
       const [res] = await db.insert(giangVien).values(data as any).returning();
       if (res) return res as LecturerData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     memoryLecturers.push(data);
     return data;
@@ -116,8 +112,8 @@ export class LecturerRepository {
         .where(eq(giangVien.magv, magv))
         .returning();
       if (res) return res as LecturerData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryLecturers.findIndex((g) => g.magv === magv);
     if (idx !== -1) {
@@ -131,8 +127,8 @@ export class LecturerRepository {
     try {
       await db.update(giangVien).set({ deletedAt: new Date() }).where(eq(giangVien.magv, magv));
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryLecturers.findIndex((g) => g.magv === magv);
     if (idx !== -1) {
@@ -143,34 +139,9 @@ export class LecturerRepository {
   }
 
   async getClassesByLecturer(magv: number, semester?: string) {
-    try {
-      const rows = await db
-        .select({
-          malh: lopHoc.malh,
-          mahp: lopHoc.mahp,
-          malop: lopHoc.malop,
-          hocKy: lopHoc.hocKy,
-          loai: lopHoc.loai,
-          trongsoQt: lopHoc.trongsoQt,
-          tenHocPhan: hocPhan.ten,
-          tinChi: hocPhan.tinChiDaoTao,
-        })
-        .from(gvLh)
-        .innerJoin(lopHoc, eq(gvLh.malh, lopHoc.malh))
-        .innerJoin(hocPhan, eq(lopHoc.mahp, hocPhan.mahp))
-        .where(and(eq(gvLh.magv, magv), semester ? eq(lopHoc.hocKy, semester) : undefined));
-
-      return rows;
-    } catch {
-      // Fallback
-    }
-
-    const myClassIds = memoryGvLh.filter((x) => x.magv === magv).map((x) => x.malh);
-    return [
-      { malh: 1, mahp: "IT3040", malop: "145678", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Kỹ thuật phần mềm", tinChi: 3 },
-      { malh: 2, mahp: "IT3080", malop: "145679", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Mạng máy tính", tinChi: 3 },
-      { malh: 4, mahp: "IT4015", malop: "145681", hocKy: "20261", loai: "LT+BT", trongsoQt: "0.40", tenHocPhan: "Kiến trúc hệ thống phần mềm", tinChi: 3 },
-    ].filter((c) => myClassIds.includes(c.malh));
+    const malhIn = await classRepository.findIdsByLecturer(magv);
+    const { items } = await classRepository.findAll({ malhIn, semester, limit: 100 });
+    return items;
   }
 }
 

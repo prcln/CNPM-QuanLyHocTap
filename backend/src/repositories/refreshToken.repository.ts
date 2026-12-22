@@ -1,5 +1,6 @@
 import { eq, and, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { refreshTokens } from "../db/schema.js";
 
 export interface NewRefreshToken {
@@ -24,8 +25,8 @@ export class RefreshTokenRepository {
     try {
       await db.insert(refreshTokens).values(data);
       return;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     memoryTokens.set(data.tokenHash, { ...data });
   }
@@ -56,8 +57,8 @@ export class RefreshTokenRepository {
         revokedLocally.set(tokenHash, new Date());
         return true;
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     if (revokedLocally.has(tokenHash)) return false;
     const inMemory = memoryTokens.has(tokenHash);
@@ -71,8 +72,8 @@ export class RefreshTokenRepository {
         .update(refreshTokens)
         .set({ revokedAt: new Date() })
         .where(and(eq(refreshTokens.matk, matk), isNull(refreshTokens.revokedAt)));
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     for (const [hash, record] of memoryTokens) {
       if (record.matk === matk && !revokedLocally.has(hash)) revokedLocally.set(hash, new Date());

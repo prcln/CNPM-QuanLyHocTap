@@ -11,8 +11,13 @@ export interface CourseSchedule {
   weeks?: number[]
 }
 
+/** Một môn trên giao diện: là LỚP (id = malh) khi xem lớp của mình, là HỌC PHẦN (id = mahp) trong danh mục. */
 export interface Course {
   id: string
+  mahp?: string       // mã học phần
+  malh?: number       // mã lớp học cụ thể; không có ở mục danh mục
+  classCode?: string  // malop trên thời khóa biểu
+  deletedAt?: string  // soft delete ở chế độ mock
   code: string
   name: string
   instructor: string
@@ -20,6 +25,10 @@ export interface Course {
   semester: string // e.g., "HK2 2025-2026"
   status: CourseStatus
   schedule: CourseSchedule
+  /** Buổi học thật của lớp (chế độ backend); `schedule` chỉ còn dùng cho mock */
+  sessions?: CourseSchedule[]
+  /** lop_hoc.trongso_qt */
+  trongSoQt?: number
   colorTag?: string // Hex or color name for UI badges
   description?: string
   departmentCode?: string
@@ -38,14 +47,86 @@ export type AssignmentStatus = 'pending' | 'in_progress' | 'completed'
 
 export interface Assignment {
   id: string
-  courseId: string
+  classId: string // lớp học: malh (dữ liệu API) — không phải mã học phần
+  courseCode?: string | null
+  courseName?: string | null
+  classCode?: string | null
   title: string
   description?: string
-  dueDate: string // ISO string "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm"
+  dueDate: string // ISO 8601 UTC string (hoặc chuỗi rỗng nếu chưa đặt hạn)
+  timezone?: string
   priority: AssignmentPriority
   status: AssignmentStatus
   estimatedHours?: number
+  isOverdue?: boolean
+  isUrgent?: boolean
+  canEdit?: boolean
+  nguoiTao?: number | null
   createdAt: string
+}
+
+export type NotificationKind = 'deadline_upcoming' | 'deadline_overdue' | 'activity_upcoming'
+
+export interface AppNotification {
+  matb: number
+  matk?: number
+  loai: NotificationKind
+  tieuDe: string
+  noiDung: string
+  mabt: number | null
+  mahd: string | null
+  dedupeKey: string
+  daDoc: boolean
+  readAt: string | null
+  createdAt: string
+}
+
+export interface NotificationListResponse {
+  items: AppNotification[]
+  unreadCount: number
+}
+
+export interface ReminderSettings {
+  matk?: number
+  remindersEnabled: boolean
+  leadHours: number[]
+  remindOverdue: boolean
+  remindActivities: boolean
+  timezone: string
+  updatedAt?: string
+}
+
+export interface StudentProfile {
+  masv: number
+  matk?: number
+  username: string
+  hoten: string
+  ngaySinh: string | null // YYYY-MM-DD
+  gioiTinh: string
+  email: string
+  khoa: number | null
+  lop: string
+  chuongTrinh: string
+  truong: string
+  trangThai: string
+  cpa: number
+  gpa10: number
+  totalCredits: number
+  totalAccumulatedCredits: number
+  failedCredits: number
+  standing: string | null
+}
+
+export interface StudentProfileUpdate {
+  hoten?: string
+  ngaySinh?: string | null
+  gioiTinh?: string | null
+  email?: string | null
+  khoa?: number | null
+  lop?: string | null
+  chuongTrinh?: string | null
+  truong?: string | null
+  trangThai?: string | null
 }
 
 export interface GroupMember {
@@ -65,29 +146,64 @@ export interface AssignmentGroup {
 
 export interface GradeRecord {
   id: string
-  courseId: string
+  classId: string
   courseName?: string
   courseCode?: string
   credits?: number
   semester?: string
-  // Chuẩn ĐHBK Hà Nội / ERD (Guardrail 3)
-  diemQt?: number          // Điểm quá trình
-  diemCk?: number          // Điểm cuối kỳ
-  trongSoQt?: number       // Trọng số quá trình (mặc định 0.40)
-  // Các điểm chi tiết / tương thích ngược UI
-  attendanceScore: number  // Chuyên cần (10%)
-  midtermScore: number     // Giữa kỳ (20% - 30%)
-  practicalScore: number   // Thực hành / Bài tập lớn (20%)
-  finalExamScore: number   // Cuối kỳ (40% - 50%)
-  overallScore: number     // Điểm tổng kết hệ 10
-  gpaScore: number         // Điểm hệ 4
-  letterGrade: string      // A+, A, B+, B, C, D, F
+  // Hai đầu điểm đúng theo bảng `diem`; null = chưa có
+  diemQt: number | null
+  diemCk: number | null
+  trongSoQt: number // lop_hoc.trongso_qt
+  // Kết quả học phần; null khi còn thiếu đầu điểm (điểm chữ "X")
+  overallScore: number | null
+  gpaScore: number | null
+  letterGrade: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface GpaSemesterItem {
+  semester: string
+  gpa4: number
+  gpa10: number
+  totalCredits: number
+  passedCredits: number
+  failedCredits: number
+  standing: string | null
+}
+
+export interface GpaResponse {
+  semester: string | null
+  gpa4: number
+  gpa10: number
+  totalCredits: number
+  passedCredits: number
+  failedCredits: number
+  standing: string | null
+  semesters: GpaSemesterItem[]
+}
+
+export interface CpaResponse {
+  masv?: number
+  cpa: number
+  gpa10: number
+  totalCredits: number
+  totalAccumulatedCredits: number
+  failedCredits: number
+  standing: string | null
+}
+
+/** Dữ liệu ghi điểm: đúng hai cột của bảng `diem`. */
+export interface GradeScores {
+  diemQt: number | null
+  diemCk: number | null
 }
 
 // FR-06: Kiểu dữ liệu mô phỏng điểm giả định
 export interface GradeOverride {
-  diemQt?: number
-  diemCk?: number
+  diemQt?: number | null
+  diemCk?: number | null
   trongSoQt?: number
   credits?: number
   included?: boolean
@@ -100,14 +216,14 @@ export interface CustomSimulatedCourse {
   semester: string
   credits: number
   trongSoQt: number
-  diemQt: number
-  diemCk: number
+  diemQt: number | null
+  diemCk: number | null
   included: boolean
 }
 
 export interface SimulationRow {
   key: string
-  courseId: string
+  classId: string
   code: string
   name: string
   semester: string
@@ -117,18 +233,18 @@ export interface SimulationRow {
   isModified: boolean
   hasRealGrade: boolean
   // Điểm thực tế gốc
-  originalDiemQt: number
-  originalDiemCk: number
+  originalDiemQt: number | null
+  originalDiemCk: number | null
   originalTrongSoQt: number
-  originalOverall10: number
-  originalGpa4: number
+  originalOverall10: number | null
+  originalGpa4: number | null
   originalLetter: string
   // Điểm giả định đang thử nghiệm
-  simDiemQt: number
-  simDiemCk: number
+  simDiemQt: number | null
+  simDiemCk: number | null
   simTrongSoQt: number
-  simOverall10: number
-  simGpa4: number
+  simOverall10: number | null
+  simGpa4: number | null
   simLetter: string
 }
 
@@ -162,13 +278,15 @@ export interface SimulationImpactResult {
 }
 
 export interface CourseFilters {
+  /** `catalog` = danh mục học phần (quản trị); mặc định là lớp của tôi. */
+  scope?: 'catalog'
   search?: string
   status?: CourseStatus | 'all'
   semester?: string
 }
 
 export interface AssignmentFilters {
-  courseId?: string | 'all'
+  classId?: string | 'all'
   status?: AssignmentStatus | 'all'
   priority?: AssignmentPriority | 'all'
   search?: string
@@ -211,6 +329,14 @@ export interface ExtracurricularActivity {
   description: string
   imageUrl?: string
   tags?: string[]
+  gain?: number       // Điểm tổng tăng thêm nếu đăng ký (backend tính)
+}
+
+export interface DrlRuleStatus {
+  id: number
+  name: string
+  maxPoints: number
+  status: 'earned' | 'planned' | 'missing'
 }
 
 export interface DrlCriteriaScore {
@@ -218,10 +344,14 @@ export interface DrlCriteriaScore {
   name: string
   maxScore: number
   currentScore: number
+  projectedScore?: number
+  rules?: DrlRuleStatus[]
 }
 
 export interface DrlSummary {
   totalDrl: number
+  projectedDrl?: number
+  nextRankName?: string | null
   rank: 'Xuất sắc' | 'Tốt' | 'Khá' | 'Trung bình' | 'Yếu' | 'Kém'
   nextRankTarget: number
   criteriaBreakdown: DrlCriteriaScore[]

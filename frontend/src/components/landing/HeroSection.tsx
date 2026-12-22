@@ -2,14 +2,11 @@ import React from 'react'
 import {
   ArrowRight,
   Calendar,
-  CheckCircle2,
   Award,
-  Sparkles,
   Clock,
   LogIn,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 
 interface HeroSectionProps {
   onEnterPortal: () => void
@@ -18,21 +15,15 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal, onNavigateLogin }) => {
   return (
-    <section className="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 border-b">
+    <section id="hero" className="relative overflow-hidden pt-8 pb-16 md:pt-12 md:pb-24 border-b">
       {/* Background Glows & Patterns */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-sky-500/15 via-blue-600/15 to-teal-500/10 blur-3xl pointer-events-none -z-10 rounded-full" />
       <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 blur-3xl pointer-events-none -z-10 rounded-full" />
 
       <div className="container mx-auto max-w-7xl px-4 sm:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Hero Text Content */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            {/* Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/40 text-xs font-semibold text-sky-700 dark:text-sky-300 shadow-xs">
-              <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 animate-pulse" />
-              <span>Nền Tảng Quản Trị Học Tập Thế Hệ Mới 2026</span>
-            </div>
-
             {/* Main Headline */}
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.15]">
               Nắm Bắt Tiến Độ Học Tập,{' '}
@@ -81,7 +72,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal, onNavig
             </div>
 
             {/* Trust / Stats Chips */}
-            <div className="pt-6 grid grid-cols-3 gap-4 border-t border-border/60 max-w-lg mx-auto lg:mx-0 text-left">
+            <div className="pt-6 grid grid-cols-3 gap-6 sm:gap-8 border-t border-border/60 max-w-xl mx-auto lg:mx-0 text-left">
               <div>
                 <p className="text-2xl font-bold text-foreground">100%</p>
                 <p className="text-xs text-muted-foreground">Chuẩn quy chế tín chỉ</p>
@@ -111,9 +102,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal, onNavig
                     <p className="text-xs text-muted-foreground">Khoa Công Nghệ Phần Mềm</p>
                   </div>
                 </div>
-                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[11px] font-semibold">
+                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   Học kỳ II - 2026
-                </Badge>
+                </span>
               </div>
 
               {/* Bento snapshot items */}
@@ -130,9 +121,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal, onNavig
                     </div>
                   </div>
                   <div className="text-right">
-                    <Badge variant="outline" className="text-[10px] text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800">
-                      Xuất Sắc
-                    </Badge>
+                    <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">Xuất Sắc</p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">8.92 Hệ 10</p>
                   </div>
                 </div>
@@ -165,9 +154,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal, onNavig
                       <p className="font-semibold text-sm text-foreground">Báo cáo Milestone 2</p>
                     </div>
                   </div>
-                  <Badge variant="outline" className="border-amber-400 text-amber-600 dark:text-amber-300 text-[11px]">
+                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-300">
                     Còn 2 ngày
-                  </Badge>
+                  </span>
                 </div>
               </div>
 
@@ -181,12 +170,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterPortal, onNavig
                 <span>Mở Toàn Bộ Trang Quản Trị</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
-            </div>
-
-            {/* Decorative Floating Pill */}
-            <div className="absolute -bottom-4 -left-4 hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-xl bg-background/95 border border-border shadow-lg backdrop-blur-md">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              <span className="text-xs font-medium text-foreground">Đã nộp 12/14 bài tập tuần này</span>
             </div>
           </div>
         </div>

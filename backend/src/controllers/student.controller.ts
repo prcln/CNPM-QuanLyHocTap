@@ -10,7 +10,7 @@ export class StudentController {
         sendError(res, 401, "Chưa xác thực người dùng");
         return;
       }
-      const data = await studentService.getMe(req.user.matk);
+      const data = await studentService.getMyProfile(req.user.matk, req.user.username);
       if (!data) {
         sendError(res, 404, "Không tìm thấy thông tin sinh viên");
         return;
@@ -27,7 +27,7 @@ export class StudentController {
         sendError(res, 401, "Chưa xác thực người dùng");
         return;
       }
-      const data = await studentService.updateMe(req.user.matk, req.body);
+      const data = await studentService.updateMe(req.user.matk, req.body || {}, req.user.username);
       sendSuccess(res, data, "Cập nhật hồ sơ thành công");
     } catch (err: any) {
       sendError(res, err.statusCode || 500, err.message, err.details);
@@ -72,7 +72,7 @@ export class StudentController {
       const data = await studentService.createStudent(req.body);
       sendSuccess(res, data, "Tạo sinh viên thành công", 201);
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -86,7 +86,7 @@ export class StudentController {
       }
       sendSuccess(res, data, "Cập nhật sinh viên thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -96,7 +96,7 @@ export class StudentController {
       await studentService.deleteStudent(masv);
       sendSuccess(res, { masv }, "Xóa sinh viên thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -114,6 +114,35 @@ export class StudentController {
     }
   }
 
+  async createMyClass(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const profile = await studentService.getMe(req.user!.matk);
+      if (!profile) {
+        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
+        return;
+      }
+      const data = await studentService.createMyClass(profile.masv, req.body || {});
+      sendSuccess(res, data, "Tạo và đăng ký lớp học phần thành công", 201);
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
+  async updateMyClass(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const profile = await studentService.getMe(req.user!.matk);
+      if (!profile) {
+        sendError(res, 404, "Không tìm thấy hồ sơ sinh viên");
+        return;
+      }
+      const malh = Number(req.params.malh);
+      const data = await studentService.updateMyClass(profile.masv, malh, req.body || {});
+      sendSuccess(res, data, "Cập nhật lớp học phần thành công");
+    } catch (err: any) {
+      sendError(res, err.statusCode || 500, err.message, err.details);
+    }
+  }
+
   async registerClass(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const profile = await studentService.getMe(req.user!.matk);
@@ -125,7 +154,7 @@ export class StudentController {
       await studentService.registerClass(profile.masv, malh);
       sendSuccess(res, { masv: profile.masv, malh }, "Đăng ký lớp thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -140,7 +169,7 @@ export class StudentController {
       await studentService.unregisterClass(profile.masv, malh);
       sendSuccess(res, { masv: profile.masv, malh }, "Hủy đăng ký lớp thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -154,7 +183,7 @@ export class StudentController {
       const data = await studentService.getGpa(profile.masv, req.query.semester as string);
       sendSuccess(res, data, "Lấy điểm GPA thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 

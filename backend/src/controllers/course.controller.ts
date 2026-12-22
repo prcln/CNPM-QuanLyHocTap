@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { courseService } from "../services/course.service.js";
+import { AuthenticatedRequest } from "../types/auth.types.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
 
 export class CourseController {
@@ -15,7 +16,7 @@ export class CourseController {
       });
       sendSuccess(res, data.items, "Lấy danh sách học phần thành công", 200, data.pagination);
     } catch (error: any) {
-      sendError(res, 500, error.message, error.details);
+      sendError(res, error.statusCode || 500, error.message, error.details);
     }
   }
 
@@ -29,7 +30,7 @@ export class CourseController {
       }
       sendSuccess(res, data, "Lấy chi tiết học phần thành công");
     } catch (error: any) {
-      sendError(res, 500, error.message, error.details);
+      sendError(res, error.statusCode || 500, error.message, error.details);
     }
   }
 
@@ -71,7 +72,7 @@ export class CourseController {
 
       sendSuccess(res, responseData, "Tạo học phần thành công", 201);
     } catch (error: any) {
-      sendError(res, 500, error.message, error.details);
+      sendError(res, error.statusCode || 500, error.message, error.details);
     }
   }
 
@@ -97,7 +98,10 @@ export class CourseController {
         updatePayload.noiDung = req.body.noiDung ?? req.body.description;
       }
 
-      const data = await courseService.updateCourse(id, Object.keys(updatePayload).length > 0 ? updatePayload : req.body);
+      // Chỉ ghi các cột đã lọc ở trên: không chuyển thẳng req.body xuống CSDL
+      const data = Object.keys(updatePayload).length > 0
+        ? await courseService.updateCourse(id, updatePayload)
+        : await courseService.getCourseById(id);
       if (!data) {
         sendError(res, 404, "Không tìm thấy học phần");
         return;
@@ -119,17 +123,20 @@ export class CourseController {
 
       sendSuccess(res, responseData, "Cập nhật học phần thành công");
     } catch (error: any) {
-      sendError(res, 500, error.message, error.details);
+      sendError(res, error.statusCode || 500, error.message, error.details);
     }
   }
 
-  async deleteCourse(req: Request, res: Response): Promise<void> {
+  async deleteCourse(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const id = String(req.params.id);
-      await courseService.deleteCourse(id);
+      if (!(await courseService.deleteCourse(id, req.user!.matk))) {
+        sendError(res, 404, "Không tìm thấy học phần");
+        return;
+      }
       sendSuccess(res, { id }, "Xóa học phần thành công");
     } catch (error: any) {
-      sendError(res, 500, error.message, error.details);
+      sendError(res, error.statusCode || 500, error.message, error.details);
     }
   }
 }

@@ -2,8 +2,15 @@ import { Router } from "express";
 import { authController } from "../controllers/auth.controller.js";
 import { authenticateToken } from "../middlewares/auth.middleware.js";
 import { validateBody } from "../middlewares/validation.middleware.js";
+import { createLoginThrottle, rateLimitConfig } from "../middlewares/rateLimit.middleware.js";
 
 const router = Router();
+
+const loginThrottle = createLoginThrottle({
+  windowMs: rateLimitConfig.loginWindowMs,
+  maxPerAccount: rateLimitConfig.loginMaxPerAccount,
+  maxPerIp: rateLimitConfig.loginMaxPerIp,
+});
 
 // Public endpoints
 router.post(
@@ -17,6 +24,7 @@ router.post(
 
 router.post(
   "/login",
+  loginThrottle,
   validateBody([
     { field: "username", required: true, type: "string" },
     { field: "password", required: true, type: "string" },

@@ -1,3 +1,4 @@
+import { toGradeRecord, DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
 import type { Course, Assignment, AssignmentGroup, GradeRecord, ExtracurricularActivity, DrlSummary } from '@/types/student'
 
 export const INITIAL_COURSES: Course[] = [
@@ -114,7 +115,7 @@ export const INITIAL_COURSES: Course[] = [
 export const INITIAL_ASSIGNMENTS: Assignment[] = [
   {
     id: 'a-1',
-    courseId: 'c-se104',
+    classId: 'c-se104',
     title: 'Đặc tả yêu cầu phần mềm (SRS Document)',
     description: 'Viết tài liệu đặc tả yêu cầu phần mềm theo chuẩn IEEE 830 cho đồ án Quản lý Học tập.',
     dueDate: '2026-09-22T23:59:00',
@@ -125,7 +126,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-2',
-    courseId: 'c-se347',
+    classId: 'c-se347',
     title: 'Tích hợp TanStack Query & Mock API',
     description: 'Thiết kế Mock API Layer với localStorage và cài đặt các query hooks cho React client.',
     dueDate: '2026-09-20T23:59:00',
@@ -136,7 +137,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-3',
-    courseId: 'c-it002',
+    classId: 'c-it002',
     title: 'Bài tập tuần 5: Đa hình & Factory Pattern',
     description: 'Giải các bài toán áp dụng Interface, Abstract Class và Factory Method Pattern trong C++.',
     dueDate: '2026-09-25T23:59:00',
@@ -147,7 +148,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-4',
-    courseId: 'c-is201',
+    classId: 'c-is201',
     title: 'Thiết kế cơ sở dữ liệu quan hệ (ERD & SQL Script)',
     description: 'Vẽ sơ đồ ERD chuẩn 3NF và viết script DDL tạo bảng kèm các ràng buộc toàn vẹn khóa ngoại.',
     dueDate: '2026-09-28T23:59:00',
@@ -158,7 +159,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-5',
-    courseId: 'c-it005',
+    classId: 'c-it005',
     title: 'Lab 2: Bắt gói tin Wireshark & phân tích TCP Handshake',
     description: 'Thực hiện bắt và phân tích gói tin quá trình bắt tay 3 bước 3-way handshake của giao thức TCP.',
     dueDate: '2026-09-18T23:59:00',
@@ -169,7 +170,7 @@ export const INITIAL_ASSIGNMENTS: Assignment[] = [
   },
   {
     id: 'a-6',
-    courseId: 'c-ma003',
+    classId: 'c-ma003',
     title: 'Bài tập lớn: Phân tích dữ liệu bằng R/Python',
     description: 'Kiểm định giả thuyết tương quan điểm số sinh viên dựa trên bộ dữ liệu khảo sát thực tế.',
     dueDate: '2025-12-20T23:59:00',
@@ -202,74 +203,18 @@ export const INITIAL_ASSIGNMENT_GROUPS: AssignmentGroup[] = [
   },
 ]
 
-export const INITIAL_GRADES: GradeRecord[] = [
-  {
-    id: 'g-se104',
-    courseId: 'c-se104',
-    attendanceScore: 9.5,
-    midtermScore: 8.5,
-    practicalScore: 9.0,
-    finalExamScore: 8.8,
-    overallScore: 8.8,
-    gpaScore: 3.7,
-    letterGrade: 'A',
-  },
-  {
-    id: 'g-it002',
-    courseId: 'c-it002',
-    attendanceScore: 10.0,
-    midtermScore: 9.0,
-    practicalScore: 9.5,
-    finalExamScore: 9.2,
-    overallScore: 9.3,
-    gpaScore: 4.0,
-    letterGrade: 'A+',
-  },
-  {
-    id: 'g-is201',
-    courseId: 'c-is201',
-    attendanceScore: 9.0,
-    midtermScore: 8.0,
-    practicalScore: 8.5,
-    finalExamScore: 8.2,
-    overallScore: 8.3,
-    gpaScore: 3.5,
-    letterGrade: 'B+',
-  },
-  {
-    id: 'g-se347',
-    courseId: 'c-se347',
-    attendanceScore: 10.0,
-    midtermScore: 9.5,
-    practicalScore: 9.8,
-    finalExamScore: 9.5,
-    overallScore: 9.6,
-    gpaScore: 4.0,
-    letterGrade: 'A+',
-  },
-  {
-    id: 'g-it005',
-    courseId: 'c-it005',
-    attendanceScore: 8.5,
-    midtermScore: 7.5,
-    practicalScore: 8.0,
-    finalExamScore: 7.8,
-    overallScore: 7.9,
-    gpaScore: 3.0,
-    letterGrade: 'B',
-  },
-  {
-    id: 'g-ma003',
-    courseId: 'c-ma003',
-    attendanceScore: 9.0,
-    midtermScore: 8.5,
-    practicalScore: 8.5,
-    finalExamScore: 8.5,
-    overallScore: 8.5,
-    gpaScore: 3.7,
-    letterGrade: 'A',
-  },
-]
+export const INITIAL_GRADES: GradeRecord[] = (
+  [
+    ['se104', 9, 9],
+    ['it002', 9.5, 9.5],
+    ['is201', 8.5, 8],
+    ['se347', 10, 9.5],
+    ['it005', 8, 8],
+    ['ma003', 8.5, 8.5],
+  ] as const
+).map(([key, diemQt, diemCk]) =>
+  toGradeRecord({ id: `g-${key}`, classId: `c-${key}`, diemQt, diemCk, trongSoQt: DEFAULT_PROCESS_WEIGHT }),
+)
 
 export const INITIAL_ACTIVITIES: ExtracurricularActivity[] = [
   {

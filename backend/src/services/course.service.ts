@@ -37,8 +37,8 @@ export class CourseService {
     return courseRepository.update(id, data);
   }
 
-  async deleteCourse(id: string) {
-    return courseRepository.softDelete(id);
+  async deleteCourse(id: string, deletedBy: number) {
+    return courseRepository.softDelete(id, deletedBy);
   }
 }
 

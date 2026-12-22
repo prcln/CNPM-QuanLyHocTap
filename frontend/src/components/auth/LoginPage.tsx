@@ -12,17 +12,16 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   Server,
   HelpCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/context/AuthContext'
 import { apiClient } from '@/api/client'
-import { DEMO_ACCOUNTS, type DemoAccount } from '@/api/authApi'
+import { DEMO_ACCOUNTS } from '@/api/authApi'
 
 interface LoginPageProps {
   onSuccess: () => void
@@ -74,13 +73,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
     }
   }
 
-  const handleSelectDemo = (account: DemoAccount) => {
-    clearError()
-    setUsername(account.username)
-    setPassword(account.password)
-    setActiveRoleTab(account.role)
-  }
-
   const handleTabChange = (role: 'SV' | 'GV' | 'AD') => {
     setActiveRoleTab(role)
     const matched = DEMO_ACCOUNTS.find((a) => a.role === role)
@@ -126,7 +118,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
                 }`}
               />
               <Server className="h-3 w-3" />
-              <span>{backendOnline ? 'REST API (Port 3000)' : 'Mock Database Layer'}</span>
+              <span>{backendOnline ? 'Online' : 'Mock Database Layer'}</span>
             </Badge>
           </div>
         </div>
@@ -134,30 +126,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
         {/* Login Card */}
         <Card className="border border-border/80 shadow-2xl backdrop-blur-xl bg-card/90 rounded-2xl overflow-hidden transition-all duration-300">
           <CardHeader className="space-y-3 pb-4 pt-6 sm:pt-8 text-center border-b border-border/40 bg-gradient-to-b from-primary/5 to-transparent">
-            {/* Logo and system title */}
-            <div className="mx-auto flex items-center justify-center gap-2.5">
-              <img
-                src="/logo-icon.png"
-                alt="Logo CNPM QLHT"
-                className="h-12 w-auto object-contain drop-shadow-sm"
-              />
-              <div className="text-left">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-600 dark:from-sky-400 dark:to-cyan-300">
-                    CNPM • QLHT
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground font-medium">Hệ Thống Quản Lý Học Tập Thông Minh</p>
-              </div>
-            </div>
-
             <div className="space-y-1 pt-1">
               <CardTitle className="text-xl sm:text-2xl font-black text-foreground">
                 Đăng Nhập Hệ Thống
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Chọn vai trò và sử dụng tài khoản cán bộ, giảng viên hoặc sinh viên
-              </CardDescription>
             </div>
 
             {/* Role Selection Tabs */}
@@ -165,39 +137,39 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
               <button
                 type="button"
                 onClick={() => handleTabChange('SV')}
-                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg border transition-colors duration-150 cursor-pointer ${
                   activeRoleTab === 'SV'
-                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border border-border/80'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-card/40'
+                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border-border/80'
+                    : 'border-transparent font-semibold text-muted-foreground hover:text-foreground hover:bg-card/40'
                 }`}
               >
-                <GraduationCap className={`h-3.5 w-3.5 ${activeRoleTab === 'SV' ? 'text-sky-600 dark:text-sky-400' : ''}`} />
+                <GraduationCap className={`h-3.5 w-3.5 shrink-0 ${activeRoleTab === 'SV' ? 'text-sky-600 dark:text-sky-400' : ''}`} />
                 <span>Sinh viên</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleTabChange('GV')}
-                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg border transition-colors duration-150 cursor-pointer ${
                   activeRoleTab === 'GV'
-                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border border-border/80'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-card/40'
+                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border-border/80'
+                    : 'border-transparent font-semibold text-muted-foreground hover:text-foreground hover:bg-card/40'
                 }`}
               >
-                <School className={`h-3.5 w-3.5 ${activeRoleTab === 'GV' ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
+                <School className={`h-3.5 w-3.5 shrink-0 ${activeRoleTab === 'GV' ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
                 <span>Giảng viên</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleTabChange('AD')}
-                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg border transition-colors duration-150 cursor-pointer ${
                   activeRoleTab === 'AD'
-                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border border-border/80'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-card/40'
+                    ? 'bg-card text-foreground shadow-sm shadow-black/5 font-bold border-border/80'
+                    : 'border-transparent font-semibold text-muted-foreground hover:text-foreground hover:bg-card/40'
                 }`}
               >
-                <ShieldAlert className={`h-3.5 w-3.5 ${activeRoleTab === 'AD' ? 'text-amber-600 dark:text-amber-400' : ''}`} />
+                <ShieldAlert className={`h-3.5 w-3.5 shrink-0 ${activeRoleTab === 'AD' ? 'text-amber-600 dark:text-amber-400' : ''}`} />
                 <span>Quản trị</span>
               </button>
             </div>
@@ -335,43 +307,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToLanding
                 </div>
               )}
             </form>
-
-            {/* Quick Demo Accounts Selection */}
-            <div className="pt-2 border-t border-border/60 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Tài khoản mẫu dùng thử (1-Click Fill)</span>
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {DEMO_ACCOUNTS.map((acc) => {
-                  const isSelected = username === acc.username && activeRoleTab === acc.role
-                  return (
-                    <button
-                      key={acc.username}
-                      type="button"
-                      onClick={() => handleSelectDemo(acc)}
-                      className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-sky-500/80 bg-sky-50/70 dark:bg-sky-950/50 shadow-sm'
-                          : 'border-border/70 hover:border-border hover:bg-muted/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-[11px] text-foreground">{acc.roleLabel}</span>
-                        <Badge variant="outline" className={`text-[9px] px-1 py-0 ${acc.badgeColor}`}>
-                          {acc.role}
-                        </Badge>
-                      </div>
-                      <p className="font-mono text-[11px] font-semibold text-primary truncate">{acc.username}</p>
-                      <p className="text-[10px] text-muted-foreground truncate">{acc.password}</p>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
           </CardContent>
         </Card>
       </div>

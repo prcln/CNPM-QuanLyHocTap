@@ -1,6 +1,9 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { hocPhan } from "../db/schema.js";
+import { academicMemory } from "./academic.memory.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
+import { AppError } from "../utils/response.utils.js";
 
 export interface CourseData {
   mahp: string;
@@ -12,6 +15,7 @@ export interface CourseData {
   phanBo?: string | null;
   noiDung?: string | null;
   deletedAt?: Date | null;
+  deletedBy?: number | null;
   id?: string;
   code?: string;
   name?: string;
@@ -55,11 +59,12 @@ export class CourseRepository {
         .limit(limit)
         .offset(offset);
 
-      if (items.length > 0) {
+      {
         const mapped = items.map((c) => ({
           ...c,
-          id: c.mahp,
-          code: c.mahp,
+          mahp: c.mahp.trim(),
+          id: c.mahp.trim(),
+          code: c.mahp.trim(),
           name: c.ten,
           instructor: c.truong || "Bộ môn phân công",
           credits: c.tinChiDaoTao || 3,
@@ -88,17 +93,19 @@ export class CourseRepository {
     return { items: mapped.slice(offset, offset + limit), total: list.length };
   }
 
-  async findByMahp(mahp: string): Promise<CourseData | null> {
+  async findByMahp(mahp: string, options: { includeDeleted?: boolean } = {}): Promise<CourseData | null> {
     try {
       const [res] = await db
         .select()
         .from(hocPhan)
-        .where(and(eq(hocPhan.mahp, mahp), isNull(hocPhan.deletedAt)));
-      if (res) {
+        .where(and(eq(hocPhan.mahp, mahp), options.includeDeleted ? undefined : isNull(hocPhan.deletedAt)));
+      if (!res) return null;
+      {
         return {
           ...res,
-          id: res.mahp,
-          code: res.mahp,
+          mahp: res.mahp.trim(),
+          id: res.mahp.trim(),
+          code: res.mahp.trim(),
           name: res.ten,
           instructor: res.truong || "Bộ môn phân công",
           credits: res.tinChiDaoTao || 3,
@@ -108,7 +115,9 @@ export class CourseRepository {
     } catch {
       // Fallback
     }
-    const found = memoryCourses.find((c) => c.mahp.toUpperCase() === mahp.toUpperCase() && !c.deletedAt);
+    const found = memoryCourses.find(
+      (c) => c.mahp.toUpperCase() === mahp.toUpperCase() && (options.includeDeleted || !c.deletedAt)
+    );
     if (!found) return null;
     return {
       ...found,
@@ -123,10 +132,13 @@ export class CourseRepository {
 
   async create(data: CourseData): Promise<CourseData> {
     try {
-      const [res] = await db.insert(hocPhan).values(data as any).returning();
+      const [res] = await db.insert(hocPhan).values(data as typeof hocPhan.$inferInsert).returning();
       if (res) return res as CourseData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
+    }
+    if (memoryCourses.some((c) => c.mahp.toUpperCase() === data.mahp.toUpperCase())) {
+      throw new AppError("Mã học phần đã tồn tại", 409);
     }
     memoryCourses.push(data);
     return data;
@@ -139,31 +151,41 @@ export class CourseRepository {
         .set(data as any)
         .where(eq(hocPhan.mahp, mahp))
         .returning();
-      if (res) return res as CourseData;
-    } catch {
-      // Fallback
+      return res ? (res as CourseData) : null;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryCourses.findIndex((c) => c.mahp.toUpperCase() === mahp.toUpperCase());
     if (idx !== -1) {
       memoryCourses[idx] = { ...memoryCourses[idx], ...data };
+      for (const cls of academicMemory.classes) {
+        if (cls.mahp.toUpperCase() === mahp.toUpperCase()) {
+          if (data.ten !== undefined) cls.tenHocPhan = data.ten;
+          if (data.tinChiDaoTao !== undefined) cls.tinChi = data.tinChiDaoTao;
+        }
+      }
       return memoryCourses[idx];
     }
     return null;
   }
 
-  async softDelete(mahp: string): Promise<boolean> {
+  /** Học phần bị ẩn khỏi danh mục; các lớp đã mở và điểm của chúng giữ nguyên. */
+  async softDelete(mahp: string, deletedBy: number): Promise<boolean> {
+    const mark = { deletedAt: new Date(), deletedBy };
     try {
-      await db.update(hocPhan).set({ deletedAt: new Date() }).where(eq(hocPhan.mahp, mahp));
-      return true;
-    } catch {
-      // Fallback
+      const rows = await db
+        .update(hocPhan)
+        .set(mark)
+        .where(and(eq(hocPhan.mahp, mahp), isNull(hocPhan.deletedAt)))
+        .returning({ mahp: hocPhan.mahp });
+      return rows.length > 0;
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
-    const idx = memoryCourses.findIndex((c) => c.mahp.toUpperCase() === mahp.toUpperCase());
-    if (idx !== -1) {
-      memoryCourses[idx].deletedAt = new Date();
-      return true;
-    }
-    return false;
+    const found = memoryCourses.find((c) => c.mahp.toUpperCase() === mahp.toUpperCase() && !c.deletedAt);
+    if (!found) return false;
+    Object.assign(found, mark);
+    return true;
   }
 }
 

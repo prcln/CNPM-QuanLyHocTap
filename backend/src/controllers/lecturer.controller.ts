@@ -70,7 +70,7 @@ export class LecturerController {
       const data = await lecturerService.createLecturer(req.body);
       sendSuccess(res, data, "Tạo giảng viên thành công", 201);
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -84,7 +84,7 @@ export class LecturerController {
       }
       sendSuccess(res, data, "Cập nhật giảng viên thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -94,7 +94,7 @@ export class LecturerController {
       await lecturerService.deleteLecturer(magv);
       sendSuccess(res, { magv }, "Xóa giảng viên thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 

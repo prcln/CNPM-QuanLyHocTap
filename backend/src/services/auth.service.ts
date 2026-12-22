@@ -15,6 +15,7 @@ import { accountRepository, AccountData } from "../repositories/account.reposito
 import { refreshTokenRepository, RefreshTokenRecord } from "../repositories/refreshToken.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
 import { AppError } from "../utils/response.utils.js";
+import { createAccountWithProfile } from "../repositories/registration.repository.js";
 
 export interface RegisterInput {
   username: string;
@@ -34,6 +35,9 @@ function toAccountDto(user: AccountData): AccountDto {
   };
 }
 
+// Khoảng thời gian bỏ qua việc gửi lại token vừa được xoay vòng
+const REUSE_GRACE_MS = 10_000;
+
 export class AuthService {
   /**
    * Đăng ký tài khoản mới (vai trò SV) kèm hồ sơ sinh viên
@@ -46,23 +50,10 @@ export class AuthService {
       throw new AppError("Mã số sinh viên đã tồn tại trên hệ thống", 409);
     }
 
-    const created = await accountRepository.create({
-      username: input.username,
-      password: await hashPassword(input.password),
-      role: "SV",
-    });
-
-    try {
-      await studentRepository.create({
-        masv: input.masv,
-        matk: created.matk,
-        hoten: input.hoten,
-        email: input.email,
-      });
-    } catch (error) {
-      await accountRepository.softDelete(created.matk);
-      throw error;
-    }
+    const created = await createAccountWithProfile(
+      { username: input.username, password: await hashPassword(input.password), role: "SV" },
+      { kind: "SV", masv: input.masv, hoten: input.hoten, email: input.email },
+    );
 
     return this.issueSession(created, clientMeta);
   }
@@ -140,7 +131,20 @@ export class AuthService {
    * Request này luôn bị từ chối (403) sau khi hàm chạy xong.
    */
   private async handleRefreshTokenReuse(record: RefreshTokenRecord, clientMeta: AuthClientMeta): Promise<void> {
-    // TODO(human): quyết định phản ứng khi phát hiện token cũ bị dùng lại
+    // Hai request gửi gần như cùng lúc (vd: hai tab cùng refresh) không phải là tấn công
+    if (!record.revokedAt || Date.now() - record.revokedAt.getTime() < REUSE_GRACE_MS) return;
+
+    // Token cấp trước lần cập nhật tài khoản gần nhất (đổi mật khẩu) đã bị thu hồi có chủ đích:
+    // thiết bị cũ gửi lại nó thì không được kéo theo phiên mới
+    const issuedAt = record.expiresAt.getTime() - jwtConfig.refreshCookieMaxAge;
+    const user = await accountRepository.findById(record.matk);
+    if (user?.updatedAt && issuedAt < user.updatedAt.getTime()) return;
+
+    // Còn lại coi như token bị đánh cắp: kẻ gian có thể đang giữ token mới hơn
+    console.warn(
+      `[auth] Refresh token bị dùng lại, thu hồi mọi phiên của matk=${record.matk} (ip=${clientMeta.ipAddress})`
+    );
+    await refreshTokenRepository.revokeAllForAccount(record.matk);
   }
 
   private async issueSession(user: AccountData, clientMeta: AuthClientMeta) {

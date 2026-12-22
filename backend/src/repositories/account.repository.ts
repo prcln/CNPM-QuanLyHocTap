@@ -1,5 +1,6 @@
 import { eq, and, isNull, count } from "drizzle-orm";
 import { db } from "../db/index.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { taiKhoan } from "../db/schema.js";
 
 export interface AccountData {
@@ -108,8 +109,8 @@ export class AccountRepository {
         })
         .returning();
       if (res) return res as AccountData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const newAccount: AccountData = {
       matk: memoryAccounts.length + 1,
@@ -133,8 +134,8 @@ export class AccountRepository {
         .where(eq(taiKhoan.matk, matk))
         .returning();
       if (res) return res as AccountData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryAccounts.findIndex((a) => a.matk === matk);
     if (idx !== -1) {
@@ -154,8 +155,8 @@ export class AccountRepository {
         })
         .where(eq(taiKhoan.matk, matk));
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryAccounts.findIndex((a) => a.matk === matk);
     if (idx !== -1) {

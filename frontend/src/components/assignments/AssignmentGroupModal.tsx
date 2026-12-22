@@ -51,7 +51,6 @@ export function AssignmentGroupModal({
 
   const currentMasv = user?.studentId ? Number(user.studentId) : 20210001
   const currentFullName = user?.fullName || user?.username || 'Sinh viên'
-  const isLecturerOrAdmin = user?.role === 'GV' || user?.role === 'AD'
 
   const {
     data: groups = [],
@@ -571,13 +570,13 @@ export function AssignmentGroupModal({
                             </Button>
                           ) : null}
 
-                          {isLecturerOrAdmin && (
+                          {isCurrent && memberCount <= 1 && (
                             <Button
                               variant="ghost"
                               size="icon"
                               className="h-7 w-7 text-muted-foreground hover:text-destructive"
                               onClick={() => handleDelete(group)}
-                              title="Xóa nhóm (Quyền GV/Admin)"
+                              title="Xóa nhóm khi chỉ còn mình bạn"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>

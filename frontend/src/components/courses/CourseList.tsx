@@ -19,6 +19,7 @@ import {
   Award,
   LayoutGrid,
   List,
+  LogOut,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +28,11 @@ import { Input } from '@/components/ui/input'
 import { LoadingState, ErrorState, EmptyState, useToast, useConfirm } from '@/components/shared'
 import { useCourses, useCreateCourse, useUpdateCourse, useDeleteCourse } from '@/hooks/useCourses'
 import { useGrades } from '@/hooks/useGrades'
+import { useDebounce } from '@/hooks/useDebounce'
+import { useAuth } from '@/hooks/useAuth'
+import { useEnrollment } from '@/hooks/useClassEnrollment'
+import { apiClient } from '@/api/client'
+import { EnrollClassDialog } from './EnrollClassDialog'
 import { CourseModal } from './CourseModal'
 import { CourseGradeDetailModal } from './CourseGradeDetailModal'
 import type { Course, CourseStatus, GradeRecord } from '@/types/student'
@@ -58,8 +64,20 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
   const [selectedGradeForDetail, setSelectedGradeForDetail] = useState<GradeRecord | null>(null)
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
 
+  // SV vừa được chọn đăng ký từ danh mục lớp mở, vừa tự thêm/sửa lớp học phần & trọng số QT cá nhân.
+  const { user } = useAuth()
+  const isBackend = apiClient.getMode() === 'backend'
+  const isAdminCatalog = isBackend && user?.role === 'AD'
+  const canCreateOrEdit = !isBackend || user?.role !== 'GV'
+  const canDeleteCatalog = !isBackend || user?.role === 'AD'
+  const canEnroll = isBackend && user?.role !== 'AD' && user?.role !== 'GV'
+  const [isEnrollOpen, setIsEnrollOpen] = useState(false)
+  const { unregister } = useEnrollment()
+  const debouncedSearch = useDebounce(searchTerm, 300)
+
   const { data: courses, isLoading, isFetching, error, refetch } = useCourses({
-    search: searchTerm,
+    scope: isAdminCatalog ? 'catalog' : undefined,
+    search: debouncedSearch,
     status: statusFilter,
   })
 
@@ -75,10 +93,11 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
   const findGradeForCourse = useCallback(
     (course: Course): GradeRecord | undefined => {
       if (!grades) return undefined
+      if (isBackend) return grades.find((g) => g.classId === course.id)
       const cCode = course.code.trim().toUpperCase()
       const cId = course.id.trim().toUpperCase()
       return grades.find((g) => {
-        const gCourseId = (g.courseId || '').trim().toUpperCase()
+        const gCourseId = (g.classId || '').trim().toUpperCase()
         const gCourseCode = ((g as { courseCode?: string }).courseCode || '').trim().toUpperCase()
         const gId = (g.id || '').trim().toUpperCase()
         return (
@@ -91,7 +110,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         )
       })
     },
-    [grades],
+    [grades, isBackend],
   )
 
   const handleOpenDetail = useCallback((course: Course, grade?: GradeRecord) => {
@@ -114,7 +133,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
     async (id: string, name: string) => {
       const ok = await confirm({
         title: 'Xóa Học Phần',
-        description: `Bạn có chắc chắn muốn xóa môn học "${name}"? Hành động này cũng sẽ xóa toàn bộ bài tập và điểm số liên quan đến môn học này.`,
+        description: `Xóa học phần "${name}"? Học phần sẽ bị ẩn khỏi danh mục; lớp đã mở, bài tập và điểm số vẫn được giữ lại.`,
         confirmText: 'Xóa học phần',
         variant: 'danger',
       })
@@ -126,6 +145,24 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
       }
     },
     [confirm, deleteMutation, toast],
+  )
+
+  const handleUnregister = useCallback(
+    async (course: Course) => {
+      const ok = await confirm({
+        title: 'Hủy đăng ký lớp',
+        description: `Hủy đăng ký lớp ${course.classCode} (${course.name})? Điểm đã nhập vẫn được giữ lại.`,
+        confirmText: 'Hủy đăng ký',
+        variant: 'danger',
+      })
+      if (ok && course.malh) {
+        unregister.mutate(course.malh, {
+          onSuccess: () => toast.success(`Đã hủy đăng ký lớp ${course.classCode}.`),
+          onError: (err) => toast.error(err.message || 'Hủy đăng ký thất bại.'),
+        })
+      }
+    },
+    [confirm, unregister, toast],
   )
 
   // Định nghĩa các cột cho TanStack Table theo phong cách QLĐT ĐHBK Hà Nội
@@ -158,12 +195,16 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
               </button>
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground font-mono">
                 <span className="font-semibold text-foreground/80">
-                  {course.id.replace('c-', '')} - {course.code}
+                  {course.classCode ?? course.id.replace('c-', '')} - {course.code}
                 </span>
-                <span>(LT+BT)</span>
+                <span>({course.classType ?? 'LT+BT'})</span>
                 <span>•</span>
                 <span className="font-sans font-medium text-foreground/70">
                   {course.credits} Tín chỉ
+                </span>
+                <span>•</span>
+                <span className="font-sans text-[11px] text-muted-foreground">
+                  QT {Math.round((course.trongSoQt ?? grade?.trongSoQt ?? 0.4) * 100)}%
                 </span>
               </div>
             </div>
@@ -183,12 +224,6 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
               <div className="font-medium text-foreground">
                 {isOnline ? 'BLearning' : 'Offline'}
               </div>
-              <div className="text-muted-foreground font-mono text-[11px]">
-                Code:{' '}
-                <span className="font-semibold text-foreground/80">
-                  {course.code.toLowerCase()}p3
-                </span>
-              </div>
             </div>
           )
         },
@@ -199,14 +234,14 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         cell: ({ row }) => {
           const course = row.original
           const grade = findGradeForCourse(course)
-          if (grade && grade.overallScore > 0) {
+          if (grade && grade.overallScore !== null) {
             return (
               <div className="text-center">
                 <Badge
                   variant="secondary"
                   onClick={() => handleOpenDetail(course, grade)}
                   className={`cursor-pointer font-bold text-xs gap-1 border transition-transform hover:scale-105 ${
-                    grade.overallScore < 4.0 || grade.finalExamScore < 3.0
+                    grade.letterGrade === 'F'
                       ? 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300'
                       : grade.overallScore >= 8.5
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
@@ -244,21 +279,26 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         header: () => <div>Lịch học</div>,
         cell: ({ row }) => {
           const course = row.original
-          const dayStr = DAY_LABELS[course.schedule.dayOfWeek] || course.schedule.dayOfWeek
+          const slots = course.sessions ?? [course.schedule]
           return (
-            <div className="space-y-1 text-xs">
-              <div className="flex items-center gap-1.5 font-medium text-foreground">
-                <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span>
-                  {dayStr} [{course.schedule.timeSlot}]
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
-                <MapPin className="h-3 w-3 text-primary/70 shrink-0" />
-                <span>
-                  Phòng {course.schedule.room} • Kỳ {course.semester}
-                </span>
-              </div>
+            <div className="space-y-1.5 text-xs">
+              {slots.length === 0 && <div className="text-muted-foreground">Chưa xếp lịch • Kỳ {course.semester}</div>}
+              {slots.map((slot) => (
+                <div key={`${slot.dayOfWeek}-${slot.timeSlot}-${slot.room}`} className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 font-medium text-foreground">
+                    <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span>
+                      {DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek} [{slot.timeSlot}]
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                    <MapPin className="h-3 w-3 text-primary/70 shrink-0" />
+                    <span>
+                      Phòng {slot.room} • Kỳ {course.semester}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           )
         },
@@ -323,30 +363,45 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                 <BookOpen className="h-3.5 w-3.5" />
                 <span className="hidden xl:inline">Chi tiết</span>
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                onClick={() => handleOpenEdit(course)}
-                title="Chỉnh sửa môn học"
-              >
-                <Edit2 className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                onClick={() => handleDelete(course.id, course.name)}
-                title="Xóa môn học"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              {canCreateOrEdit && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  onClick={() => handleOpenEdit(course)}
+                  title="Chỉnh sửa môn học & trọng số"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              {canDeleteCatalog && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  onClick={() => handleDelete(course.id, course.name)}
+                  title="Xóa môn học"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              {canEnroll && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  onClick={() => handleUnregister(course)}
+                  title="Hủy đăng ký lớp"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </div>
           )
         },
       },
     ],
-    [findGradeForCourse, handleOpenDetail, handleOpenEdit, handleDelete],
+    [findGradeForCourse, handleOpenDetail, handleOpenEdit, handleDelete, handleUnregister, canCreateOrEdit, canDeleteCatalog, canEnroll],
   )
 
   const tableData = useMemo(() => courses ?? [], [courses])
@@ -366,7 +421,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
             setIsModalOpen(false)
             toast.success(`Cập nhật học phần "${data.name}" thành công.`)
           },
-          onError: () => toast.error('Cập nhật học phần thất bại.'),
+          onError: (err) => toast.error(err.message || 'Cập nhật học phần thất bại.'),
         },
       )
     } else {
@@ -375,7 +430,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
           setIsModalOpen(false)
           toast.success(`Thêm mới học phần "${data.name}" thành công.`)
         },
-        onError: () => toast.error('Thêm mới học phần thất bại.'),
+        onError: (err) => toast.error(err.message || 'Thêm mới học phần thất bại.'),
       })
     }
   }
@@ -409,9 +464,16 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
             <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin text-primary' : ''}`} />
             <span className="hidden sm:inline">Làm mới</span>
           </Button>
-          <Button onClick={handleOpenAdd} className="gap-2 shadow-xs">
-            <Plus className="h-4 w-4" /> Thêm Môn Học
-          </Button>
+          {canEnroll && (
+            <Button variant="outline" onClick={() => setIsEnrollOpen(true)} className="gap-2 shadow-xs">
+              <BookOpen className="h-4 w-4" /> Đăng Ký Lớp Mở
+            </Button>
+          )}
+          {canCreateOrEdit && (
+            <Button onClick={handleOpenAdd} className="gap-2 shadow-xs">
+              <Plus className="h-4 w-4" /> Thêm Môn Học
+            </Button>
+          )}
         </div>
       </div>
 
@@ -497,8 +559,8 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         <EmptyState
           title="Không tìm thấy môn học nào"
           description="Không có học phần nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại."
-          actionLabel="Thêm Môn Học Ngay"
-          onAction={handleOpenAdd}
+          actionLabel={canCreateOrEdit ? 'Thêm Môn Học Ngay' : undefined}
+          onAction={canCreateOrEdit ? handleOpenAdd : undefined}
           icon={BookOpen}
         />
       ) : viewMode === 'table' ? (
@@ -580,12 +642,12 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                       </Badge>
 
                       {/* Huy hiệu điểm học phần trực tiếp trên Course Card */}
-                      {grade && grade.overallScore > 0 ? (
+                      {grade && grade.overallScore !== null ? (
                         <Badge
                           variant="secondary"
                           onClick={() => handleOpenDetail(course, grade)}
                           className={`cursor-pointer font-semibold text-xs gap-1 transition-all hover:scale-105 border ${
-                            grade.overallScore < 4.0 || grade.finalExamScore < 3.0
+                            grade.letterGrade === 'F'
                               ? 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300'
                               : grade.overallScore >= 8.5
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
@@ -612,24 +674,39 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                     </div>
 
                     <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={() => handleOpenEdit(course)}
-                        title="Chỉnh sửa môn học"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleDelete(course.id, course.name)}
-                        title="Xóa môn học"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canCreateOrEdit && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          onClick={() => handleOpenEdit(course)}
+                          title="Chỉnh sửa môn học & trọng số"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canDeleteCatalog && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDelete(course.id, course.name)}
+                          title="Xóa môn học"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canEnroll && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleUnregister(course)}
+                          title="Hủy đăng ký lớp"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -649,7 +726,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                   )}
 
                   {/* Bảng điểm thành phần tóm tắt trực quan */}
-                  {grade && (grade.attendanceScore > 0 || grade.midtermScore > 0 || (grade.practicalScore ?? 0) > 0 || grade.finalExamScore > 0 || grade.overallScore > 0) && (
+                  {grade && (grade.diemQt !== null || grade.diemCk !== null) && (
                     <div
                       onClick={() => handleOpenDetail(course, grade)}
                       className="p-2.5 rounded-lg bg-muted/40 hover:bg-muted/70 transition-all cursor-pointer border border-border/60 space-y-1.5 group/grade"
@@ -660,43 +737,38 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
                           <Award className="h-3.5 w-3.5 text-primary" /> Điểm thành phần:
                         </span>
                         <span className="font-semibold text-foreground">
-                          GPA: <span className="text-primary font-bold">{grade.gpaScore?.toFixed(2) || '0.00'}</span> / 4.0
+                          Thang 4: <span className="text-primary font-bold">{grade.gpaScore?.toFixed(1) ?? '-'}</span>
                         </span>
                       </div>
-                      <div className="grid grid-cols-4 gap-1 text-center font-mono text-[11px]">
+                      <div className="grid grid-cols-2 gap-1 text-center font-mono text-[11px]">
                         <div className="bg-background/80 py-1 px-0.5 rounded border border-border/40 shadow-2xs">
-                          <div className="text-[10px] text-muted-foreground font-sans">CC (10%)</div>
-                          <div className="font-semibold">{grade.attendanceScore > 0 ? grade.attendanceScore : '-'}</div>
+                          <div className="text-[10px] text-muted-foreground font-sans">
+                            Quá trình ({Math.round(grade.trongSoQt * 100)}%)
+                          </div>
+                          <div className="font-semibold">{grade.diemQt ?? '-'}</div>
                         </div>
                         <div className="bg-background/80 py-1 px-0.5 rounded border border-border/40 shadow-2xs">
-                          <div className="text-[10px] text-muted-foreground font-sans">GK (30%)</div>
-                          <div className="font-semibold">{grade.midtermScore > 0 ? grade.midtermScore : '-'}</div>
-                        </div>
-                        <div className="bg-background/80 py-1 px-0.5 rounded border border-border/40 shadow-2xs">
-                          <div className="text-[10px] text-muted-foreground font-sans">TH/BT</div>
-                          <div className="font-semibold">{(grade.practicalScore ?? 0) > 0 ? grade.practicalScore : '-'}</div>
-                        </div>
-                        <div className="bg-background/80 py-1 px-0.5 rounded border border-border/40 shadow-2xs">
-                          <div className="text-[10px] text-muted-foreground font-sans">CK (50%)</div>
-                          <div className="font-semibold">{grade.finalExamScore > 0 ? grade.finalExamScore : '-'}</div>
+                          <div className="text-[10px] text-muted-foreground font-sans">
+                            Cuối kỳ ({Math.round((1 - grade.trongSoQt) * 100)}%)
+                          </div>
+                          <div className="font-semibold">{grade.diemCk ?? '-'}</div>
                         </div>
                       </div>
                     </div>
                   )}
 
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-primary" />
-                      <span>{DAY_LABELS[course.schedule.dayOfWeek] || course.schedule.dayOfWeek}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-primary" />
-                      <span>{course.schedule.timeSlot}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-primary" />
-                      <span>Phòng: {course.schedule.room}</span>
-                    </div>
+                    {(course.sessions ?? [course.schedule]).map((slot) => (
+                      <div
+                        key={`${slot.dayOfWeek}-${slot.timeSlot}-${slot.room}`}
+                        className="col-span-2 flex items-center gap-1.5"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-primary" />
+                        <span>
+                          {DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek} [{slot.timeSlot}] • Phòng {slot.room}
+                        </span>
+                      </div>
+                    ))}
                     <div className="flex items-center gap-1.5">
                       <GraduationCap className="h-3.5 w-3.5 text-primary" />
                       <span>{course.credits} Tín chỉ ({course.semester})</span>
@@ -721,6 +793,12 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
           })}
         </div>
       )}
+
+      <EnrollClassDialog
+        isOpen={isEnrollOpen}
+        onClose={() => setIsEnrollOpen(false)}
+        enrolledIds={new Set((courses ?? []).map((c) => c.id))}
+      />
 
       {/* Course Create/Edit Modal */}
       <CourseModal
