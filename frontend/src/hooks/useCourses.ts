@@ -29,6 +29,8 @@ export const useCreateCourse = () => {
       // Invalidate courses list, stats, and grades so UI re-syncs
       queryClient.invalidateQueries({ queryKey: studentQueryKeys.courses.all })
       queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
+      queryClient.invalidateQueries({ queryKey: ['schedule'] })
+      queryClient.invalidateQueries({ queryKey: ['enrollment'] })
       queryClient.invalidateQueries({ queryKey: studentQueryKeys.grades.all })
     },
   })
@@ -50,6 +52,8 @@ export const useUpdateCourse = () => {
       queryClient.invalidateQueries({ queryKey: studentQueryKeys.courses.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: studentQueryKeys.grades.all })
       queryClient.invalidateQueries({ queryKey: studentQueryKeys.stats.all })
+      queryClient.invalidateQueries({ queryKey: ['schedule'] })
+      queryClient.invalidateQueries({ queryKey: ['enrollment'] })
     },
   })
 }

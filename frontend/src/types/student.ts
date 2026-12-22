@@ -1,3 +1,5 @@
+import type { SessionInput } from '@/lib/schedule'
+
 export type CourseStatus = 'active' | 'upcoming' | 'completed'
 
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday'
@@ -26,6 +28,8 @@ export interface Course {
   schedule: CourseSchedule
   /** Buổi học thật của lớp (chế độ backend); `schedule` chỉ còn dùng cho mock */
   sessions?: CourseSchedule[]
+  /** Các buổi học ở dạng sửa được; khi gửi lên, bỏ trống nghĩa là giữ nguyên lịch cũ */
+  lichHoc?: SessionInput[]
   /** lop_hoc.trongso_qt */
   trongSoQt?: number
   colorTag?: string // Hex or color name for UI badges

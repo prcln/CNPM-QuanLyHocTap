@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiClient } from '@/api/client'
 import { DEFAULT_PROCESS_WEIGHT } from '@/lib/score.utils'
+import { parseSessionDrafts, toSessionDrafts } from '@/lib/schedule'
+import { SessionsEditor } from './SessionsEditor'
 import type { Course, CourseStatus, DayOfWeek } from '@/types/student'
 
 interface CourseModalProps {
@@ -12,6 +14,8 @@ interface CourseModalProps {
   onSubmit: (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) => void
   initialData?: Course | null
   isSubmitting?: boolean
+  /** Sinh viên nhập lịch cho môn của mình; danh mục học phần của AD không có lịch */
+  canEditSessions?: boolean
 }
 
 const PRESET_COLORS = ['#0284c7', '#0ea5e9', '#06b6d4', '#0d9488', '#10b981', '#f59e0b', '#3b82f6']
@@ -38,6 +42,7 @@ function CourseModalForm({
   onSubmit,
   initialData,
   isSubmitting = false,
+  canEditSessions = false,
 }: CourseModalProps) {
   const isBackend = apiClient.getMode() === 'backend'
   const [code, setCode] = useState(initialData?.code ?? '')
@@ -57,6 +62,8 @@ function CourseModalForm({
   const [dayOfWeek, setDayOfWeek] = useState<DayOfWeek>(initialData?.schedule.dayOfWeek ?? 'Monday')
   const [timeSlot, setTimeSlot] = useState(initialData?.schedule.timeSlot ?? '07:30 - 10:00')
   const [room, setRoom] = useState(initialData?.schedule.room ?? 'A2.10')
+  const [sessions, setSessions] = useState(() => toSessionDrafts(initialData?.lichHoc ?? []))
+  const [sessionError, setSessionError] = useState('')
   const [colorTag, setColorTag] = useState(initialData?.colorTag || '#3b82f6')
   const [description, setDescription] = useState(initialData?.description ?? '')
 
@@ -74,6 +81,12 @@ function CourseModalForm({
     e.preventDefault()
     if (!code.trim() || !name.trim()) return
 
+    const lichHoc = parseSessionDrafts(sessions)
+    if (typeof lichHoc === 'string') return setSessionError(lichHoc)
+    setSessionError('')
+    // Chỉ gửi khi có thay đổi: lớp có nhiều sinh viên không cho sửa lịch
+    const sessionsChanged = JSON.stringify(lichHoc) !== JSON.stringify(initialData?.lichHoc ?? [])
+
     onSubmit({
       code: code.trim().toUpperCase(),
       name: name.trim(),
@@ -90,6 +103,7 @@ function CourseModalForm({
         timeSlot: timeSlot.trim() || '07:30 - 10:00',
         room: room.trim() || 'Online',
       },
+      ...(canEditSessions && sessionsChanged ? { lichHoc } : {}),
       colorTag,
       description: description.trim(),
     })
@@ -251,6 +265,17 @@ function CourseModalForm({
               </select>
             </div>
           </div>
+
+          {canEditSessions && (
+            <>
+              <SessionsEditor value={sessions} onChange={setSessions} semester={semester} />
+              {sessionError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {sessionError}
+                </p>
+              )}
+            </>
+          )}
 
           {/* Trạng thái & Lịch học: chỉ dùng cho dữ liệu mock */}
           {!isBackend && (

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { findNextSessions, type ClassSession } from '@/lib/dashboard'
-import { formatWeeks, parseWeeks, sessionsOn, todayInVietnam, weekOf, type ScheduleSession } from '@/lib/schedule'
+import {
+  formatWeeks,
+  parseSessionDrafts,
+  parseWeeks,
+  sessionsOn,
+  todayInVietnam,
+  toSessionDrafts,
+  weekOf,
+  type ScheduleSession,
+} from '@/lib/schedule'
+import { adaptClassDto } from '@/lib/adapters/classAdapter'
+import { adaptViewModelToCoursePayload } from '@/lib/adapters/courseAdapter'
 
 const semester = { hocKy: '20261', ngayBatDau: '2026-09-07', soTuan: 20 }
 
@@ -34,6 +45,22 @@ describe('schedule', () => {
     expect(parseWeeks('8-2')).toBeNull()
     expect(parseWeeks('31')).toBeNull()
     expect(parseWeeks('abc')).toBeNull()
+  })
+
+  it('form lịch học: mở ra rồi lưu lại không làm đổi dữ liệu, báo lỗi đúng buổi', () => {
+    const dto = { malh: 1, mahp: 'IT3040', malop: '900001', hocKy: '20261' }
+    const course = adaptClassDto(dto, [session({ tuanHoc: [1, 2, 3, 5] }), session({ malh: 2 })])
+    const drafts = toSessionDrafts(course.lichHoc!)
+    expect(drafts).toHaveLength(1)
+    expect(drafts[0].tuan).toBe('1-3, 5')
+    expect(parseSessionDrafts(drafts)).toEqual(course.lichHoc)
+    expect(parseSessionDrafts([drafts[0], { ...drafts[0], tietBatDau: 5, tietKetThuc: 4 }])).toMatch(/^Buổi 2: tiết/)
+    expect(parseSessionDrafts([{ ...drafts[0], tuan: 'abc' }])).toMatch(/^Buổi 1: tuần/)
+  })
+
+  it('chỉ gửi lichHoc khi form có đưa vào', () => {
+    expect(adaptViewModelToCoursePayload({ code: 'A' })).not.toHaveProperty('lichHoc')
+    expect(adaptViewModelToCoursePayload({ code: 'A', lichHoc: [] })).toHaveProperty('lichHoc', [])
   })
 
   it('tổng quan bỏ qua buổi không học tuần này', () => {

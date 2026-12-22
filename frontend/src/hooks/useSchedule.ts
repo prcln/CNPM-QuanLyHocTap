@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { scheduleApi, type SessionInput } from '@/api/scheduleApi'
-import type { Semester } from '@/lib/schedule'
+import { scheduleApi } from '@/api/scheduleApi'
+import type { Semester, SessionInput } from '@/lib/schedule'
 import type { UserRole } from '@/types/auth'
 import { studentQueryKeys } from './queryKeys'
 

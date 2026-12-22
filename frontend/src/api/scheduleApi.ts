@@ -1,18 +1,9 @@
 import { apiClient } from './client'
 import { getMockDb, sleep } from './mockProvider'
-import type { ScheduleSession, Semester } from '@/lib/schedule'
+import type { ScheduleSession, Semester, SessionInput } from '@/lib/schedule'
 import type { ApiClassDto } from '@/types/academic'
 import type { UserRole } from '@/types/auth'
 import type { DayOfWeek } from '@/types/student'
-
-export interface SessionInput {
-  ngayTrongTuan: number
-  tietBatDau: number
-  tietKetThuc: number
-  diaDiem: string
-  phongHoc: string
-  tuanHoc: number[]
-}
 
 const MOCK_DAY: Record<DayOfWeek, number> = {
   Monday: 2,

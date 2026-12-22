@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import {
   X,
   Calendar,
@@ -62,6 +62,7 @@ function GradeForm({
 }: CourseGradeDetailModalProps & { course: Course }) {
   const { toast } = useToast()
   const updateGradeMutation = useUpdateGradeRecord()
+  const slots = course.sessions ?? [course.schedule]
 
   const [qtText, setQtText] = useState(grade?.diemQt?.toString() ?? '')
   const [ckText, setCkText] = useState(grade?.diemCk?.toString() ?? '')
@@ -252,18 +253,23 @@ function GradeForm({
 
         {/* Course Schedule Info */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs border rounded-xl p-3 bg-card text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>Thứ: {DAY_LABELS[course.schedule.dayOfWeek] || course.schedule.dayOfWeek}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>Ca: {course.schedule.timeSlot}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>Phòng: {course.schedule.room}</span>
-          </div>
+          {slots.length === 0 && <span className="col-span-full">Chưa xếp lịch học</span>}
+          {slots.map((slot) => (
+            <Fragment key={`${slot.dayOfWeek}-${slot.timeSlot}-${slot.room}`}>
+              <div className="flex items-center gap-2">
+                <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>Thứ: {DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>Ca: {slot.timeSlot}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>Phòng: {slot.room}</span>
+              </div>
+            </Fragment>
+          ))}
           {course.description && (
             <div className="col-span-full pt-2 border-t text-xs italic text-muted-foreground/90">
               {course.description}

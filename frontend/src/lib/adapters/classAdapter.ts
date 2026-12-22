@@ -5,9 +5,8 @@ import { getColorTagByCode } from './courseAdapter'
 
 /** Một lớp (kèm buổi học đầu tiên, nếu đã xếp lịch) thành thẻ môn học trên giao diện. */
 export const adaptClassDto = (dto: ApiClassDto, schedules: ApiClassScheduleDto[] = []): Course => {
-  const sessions = schedules
-    .filter((s) => s.malh === dto.malh)
-    .map((s) =>
+  const mine = schedules.filter((s) => s.malh === dto.malh)
+  const sessions = mine.map((s) =>
       adaptScheduleRawToViewModel({
         thu: s.ngayTrongTuan,
         startTime: s.gioBatDau,
@@ -34,6 +33,14 @@ export const adaptClassDto = (dto: ApiClassDto, schedules: ApiClassScheduleDto[]
     colorTag: getColorTagByCode(code),
     schedule: sessions[0] ?? { dayOfWeek: 'Monday', timeSlot: 'Chưa xếp lịch', room: 'Chưa xếp phòng' },
     sessions,
+    lichHoc: mine.map((s) => ({
+      ngayTrongTuan: s.ngayTrongTuan,
+      tietBatDau: s.tietBatDau,
+      tietKetThuc: s.tietKetThuc,
+      diaDiem: s.diaDiem?.trim() ?? '',
+      phongHoc: s.phongHoc?.trim() ?? '',
+      tuanHoc: s.tuanHoc ?? [],
+    })),
     createdAt: '',
     updatedAt: '',
   }

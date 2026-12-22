@@ -779,6 +779,7 @@ export function CourseList({ onNavigateTab }: CourseListProps = {}) {
         onSubmit={handleFormSubmit}
         initialData={editingCourse}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
+        canEditSessions={canLeaveClass}
       />
 
       {/* Course Grade Detail & Input Modal */}

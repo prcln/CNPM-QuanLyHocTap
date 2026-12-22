@@ -274,6 +274,7 @@ export const adaptViewModelToCoursePayload = (
     ...(data.classCode ? { malop: data.classCode, classCode: data.classCode } : {}),
     status: data.status || 'active',
     schedule: data.schedule,
+    ...(data.lichHoc ? { lichHoc: data.lichHoc } : {}),
     colorTag: data.colorTag,
   }
 }

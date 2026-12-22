@@ -22,6 +22,22 @@ export interface ScheduleSession {
   hocKy: string
 }
 
+/** Một buổi học gửi lên máy chủ */
+export interface SessionInput {
+  ngayTrongTuan: number
+  tietBatDau: number
+  tietKetThuc: number
+  diaDiem: string
+  phongHoc: string
+  tuanHoc: number[]
+}
+
+/** Một dòng đang nhập trong form: tuần học còn ở dạng chữ "1-8, 10" */
+export interface SessionDraft extends Omit<SessionInput, 'tuanHoc'> {
+  key: number
+  tuan: string
+}
+
 export interface Semester {
   hocKy: string
   /** Thứ Hai của tuần 1 */
@@ -109,4 +125,26 @@ export const parseWeeks = (text: string): number[] | null => {
     for (let w = from; w <= to; w++) weeks.add(w)
   }
   return [...weeks].sort((a, b) => a - b)
+}
+
+export const toSessionDrafts = (sessions: SessionInput[]): SessionDraft[] =>
+  sessions.map(({ tuanHoc, ...s }, key) => ({ ...s, key, tuan: tuanHoc.length ? formatWeeks(tuanHoc) : '' }))
+
+/** Trả về các buổi học hợp lệ, hoặc câu báo lỗi đầu tiên. */
+export const parseSessionDrafts = (drafts: SessionDraft[]): SessionInput[] | string => {
+  const sessions: SessionInput[] = []
+  for (const [index, draft] of drafts.entries()) {
+    const tuanHoc = parseWeeks(draft.tuan)
+    if (!tuanHoc) return `Buổi ${index + 1}: tuần học viết dạng "1-8, 10", từ 1 đến 30`
+    if (draft.tietKetThuc < draft.tietBatDau) return `Buổi ${index + 1}: tiết kết thúc không được trước tiết bắt đầu`
+    sessions.push({
+      ngayTrongTuan: draft.ngayTrongTuan,
+      tietBatDau: draft.tietBatDau,
+      tietKetThuc: draft.tietKetThuc,
+      diaDiem: draft.diaDiem.trim(),
+      phongHoc: draft.phongHoc.trim(),
+      tuanHoc,
+    })
+  }
+  return sessions
 }

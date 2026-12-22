@@ -23,4 +23,5 @@ export interface ApiClassScheduleDto {
   phongHoc?: string | null
   gioBatDau?: string
   gioKetThuc?: string
+  tuanHoc?: number[]
 }
