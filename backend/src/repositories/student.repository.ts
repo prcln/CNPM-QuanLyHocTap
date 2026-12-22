@@ -176,6 +176,7 @@ export class StudentRepository {
         .select(withCol ? fullStudentColumns : baseStudentColumns)
         .from(sinhVien)
         .where(whereClause)
+        .orderBy(sinhVien.masv)
         .limit(limit)
         .offset(offset);
 
@@ -197,6 +198,7 @@ export class StudentRepository {
       const kw = filters.search.toLowerCase();
       list = list.filter((s) => s.hoten.toLowerCase().includes(kw) || s.email?.toLowerCase().includes(kw));
     }
+    list = [...list].sort((a, b) => a.masv - b.masv);
     return { items: list.slice(offset, offset + limit), total: list.length };
   }
 
@@ -216,8 +218,8 @@ export class StudentRepository {
           ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (ngaySinh ?? null),
         };
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     memoryStudents.push(data);
     return data;
@@ -245,8 +247,8 @@ export class StudentRepository {
           ngaySinh: withCol ? (res as StudentData).ngaySinh ?? null : (extraNgaySinh.get(masv) ?? null),
         };
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryStudents.findIndex((s) => s.masv === masv);
     if (idx !== -1) {
@@ -260,8 +262,8 @@ export class StudentRepository {
     try {
       await db.update(sinhVien).set({ deletedAt: new Date() }).where(eq(sinhVien.masv, masv));
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryStudents.findIndex((s) => s.masv === masv);
     if (idx !== -1) {

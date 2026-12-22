@@ -1,4 +1,7 @@
 import { lecturerRepository, LecturerData } from "../repositories/lecturer.repository.js";
+import { accountRepository } from "../repositories/account.repository.js";
+import { AppError } from "../utils/response.utils.js";
+import { parseId, parseLecturerInput } from "../utils/profile-input.js";
 
 export class LecturerService {
   async getMe(matk: number) {
@@ -39,16 +42,30 @@ export class LecturerService {
     return lecturerRepository.findByMagv(magv);
   }
 
-  async createLecturer(data: LecturerData) {
-    return lecturerRepository.create(data);
+  /** Tạo hồ sơ cho một tài khoản GV đã có (tài khoản mới kèm hồ sơ: POST /accounts). */
+  async createLecturer(body: Record<string, unknown>) {
+    const input = parseLecturerInput(body, "create");
+    const account = await accountRepository.findById(input.matk!);
+    if (!account) throw new AppError("Không tìm thấy tài khoản (matk)", 404);
+    if (account.role !== "GV") throw new AppError("Tài khoản này không có vai trò GV", 400);
+    if (await lecturerRepository.findByMatk(input.matk!)) {
+      throw new AppError("Tài khoản này đã có hồ sơ giảng viên", 409);
+    }
+    if (await lecturerRepository.findByMagv(input.magv!)) {
+      throw new AppError("Mã giảng viên đã tồn tại trên hệ thống", 409);
+    }
+    return lecturerRepository.create(input as LecturerData);
   }
 
-  async updateLecturer(magv: number, data: Partial<LecturerData>) {
-    return lecturerRepository.update(magv, data);
+  async updateLecturer(magv: number, body: Record<string, unknown>) {
+    const id = parseId(magv, "Mã giảng viên (magv)");
+    const input = parseLecturerInput(body, "update");
+    if (Object.keys(input).length === 0) throw new AppError("Không có trường hợp lệ để cập nhật", 400);
+    return lecturerRepository.update(id, input as Partial<LecturerData>);
   }
 
   async deleteLecturer(magv: number) {
-    return lecturerRepository.softDelete(magv);
+    return lecturerRepository.softDelete(parseId(magv, "Mã giảng viên (magv)"));
   }
 
   async getMyClasses(magv: number, semester?: string) {

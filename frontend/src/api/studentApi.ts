@@ -489,6 +489,16 @@ export const studentApi = {
       return getMockDb().toggleActivityRegistration(id)
     },
 
+    attend: async (id: string): Promise<ExtracurricularActivity> => {
+      if (apiClient.getMode() === 'backend') {
+        const res = await apiClient.request<{ data: any } | any>(`/activities/${id}/attend`, { method: 'POST' })
+        const raw = res && typeof res === 'object' && 'data' in res ? res.data : res
+        return raw as ExtracurricularActivity
+      }
+      await sleep()
+      return getMockDb().attendActivity(id)
+    },
+
     getDrlSummary: async (): Promise<DrlSummary> => {
       if (apiClient.getMode() === 'backend') {
         const res = await apiClient.request<{ data: any } | any>('/activities/drl-summary')

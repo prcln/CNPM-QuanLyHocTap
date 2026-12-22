@@ -1,6 +1,7 @@
 // FR-08, FR-09, một phần FR-10: quyền truy cập bài tập/nhóm, tiến độ cá nhân, quá hạn theo timezone & chống trùng nhắc việc.
-process.env.DATABASE_URL = "postgresql://x:x@127.0.0.1:1/none";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgresql://x:x@127.0.0.1:1/none";
 process.env.DIRECT_URL = process.env.DATABASE_URL;
+process.env.ALLOW_MEMORY_FALLBACK = "true";
 
 import type { Server } from "http";
 import {
@@ -243,6 +244,20 @@ async function run() {
     const secondInbox = (await call("GET", "/notifications", SV1)).data;
     check(dup1 === 0 && dup2 === 0 && secondInbox.items.length === countAfterFirst, "Không gửi trùng thông báo khi quét lặp lại");
 
+    // Dời hạn: khóa chống trùng chứa mốc hạn nên phải được nhắc lại theo hạn mới (#44)
+    const moved = await call("PUT", `/assignments/${soonTask.data.mabt}`, SV1, {
+      deadline: new Date(Date.now() + 9 * 3600000).toISOString(),
+    });
+    const afterMove = await runReminderSweep();
+    const movedInbox = (await call("GET", "/notifications", SV1)).data;
+    check(
+      moved.status === 200 && afterMove >= 1 && movedInbox.items.length > countAfterFirst,
+      "Dời hạn nộp thì nhận lại nhắc nhở theo hạn mới",
+      { status: moved.status, afterMove },
+    );
+    check((await runReminderSweep()) === 0, "Không đổi hạn thêm thì không gửi trùng");
+    const stableCount = (await call("GET", "/notifications", SV1)).data.items.length;
+
     // Đánh dấu đã đọc 1 thông báo & chặn SV2 đọc thông báo của SV1
     const firstNotifId = secondInbox.items[0].matb;
     check(
@@ -273,7 +288,7 @@ async function run() {
     await runReminderSweep();
     const afterMutedInbox = (await call("GET", "/notifications", SV1)).data;
     check(
-      afterMutedInbox.items.length === countAfterFirst,
+      afterMutedInbox.items.length === stableCount,
       "Không sinh thông báo mới cho SV1 khi đã tắt nhắc việc",
     );
     const sv2Inbox = (await call("GET", "/notifications", SV2)).data;

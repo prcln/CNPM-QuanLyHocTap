@@ -24,6 +24,7 @@ import {
   useActivities,
   useDrlSummary,
   useToggleActivityRegistration,
+  useAttendActivity,
 } from '@/hooks/useActivities'
 import type { ActivityCategory, ExtracurricularActivity } from '@/types/student'
 
@@ -36,6 +37,7 @@ export function ExtracurricularView() {
   const { data: activities = [], isLoading } = useActivities()
   const { data: drlSummary, error: drlError } = useDrlSummary()
   const toggleRegistrationMutation = useToggleActivityRegistration()
+  const attendMutation = useAttendActivity()
   const { toast } = useToast()
   const confirm = useConfirm()
 
@@ -66,6 +68,19 @@ export function ExtracurricularView() {
         }
       },
       onError: (error) => toast.error(error.message || 'Thao tác không thành công. Vui lòng thử lại.'),
+    })
+  }
+
+  // Sinh viên tự ghi nhận đã tham gia sau khi hoạt động diễn ra (điểm chỉ được tính từ lúc này)
+  const handleAttend = (act: ExtracurricularActivity) => {
+    attendMutation.mutate(act.id, {
+      onSuccess: () => {
+        toast.success(`Đã ghi nhận tham gia "${act.title}". Điểm rèn luyện đã được cộng.`)
+        if (activeModalActivity?.id === act.id) {
+          setActiveModalActivity((prev) => (prev ? { ...prev, attended: true } : null))
+        }
+      },
+      onError: (error) => toast.error(error.message || 'Không ghi nhận được. Vui lòng thử lại.'),
     })
   }
 
@@ -461,6 +476,19 @@ export function ExtracurricularView() {
                         </span>
                       )}
                     </Button>
+
+                    {isReg && !act.attended && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleAttend(act)}
+                        disabled={attendMutation.isPending}
+                        className="rounded-xl text-xs font-semibold h-9"
+                        title="Bấm sau khi bạn đã tham gia hoạt động"
+                      >
+                        Đã tham gia
+                      </Button>
+                    )}
 
                     <Button
                       variant="outline"

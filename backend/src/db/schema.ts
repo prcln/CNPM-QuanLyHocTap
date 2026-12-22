@@ -355,6 +355,8 @@ export const taiLieu = pgTable("tai_lieu", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   deletedAt: timestamp("deleted_at"),
   matm: integer("matm").references(() => thuMuc.matm, { onDelete: "set null" }),
+  /** Có giá trị khi tài liệu là một liên kết (không có phiên bản tệp). */
+  lienKet: varchar("lien_ket", { length: 2048 }),
 });
 
 export const taiLieuPhienBan = pgTable("tai_lieu_phien_ban", {

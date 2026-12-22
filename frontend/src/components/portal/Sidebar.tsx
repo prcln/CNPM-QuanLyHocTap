@@ -23,6 +23,7 @@ export type PortalTab =
   | 'simulator'
   | 'schedule'
   | 'activities'
+  | 'admin'
 
 interface SidebarProps {
   activeTab: PortalTab

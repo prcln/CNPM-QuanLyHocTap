@@ -14,7 +14,6 @@ import {
   GraduationCap,
   TrendingUp,
   RefreshCw,
-  Info,
   Calculator,
   Calendar,
 } from 'lucide-react'
@@ -30,7 +29,6 @@ import {
   isValidScore,
   toGradeRecord,
   DEFAULT_PROCESS_WEIGHT,
-  FAIL_COMPONENT_BELOW,
   SCORE_STEP,
 } from '@/lib/score.utils'
 import type { GradeRecord } from '@/types/student'
@@ -449,19 +447,6 @@ export function GradeTracker({ onOpenSimulator }: GradeTrackerProps = {}) {
                 ? `${cpaData!.failedCredits} tín chỉ chưa đạt (F)`
                 : 'Không có tín chỉ nợ'}
             </span>
-          </p>
-        </div>
-
-        <div className="rounded-2xl border bg-card p-5 space-y-2 shadow-xs text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5 font-semibold text-foreground">
-            <Info className="h-4 w-4 text-primary" />
-            <span>Quy chế tính điểm (QĐ 4600)</span>
-          </div>
-          <p>
-            Điểm HP = QT × trọng số + CK × (1 − trọng số), làm tròn 1 chữ số theo từng lớp.
-          </p>
-          <p>
-            Đầu điểm dưới {FAIL_COMPONENT_BELOW} bị điểm liệt <strong>F</strong>; thiếu điểm là <strong>X</strong>; học lại lấy lần cao nhất.
           </p>
         </div>
       </div>

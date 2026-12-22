@@ -16,6 +16,7 @@ export const VALID_PORTAL_TABS: PortalTab[] = [
   'simulator',
   'schedule',
   'activities',
+  'admin',
 ]
 
 /**

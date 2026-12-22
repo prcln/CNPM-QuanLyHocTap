@@ -2,9 +2,14 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ "main", "master", "impl/backend" ]
+    branches: [ "main", "master", "develop", "impl/backend" ]
+  # Mọi PR, không phân biệt nhánh đích
   pull_request:
-    branches: [ "main", "master", "impl/backend" ]
+
+# Một PR đẩy commit mới thì hủy lần chạy cũ
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend-checks:
@@ -40,6 +45,7 @@ jobs:
         working-directory: backend
         run: npm run build
 
+      # Bộ nhớ tạm (không CSDL): chạy đủ 8 bộ test
       - name: Run Integration Tests
         working-directory: backend
         run: npm run test:integration
@@ -56,12 +62,57 @@ jobs:
         working-directory: backend
         run: npm run test:drl
 
-      - name: Run Training Score (DRL) Tests on PostgreSQL
+      - name: Run Schedule Tests
+        working-directory: backend
+        run: npm run test:schedule
+
+      - name: Run Documents Tests
+        working-directory: backend
+        run: npm run test:documents
+
+      - name: Run Grades (FR-03..06) Tests
+        working-directory: backend
+        run: npm run test:grades
+
+      - name: Run Assignments & Reminders (FR-08..10) Tests
+        working-directory: backend
+        run: npm run test:assignments
+
+      - name: Run Security (rate limit, 503) Tests
+        working-directory: backend
+        run: npm run test:security
+
+      - name: Run Admin API Validation Tests
+        working-directory: backend
+        run: npm run test:admin
+
+      # PostgreSQL thật: migrate 2 lần (CSDL trống rồi chạy lại), seed, rồi chạy các luồng chính.
+      # Mỗi bộ test dùng một CSDL riêng để dữ liệu test này không ảnh hưởng test khác.
+      - name: Migrations are idempotent (empty DB, then re-run)
         working-directory: backend
         env:
-          DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
-          TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
-        run: npm run db:migrate && npm run db:seed && npm run test:drl
+          PGPASSWORD: ci
+        run: |
+          psql -h localhost -U postgres -c 'CREATE DATABASE ci_migrate'
+          export DATABASE_URL=postgresql://postgres:ci@localhost:5432/ci_migrate
+          npm run db:migrate
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Run main flows on PostgreSQL
+        working-directory: backend
+        env:
+          PGPASSWORD: ci
+        run: |
+          for suite in integration auth classes drl assignments; do
+            db="ci_${suite}"
+            echo "::group::${suite} on PostgreSQL"
+            psql -h localhost -U postgres -c "CREATE DATABASE ${db}"
+            export DATABASE_URL="postgresql://postgres:ci@localhost:5432/${db}"
+            export TEST_DATABASE_URL="$DATABASE_URL"
+            npm run db:migrate && npm run db:seed && npm run "test:${suite}"
+            echo "::endgroup::"
+          done
 
       - name: Run NFR-01 Benchmark & Latency Suite
         working-directory: backend

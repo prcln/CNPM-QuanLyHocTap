@@ -3,6 +3,8 @@ import { classRepository } from "../repositories/class.repository.js";
 import { courseRepository, CourseData } from "../repositories/course.repository.js";
 import { gradeService } from "./grade.service.js";
 import { AppError } from "../utils/response.utils.js";
+import { accountRepository } from "../repositories/account.repository.js";
+import { parseId, parseStudentInput } from "../utils/profile-input.js";
 import { assignmentService } from "./assignment.service.js";
 import { classService } from "./class.service.js";
 import { DEFAULT_PROCESS_WEIGHT } from "../shared/grading.js";
@@ -166,16 +168,30 @@ export class StudentService {
     return studentRepository.findByMasv(masv);
   }
 
-  async createStudent(data: StudentData) {
-    return studentRepository.create(data);
+  /** Tạo hồ sơ cho một tài khoản SV đã có (tài khoản mới kèm hồ sơ: POST /accounts). */
+  async createStudent(body: Record<string, unknown>) {
+    const input = parseStudentInput(body, "create");
+    const account = await accountRepository.findById(input.matk!);
+    if (!account) throw new AppError("Không tìm thấy tài khoản (matk)", 404);
+    if (account.role !== "SV") throw new AppError("Tài khoản này không có vai trò SV", 400);
+    if (await studentRepository.findByMatk(input.matk!)) {
+      throw new AppError("Tài khoản này đã có hồ sơ sinh viên", 409);
+    }
+    if (await studentRepository.isMasvTaken(input.masv!)) {
+      throw new AppError("Mã số sinh viên đã tồn tại trên hệ thống", 409);
+    }
+    return studentRepository.create(input as StudentData);
   }
 
-  async updateStudent(masv: number, data: Partial<StudentData>) {
-    return studentRepository.update(masv, data);
+  async updateStudent(masv: number, body: Record<string, unknown>) {
+    const id = parseId(masv, "Mã số sinh viên (masv)", 8);
+    const input = parseStudentInput(body, "update");
+    if (Object.keys(input).length === 0) throw new AppError("Không có trường hợp lệ để cập nhật", 400);
+    return studentRepository.update(id, input as Partial<StudentData>);
   }
 
   async deleteStudent(masv: number) {
-    return studentRepository.softDelete(masv);
+    return studentRepository.softDelete(parseId(masv, "Mã số sinh viên (masv)", 8));
   }
 
   async getMyClasses(masv: number, semester?: string) {

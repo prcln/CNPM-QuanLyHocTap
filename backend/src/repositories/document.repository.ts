@@ -8,6 +8,8 @@ export interface DocumentMeta {
   moTa: string;
   malh: number | null;
   matm: number | null;
+  /** URL khi tài liệu là liên kết; null khi là tệp tải lên. */
+  lienKet: string | null;
 }
 
 export interface Folder {
@@ -39,6 +41,7 @@ interface DocumentStore {
   /** Chỉ trả tài liệu chưa xóa của đúng chủ sở hữu */
   list(matk: number, matl?: number): Promise<DocumentRecord[]>;
   create(matk: number, meta: DocumentMeta, file: NewVersion): Promise<number>;
+  createLink(matk: number, meta: DocumentMeta): Promise<number>;
   addVersion(matl: number, soPhienBan: number, file: NewVersion): Promise<void>;
   update(matl: number, meta: Partial<DocumentMeta>): Promise<void>;
   softDelete(matl: number): Promise<void>;
@@ -54,14 +57,14 @@ const dbStore: DocumentStore = {
     const rows = await db
       .select({ doc: taiLieu, version: taiLieuPhienBan })
       .from(taiLieu)
-      .innerJoin(taiLieuPhienBan, eq(taiLieu.matl, taiLieuPhienBan.matl))
+      .leftJoin(taiLieuPhienBan, eq(taiLieu.matl, taiLieuPhienBan.matl))
       .where(and(eq(taiLieu.matk, matk), isNull(taiLieu.deletedAt), matl ? eq(taiLieu.matl, matl) : undefined))
       .orderBy(desc(taiLieu.updatedAt), desc(taiLieuPhienBan.soPhienBan));
 
     const docs = new Map<number, DocumentRecord>();
     for (const { doc, version } of rows) {
       const record = docs.get(doc.matl) ?? { ...doc, versions: [] };
-      record.versions.push(version);
+      if (version) record.versions.push(version);
       docs.set(doc.matl, record);
     }
     return [...docs.values()];
@@ -73,6 +76,11 @@ const dbStore: DocumentStore = {
       await tx.insert(taiLieuPhienBan).values({ matl: doc.matl, soPhienBan: 1, ...file });
       return doc.matl;
     });
+  },
+
+  async createLink(matk, meta) {
+    const [doc] = await db.insert(taiLieu).values({ matk, ...meta }).returning();
+    return doc.matl;
   },
 
   async addVersion(matl, soPhienBan, file) {
@@ -129,7 +137,13 @@ const memoryStore: DocumentStore = {
   async create(matk, meta, file) {
     const now = new Date();
     const matl = memory.length + 1;
-    memory.push({ matl, matk, ...meta, createdAt: now, updatedAt: now, versions: [{ ...file, soPhienBan: 1, createdAt: now }] });
+    memory.push({ matl, matk, ...meta, lienKet: null, createdAt: now, updatedAt: now, versions: [{ ...file, soPhienBan: 1, createdAt: now }] });
+    return matl;
+  },
+  async createLink(matk, meta) {
+    const now = new Date();
+    const matl = memory.length + 1;
+    memory.push({ matl, matk, ...meta, createdAt: now, updatedAt: now, versions: [] });
     return matl;
   },
   async addVersion(matl, soPhienBan, file) {

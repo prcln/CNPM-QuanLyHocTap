@@ -648,6 +648,20 @@ export const mockDb = {
     return updated
   },
 
+  /** Sinh viên tự ghi nhận đã tham gia: phải đã đăng ký và hoạt động đã diễn ra. */
+  attendActivity: (id: string): ExtracurricularActivity => {
+    const db = loadDb()
+    const index = db.activities.findIndex((a) => a.id === id)
+    if (index === -1) throw new Error('Không tìm thấy hoạt động ngoại khóa')
+    const item = db.activities[index]
+    if (!item.registered) throw new Error('Bạn chưa đăng ký hoạt động này')
+    if (item.date > new Date().toISOString().slice(0, 10)) throw new Error('Hoạt động chưa diễn ra, chưa thể ghi nhận tham gia')
+    const updated = { ...item, attended: true }
+    db.activities[index] = updated
+    saveDb(db)
+    return updated
+  },
+
   getDrlSummary: (): DrlSummary => {
     const db = loadDb()
     return db.drlSummary || INITIAL_DRL_SUMMARY

@@ -4,7 +4,7 @@ import type { DocumentFolder, StudyDocument } from '@/api/documentApi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ALLOWED_EXTENSIONS, checkFile } from '@/lib/documents'
+import { ALLOWED_EXTENSIONS, checkFile, checkLink } from '@/lib/documents'
 import type { EnrolledClass } from '@/lib/dashboard'
 import { useDocumentMutations } from '@/hooks/useDocuments'
 
@@ -23,14 +23,17 @@ interface Props {
 }
 
 export function DocumentFormModal({ document, classes, folders, defaultFolderId, onClose, onSaved }: Props) {
-  const { create, update } = useDocumentMutations()
+  const { create, createLink, update } = useDocumentMutations()
   const [file, setFile] = useState<File | null>(null)
+  // Tạo mới chọn tệp hoặc liên kết; sửa thì theo loại của tài liệu
+  const [kind, setKind] = useState<'file' | 'link'>(document?.lienKet ? 'link' : 'file')
+  const [lienKet, setLienKet] = useState(document?.lienKet ?? '')
   const [ten, setTen] = useState(document?.ten ?? '')
   const [moTa, setMoTa] = useState(document?.moTa ?? '')
   const [classId, setClassId] = useState(document?.malh ? String(document.malh) : '')
   const [folderId, setFolderId] = useState(String((document ? document.matm : defaultFolderId) ?? ''))
   const [error, setError] = useState('')
-  const isSaving = create.isPending || update.isPending
+  const isSaving = create.isPending || createLink.isPending || update.isPending
 
   const pickFile = (picked: File | null) => {
     const problem = picked ? checkFile(picked) : null
@@ -49,8 +52,20 @@ export function DocumentFormModal({ document, classes, folders, defaultFolderId,
     try {
       if (document) {
         if (!input.ten) return setError('Tên tài liệu không được để trống')
-        await update.mutateAsync({ matl: document.matl, input })
+        if (document.lienKet) {
+          const problem = checkLink(lienKet)
+          if (problem) return setError(problem)
+        }
+        await update.mutateAsync({
+          matl: document.matl,
+          input: document.lienKet ? { ...input, lienKet: lienKet.trim() } : input,
+        })
         onSaved('Đã cập nhật tài liệu')
+      } else if (kind === 'link') {
+        const problem = checkLink(lienKet)
+        if (problem) return setError(problem)
+        await createLink.mutateAsync({ ...input, lienKet: lienKet.trim() })
+        onSaved('Đã lưu liên kết')
       } else {
         if (!file) return setError(error || 'Hãy chọn một file')
         await create.mutateAsync({ file, input })
@@ -78,7 +93,7 @@ export function DocumentFormModal({ document, classes, folders, defaultFolderId,
       >
         <div className="flex items-center justify-between">
           <h2 id="document-form-title" className="text-lg font-semibold">
-            {document ? 'Sửa thông tin tài liệu' : 'Tải tài liệu lên'}
+            {document ? 'Sửa thông tin tài liệu' : kind === 'link' ? 'Thêm liên kết' : 'Tải tài liệu lên'}
           </h2>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} disabled={isSaving} aria-label="Đóng">
             <X className="h-4 w-4" />
@@ -86,6 +101,38 @@ export function DocumentFormModal({ document, classes, folders, defaultFolderId,
         </div>
 
         {!document && (
+          <div role="group" aria-label="Loại tài liệu" className="flex gap-2">
+            {(['file', 'link'] as const).map((value) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={kind === value ? 'default' : 'outline'}
+                aria-pressed={kind === value}
+                onClick={() => {
+                  setKind(value)
+                  setError('')
+                }}
+              >
+                {value === 'file' ? 'Tải tệp lên' : 'Liên kết'}
+              </Button>
+            ))}
+          </div>
+        )}
+        {kind === 'link' && (
+          <div className="space-y-1.5">
+            <Label htmlFor="document-link">Liên kết (http/https)</Label>
+            <Input
+              id="document-link"
+              type="url"
+              value={lienKet}
+              maxLength={2048}
+              placeholder="https://..."
+              onChange={(e) => setLienKet(e.target.value)}
+            />
+          </div>
+        )}
+        {!document && kind === 'file' && (
           <div className="space-y-1.5">
             <Label htmlFor="document-file">File (tối đa 10 MB)</Label>
             <Input
@@ -102,7 +149,7 @@ export function DocumentFormModal({ document, classes, folders, defaultFolderId,
             id="document-name"
             value={ten}
             maxLength={255}
-            placeholder={document ? '' : 'Để trống để dùng tên file'}
+            placeholder={document ? '' : kind === 'link' ? 'Để trống để dùng tên miền' : 'Để trống để dùng tên file'}
             onChange={(e) => setTen(e.target.value)}
           />
         </div>
@@ -154,7 +201,7 @@ export function DocumentFormModal({ document, classes, folders, defaultFolderId,
             Hủy
           </Button>
           <Button type="submit" disabled={isSaving}>
-            {isSaving ? 'Đang lưu...' : document ? 'Lưu' : 'Tải lên'}
+            {isSaving ? 'Đang lưu...' : document || kind === 'link' ? 'Lưu' : 'Tải lên'}
           </Button>
         </div>
       </form>

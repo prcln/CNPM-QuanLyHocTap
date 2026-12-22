@@ -9,11 +9,14 @@ import apiV1Router from "./routes/index.js";
 import { requestLogger, getPerformanceMetrics } from "./middlewares/logger.middleware.js";
 import { notFoundHandler } from "./middlewares/notFound.middleware.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
-import { createRateLimiter } from "./middlewares/rateLimit.middleware.js";
+import { createRateLimiter, rateLimitConfig, trustProxySetting } from "./middlewares/rateLimit.middleware.js";
 import { isDbConnected } from "./db/index.js";
 import { sendSuccess } from "./utils/response.utils.js";
 
 const app = express();
+
+// Chỉ tin X-Forwarded-For của proxy đã khai báo qua TRUST_PROXY (mặc định: không tin)
+app.set("trust proxy", trustProxySetting());
 
 const isProduction = process.env.NODE_ENV === "production";
 const allowedOrigins = process.env.ALLOWED_ORIGINS
@@ -44,8 +47,8 @@ app.use(requestLogger);
 // Rate Limiter
 app.use(
   createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: process.env.NODE_ENV === "test" ? 5000 : 300,
+    windowMs: rateLimitConfig.windowMs,
+    max: process.env.NODE_ENV === "test" ? 5000 : rateLimitConfig.max,
     skip: (req) =>
       req.path === "/health" ||
       req.path === "/api/v1/health" ||

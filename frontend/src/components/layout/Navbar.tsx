@@ -48,7 +48,12 @@ const PORTAL_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean 
   { id: 'documents', label: 'Tài liệu' },
   { id: 'grades', label: 'Bảng điểm' },
   { id: 'schedule', label: 'Thời khóa biểu' },
-  { id: 'activities', label: 'Ngoại khóa', inDevelopment: true },
+  { id: 'activities', label: 'Ngoại khóa' },
+]
+
+// Quản trị viên chỉ quản lý người dùng (UC005)
+const ADMIN_NAV_ITEMS: { id: PortalTab; label: string; inDevelopment?: boolean }[] = [
+  { id: 'admin', label: 'Người dùng' },
 ]
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -66,12 +71,47 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [activeSection, setActiveSection] = useState<LandingSection>('hero')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement>(null)
+  const programmaticScrollRef = useRef<{
+    target: LandingSection
+    timeoutId: ReturnType<typeof setTimeout> | null
+  } | null>(null)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
+
+  const clearProgrammaticScroll = () => {
+    if (programmaticScrollRef.current?.timeoutId) {
+      clearTimeout(programmaticScrollRef.current.timeoutId)
+    }
+    programmaticScrollRef.current = null
+  }
+
+  useEffect(() => {
+    return () => {
+      clearProgrammaticScroll()
+    }
+  }, [])
 
   useEffect(() => {
     if (activeView !== 'landing') return
 
     const handleScroll = () => {
+      if (programmaticScrollRef.current) {
+        if (programmaticScrollRef.current.timeoutId) {
+          clearTimeout(programmaticScrollRef.current.timeoutId)
+        }
+        programmaticScrollRef.current.timeoutId = setTimeout(() => {
+          programmaticScrollRef.current = null
+        }, 140)
+        return
+      }
+
+      const isAtPageBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24
+      if (isAtPageBottom) {
+        const lastSection = LANDING_NAV_ITEMS[LANDING_NAV_ITEMS.length - 1].id
+        setActiveSection((prev) => (prev === lastSection ? prev : lastSection))
+        return
+      }
+
       const scrollMarker = window.scrollY + 140
       let current: LandingSection = 'hero'
       for (const item of LANDING_NAV_ITEMS) {
@@ -80,12 +120,22 @@ export const Navbar: React.FC<NavbarProps> = ({
           current = item.id
         }
       }
-      setActiveSection(current)
+      setActiveSection((prev) => (prev === current ? prev : current))
+    }
+
+    const cancelLockOnManualInput = () => {
+      clearProgrammaticScroll()
     }
 
     handleScroll()
     window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
+    window.addEventListener('wheel', cancelLockOnManualInput, { passive: true })
+    window.addEventListener('touchmove', cancelLockOnManualInput, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('wheel', cancelLockOnManualInput)
+      window.removeEventListener('touchmove', cancelLockOnManualInput)
+    }
   }, [activeView])
 
   useEffect(() => {
@@ -124,9 +174,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   }
 
   const roleInfo = getRoleInfo(user?.role)
+  const portalItems = user?.role === 'AD' ? ADMIN_NAV_ITEMS : PORTAL_NAV_ITEMS
 
   const handleLandingClick = (sectionId: LandingSection) => {
+    clearProgrammaticScroll()
     setActiveSection(sectionId)
+    programmaticScrollRef.current = {
+      target: sectionId,
+      timeoutId: setTimeout(() => {
+        programmaticScrollRef.current = null
+      }, 700),
+    }
+
     if (sectionId === 'hero') {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
@@ -143,18 +202,30 @@ export const Navbar: React.FC<NavbarProps> = ({
   }
 
   const getDesktopItemClass = (isActive: boolean) =>
-    `relative px-3.5 py-1.5 rounded-full text-xs uppercase tracking-[0.07em] transition-all whitespace-nowrap cursor-pointer ${
+    `relative inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-xs uppercase tracking-[0.07em] transition-colors duration-150 whitespace-nowrap cursor-pointer ${
       isActive
         ? 'font-bold text-primary bg-primary/10 dark:bg-primary/15'
         : 'font-semibold text-muted-foreground hover:text-foreground hover:bg-accent/60'
     }`
 
   const getMobileItemClass = (isActive: boolean) =>
-    `px-3 py-1 rounded-full text-[11px] uppercase tracking-[0.06em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+    `inline-flex items-center justify-center px-3 py-1 rounded-full text-[11px] uppercase tracking-[0.06em] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
       isActive
         ? 'font-bold bg-primary/12 text-primary'
         : 'font-semibold text-muted-foreground hover:text-foreground'
     }`
+
+  const renderStableLabel = (label: string) => (
+    <span className="inline-grid place-items-center">
+      <span className="col-start-1 row-start-1">{label}</span>
+      <span
+        aria-hidden="true"
+        className="col-start-1 row-start-1 invisible font-bold pointer-events-none select-none"
+      >
+        {label}
+      </span>
+    </span>
+  )
 
   const handleLogoClick = () => {
     setIsProfileOpen(false)
@@ -216,7 +287,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => handleLandingClick(item.id)}
                   className={getDesktopItemClass(isActive)}
                 >
-                  {item.label}
+                  {renderStableLabel(item.label)}
                   {isActive && (
                     <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(14,165,233,0.7)]" />
                   )}
@@ -228,7 +299,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {(activeView === 'portal' || activeView === 'profile') && isAuthenticated && (
           <nav className="hidden xl:flex flex-1 items-center justify-evenly max-w-2xl mx-auto px-2">
-            {PORTAL_NAV_ITEMS.map((item) => {
+            {portalItems.map((item) => {
               const isActive = isPortalItemActive(item.id)
               return (
                 <button
@@ -237,7 +308,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => onSelectTab(item.id)}
                   className={getDesktopItemClass(isActive)}
                 >
-                  {item.label}
+                  {renderStableLabel(item.label)}
                   {item.inDevelopment && <span className="ml-1"><InDevelopmentBadge /></span>}
                   {isActive && (
                     <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(14,165,233,0.7)]" />
@@ -457,7 +528,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => handleLandingClick(item.id)}
               className={getMobileItemClass(activeSection === item.id)}
             >
-              {item.label}
+              {renderStableLabel(item.label)}
             </button>
           ))}
         </nav>
@@ -465,14 +536,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {(activeView === 'portal' || activeView === 'profile') && isAuthenticated && (
         <nav className="xl:hidden mx-auto max-w-7xl mt-2 rounded-full border border-border/70 bg-background/90 backdrop-blur-md px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto shadow-xs">
-          {PORTAL_NAV_ITEMS.map((item) => (
+          {portalItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
               className={getMobileItemClass(isPortalItemActive(item.id))}
             >
-              {item.label}
+              {renderStableLabel(item.label)}
               {item.inDevelopment && <span className="ml-1"><InDevelopmentBadge /></span>}
             </button>
           ))}

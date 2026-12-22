@@ -1,6 +1,7 @@
 import { eq, and, isNull, count, ilike, or, SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { giangVien } from "../db/schema.js";
+import { throwIfRejectedByDb } from "../utils/db-errors.js";
 import { classRepository } from "./class.repository.js";
 
 export interface LecturerData {
@@ -96,8 +97,8 @@ export class LecturerRepository {
     try {
       const [res] = await db.insert(giangVien).values(data as any).returning();
       if (res) return res as LecturerData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     memoryLecturers.push(data);
     return data;
@@ -111,8 +112,8 @@ export class LecturerRepository {
         .where(eq(giangVien.magv, magv))
         .returning();
       if (res) return res as LecturerData;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryLecturers.findIndex((g) => g.magv === magv);
     if (idx !== -1) {
@@ -126,8 +127,8 @@ export class LecturerRepository {
     try {
       await db.update(giangVien).set({ deletedAt: new Date() }).where(eq(giangVien.magv, magv));
       return true;
-    } catch {
-      // Fallback
+    } catch (err) {
+      throwIfRejectedByDb(err);
     }
     const idx = memoryLecturers.findIndex((g) => g.magv === magv);
     if (idx !== -1) {

@@ -15,6 +15,7 @@ import { accountRepository, AccountData } from "../repositories/account.reposito
 import { refreshTokenRepository, RefreshTokenRecord } from "../repositories/refreshToken.repository.js";
 import { studentRepository } from "../repositories/student.repository.js";
 import { AppError } from "../utils/response.utils.js";
+import { createAccountWithProfile } from "../repositories/registration.repository.js";
 
 export interface RegisterInput {
   username: string;
@@ -49,23 +50,10 @@ export class AuthService {
       throw new AppError("Mã số sinh viên đã tồn tại trên hệ thống", 409);
     }
 
-    const created = await accountRepository.create({
-      username: input.username,
-      password: await hashPassword(input.password),
-      role: "SV",
-    });
-
-    try {
-      await studentRepository.create({
-        masv: input.masv,
-        matk: created.matk,
-        hoten: input.hoten,
-        email: input.email,
-      });
-    } catch (error) {
-      await accountRepository.softDelete(created.matk);
-      throw error;
-    }
+    const created = await createAccountWithProfile(
+      { username: input.username, password: await hashPassword(input.password), role: "SV" },
+      { kind: "SV", masv: input.masv, hoten: input.hoten, email: input.email },
+    );
 
     return this.issueSession(created, clientMeta);
   }

@@ -42,6 +42,10 @@ export const documentController = {
     sendSuccess(res, data, "Tải tài liệu lên thành công", 201);
   },
 
+  async createLink(req: AuthenticatedRequest, res: Response) {
+    sendSuccess(res, await documentService.createLink(req.user!, req.body ?? {}), "Đã lưu liên kết", 201);
+  },
+
   async addVersion(req: AuthenticatedRequest, res: Response) {
     const data = await documentService.addVersion(req.user!, Number(req.params.matl), req.query.filename, req.body);
     sendSuccess(res, data, "Đã thêm phiên bản mới", 201);

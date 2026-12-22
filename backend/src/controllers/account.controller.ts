@@ -71,7 +71,7 @@ export class AccountController {
       }
       sendSuccess(res, data, "Cập nhật tài khoản thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 
@@ -85,7 +85,7 @@ export class AccountController {
       }
       sendSuccess(res, { matk }, "Xóa tài khoản thành công");
     } catch (err: any) {
-      sendError(res, 500, err.message, err.details);
+      sendError(res, err.statusCode || 500, err.message, err.details);
     }
   }
 }

@@ -163,6 +163,24 @@ export async function runSeeds() {
     // 11. Hoạt động ngoại khóa
     await seedActivities();
 
+    // 12. Seed chèn ID cố định nên phải đẩy sequence lên sau ID lớn nhất,
+    // nếu không lần tạo mới đầu tiên (đăng ký, tạo lớp, bài tập...) bị trùng khóa (409)
+    console.log("Syncing serial sequences...");
+    await client.unsafe(`
+      DO $$
+      DECLARE r record;
+      BEGIN
+        FOR r IN
+          SELECT table_name, column_name FROM information_schema.columns
+          WHERE table_schema = current_schema() AND column_default LIKE 'nextval(%'
+        LOOP
+          EXECUTE format(
+            'SELECT setval(pg_get_serial_sequence(%L, %L), COALESCE(MAX(%I), 0) + 1, false) FROM %I',
+            r.table_name, r.column_name, r.column_name, r.table_name);
+        END LOOP;
+      END $$;
+    `);
+
     console.log("✅ Seed completed successfully with realistic sample data!");
   } catch (error: any) {
     console.error("❌ Seed failed:", error.message || error);

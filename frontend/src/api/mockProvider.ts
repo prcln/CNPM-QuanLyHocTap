@@ -61,6 +61,7 @@ export interface MockDbInterface {
   getStats: () => StudyStats
   getActivities: (category?: ActivityCategory | 'all', registeredOnly?: boolean) => ExtracurricularActivity[]
   toggleActivityRegistration: (id: string) => ExtracurricularActivity
+  attendActivity: (id: string) => ExtracurricularActivity
   getDrlSummary: () => DrlSummary
   getReminderSettings: () => ReminderSettings
   updateReminderSettings: (patch: Partial<ReminderSettings>) => ReminderSettings
@@ -137,6 +138,7 @@ const fallbackStub: MockDbInterface = {
   }),
   getActivities: () => [],
   toggleActivityRegistration: (id) => ({ id, registered: true }) as any,
+  attendActivity: (id) => ({ id, registered: true, attended: true }) as any,
   getDrlSummary: () => ({
     totalDrl: 70,
     rank: 'Khá',

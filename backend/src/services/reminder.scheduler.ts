@@ -17,7 +17,8 @@ function parseActivityStart(dateStr: string, timeStr: string): Date | null {
 
 /**
  * Quét và tạo thông báo nhắc việc cho một sinh viên tại thời điểm `now`.
- * Hoàn toàn idempotent nhờ `UNIQUE(matk, dedupe_key)`.
+ * Idempotent nhờ `UNIQUE(matk, dedupe_key)`. Khóa chứa mốc hạn/giờ bắt đầu (epoch ms), nên dời hạn
+ * thì sinh khóa mới và nhắc lại theo hạn mới; không đổi hạn thì không gửi trùng.
  */
 export async function sweepStudentReminders(
   matk: number,
@@ -53,7 +54,7 @@ export async function sweepStudentReminders(
         tieuDe: `Quá hạn nộp: ${item.title}`,
         noiDung: `${coursePrefix}Bài tập đã quá hạn nộp (${formattedDue} • ${settings.timezone}).`,
         mabt: item.mabt,
-        dedupeKey: `bt:${item.mabt}:overdue`,
+        dedupeKey: `bt:${item.mabt}:${dueMs}:overdue`,
       });
       if (inserted) createdCount++;
     } else if (sortedAscLeads.length > 0) {
@@ -65,7 +66,7 @@ export async function sweepStudentReminders(
           tieuDe: `Sắp đến hạn (${matchedLead}h): ${item.title}`,
           noiDung: `${coursePrefix}Hạn nộp lúc ${formattedDue} (${settings.timezone}).`,
           mabt: item.mabt,
-          dedupeKey: `bt:${item.mabt}:${matchedLead}h`,
+          dedupeKey: `bt:${item.mabt}:${dueMs}:${matchedLead}h`,
         });
         if (inserted) createdCount++;
       }
@@ -96,7 +97,7 @@ export async function sweepStudentReminders(
           tieuDe: `Hoạt động sắp diễn ra: ${event.title}`,
           noiDung: `Diễn ra lúc ${formattedStart} (${settings.timezone}) tại ${event.location}.`,
           mahd: event.id,
-          dedupeKey: `hd:${event.id}:${matchedLead}h`,
+          dedupeKey: `hd:${event.id}:${startAt.getTime()}:${matchedLead}h`,
         });
         if (inserted) createdCount++;
       }
@@ -106,16 +107,21 @@ export async function sweepStudentReminders(
   return createdCount;
 }
 
-/** Quét toàn bộ sinh viên trong hệ thống. */
+const SWEEP_PAGE_SIZE = 200;
+
+/** Quét toàn bộ sinh viên theo từng trang (thứ tự masv ổn định), không giới hạn số lượng. */
 export async function runReminderSweep(now: Date = new Date()): Promise<number> {
-  const { items: students } = await studentRepository.findAll({ limit: 500 });
   let totalCreated = 0;
-  for (const s of students) {
-    try {
-      totalCreated += await sweepStudentReminders(s.matk, s.masv, now);
-    } catch {
-      // Cô lập lỗi từng tài khoản để không dừng vòng quét chung
+  for (let offset = 0; ; offset += SWEEP_PAGE_SIZE) {
+    const { items: students } = await studentRepository.findAll({ limit: SWEEP_PAGE_SIZE, offset });
+    for (const s of students) {
+      try {
+        totalCreated += await sweepStudentReminders(s.matk, s.masv, now);
+      } catch {
+        // Cô lập lỗi từng tài khoản để không dừng vòng quét chung
+      }
     }
+    if (students.length < SWEEP_PAGE_SIZE) break;
   }
   return totalCreated;
 }

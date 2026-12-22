@@ -94,10 +94,16 @@ class ActivityService {
     return this.viewOne(activityId, masv);
   }
 
-  async confirmAttendance(masv: number, activityId: string, confirmedBy: number): Promise<ExtracurricularActivityData> {
-    await this.requireEvent(activityId);
-    if (!(await activityRepository.confirmAttendance(masv, activityId, confirmedBy))) {
-      throw new AppError("Sinh viên chưa đăng ký hoạt động này", 409);
+  /** Sinh viên tự ghi nhận đã tham gia: phải đã đăng ký và hoạt động đã diễn ra (BR-12: số liệu tự theo dõi). */
+  async attend(masv: number, activityId: string, matk: number, today = new Date()): Promise<ExtracurricularActivityData> {
+    const events = await activityRepository.listEvents();
+    const event = events.find((e) => e.id === activityId);
+    if (!event) throw new AppError("Không tìm thấy hoạt động ngoại khóa", 404);
+    // So sánh theo ngày giờ Việt Nam (UTC+7) để hoạt động trong ngày vẫn ghi nhận được
+    const vnToday = new Date(today.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+    if (event.date > vnToday) throw new AppError("Hoạt động chưa diễn ra, chưa thể ghi nhận tham gia", 409);
+    if (!(await activityRepository.confirmAttendance(masv, activityId, matk))) {
+      throw new AppError("Bạn chưa đăng ký hoạt động này", 409);
     }
     return this.viewOne(activityId, masv);
   }

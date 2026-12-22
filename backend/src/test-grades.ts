@@ -2,6 +2,7 @@
 // Luôn chạy trên bộ nhớ tạm vì test tự dựng thêm lớp học.
 process.env.DATABASE_URL = "postgresql://x:x@127.0.0.1:1/none";
 process.env.DIRECT_URL = process.env.DATABASE_URL;
+process.env.ALLOW_MEMORY_FALLBACK = "true";
 
 import type { Server } from "http";
 import {
