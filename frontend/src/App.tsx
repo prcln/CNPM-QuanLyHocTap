@@ -13,6 +13,7 @@ import { GradeTracker } from '@/components/grades/GradeTracker'
 import { GradeSimulator } from '@/components/grades/GradeSimulator'
 import { ScheduleView } from '@/components/schedule/ScheduleView'
 import { ExtracurricularView } from '@/components/activities/ExtracurricularView'
+import { AIChatbot } from '@/components/ai/AIChatbot'
 import { InDevelopmentNotice } from '@/components/shared/InDevelopment'
 import { useAuth } from '@/context/AuthContext'
 import { useWebMcp } from '@/hooks/useWebMcp'
@@ -243,6 +244,7 @@ export default function App() {
                   <ExtracurricularView />
                 </>
               )}
+              {activeTab === 'ai' && <AIChatbot key={user?.username} />}
             </div>
           </main>
 

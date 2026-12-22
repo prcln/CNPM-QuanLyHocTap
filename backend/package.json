@@ -21,7 +21,8 @@
     "test:assignments": "tsx src/test-assignments.ts",
     "test:ratelimit": "tsx src/test-rateLimit.ts",
     "test:reminders": "tsx src/test-reminders.ts",
-    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-auth.ts && tsx src/test-drl.ts && tsx src/test-schedule.ts && tsx src/test-grades.ts && tsx src/test-assignments.ts && tsx src/test-documents.ts && tsx src/test-ratelimit.ts && tsx src/test-reminders.ts && tsx src/benchmark-nfr.ts"
+    "test:ai": "tsx src/test-ai.ts",
+    "test": "tsx src/test-integration.ts && tsx src/test-classes.ts && tsx src/test-auth-flow.ts && tsx src/test-drl.ts && tsx src/test-schedule.ts && tsx src/test-grades.ts && tsx src/test-assignments.ts && tsx src/test-documents.ts && tsx src/test-rateLimit.ts && tsx src/test-reminders.ts && tsx src/test-ai.ts && tsx src/benchmark-nfr.ts"
   },
   "keywords": [],
   "author": "",

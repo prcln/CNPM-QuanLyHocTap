@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { client, db, isDbConnected } from "../db/index.js";
 import { hoatDong, hoatDongTieuChi, thamGiaHoatDong } from "../db/schema.js";
+import { AppError } from "../utils/response.utils.js";
 import {
   DEMO_ACTIVITIES,
   DEMO_PARTICIPATION,

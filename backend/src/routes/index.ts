@@ -11,6 +11,7 @@ import groupRoutes from "./group.routes.js";
 import activityRoutes from "./activity.routes.js";
 
 import documentRoutes from "./document.routes.js";
+import aiRoutes from "./ai.routes.js";
 
 const apiV1Router = Router();
 
@@ -43,5 +44,8 @@ apiV1Router.use("/activities", activityRoutes);
 
 // 9. Module Tài liệu học tập
 apiV1Router.use("/documents", documentRoutes);
+
+// 10. Module Trợ lý học tập AI
+apiV1Router.use("/ai", aiRoutes);
 
 export default apiV1Router;
